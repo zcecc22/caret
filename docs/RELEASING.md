@@ -1,0 +1,51 @@
+# Releasing Caret
+
+Releases are built, signed and published by GitHub Actions
+([`.github/workflows/release.yml`](../.github/workflows/release.yml)) when a signed version tag is
+pushed to GitHub.
+
+```sh
+git tag -s v0.2.0 -m "Caret 0.2.0"
+git push github v0.2.0
+```
+
+## What the workflow does
+
+1. Checks that the tag is `vMAJOR.MINOR.PATCH`. A `0.x` version is published as a prerelease.
+2. Runs the invariant check, the unit tests (with OpenSSH installed, so the real-`sshd`
+   cross-check runs too) and lint.
+3. Builds the release APK with `-Pcaret.versionName=0.2.0`. The versionCode comes from the tag:
+   `major*1000000 + minor*1000 + patch`. Nothing in the repository holds a version; local builds
+   are `0.1.0-dev`.
+4. Signs it with the key in the `CARET_RELEASE_*` repository secrets and checks the signing
+   certificate against the `CARET_CERT_SHA256` repository variable, so a wrong key fails the
+   release instead of shipping. (Without the variable it only warns.)
+5. Publishes `caret-0.2.0.apk` and its `.sha256` on the release page, with GitHub's generated
+   notes and the certificate fingerprint.
+
+## The signing key
+
+`tools/gen-signing-key.sh` creates the key once (by default in `~/.local/share/caret-signing/`) and
+prints the secrets and the variable to add to the repository:
+
+| Name | Kind |
+|---|---|
+| `CARET_RELEASE_KEYSTORE_BASE64` | secret: the keystore, base64 |
+| `CARET_RELEASE_STORE_PASSWORD` | secret |
+| `CARET_RELEASE_KEY_ALIAS` | secret |
+| `CARET_RELEASE_KEY_PASSWORD` | secret |
+| `CARET_CERT_SHA256` | variable: the certificate's SHA-256 |
+
+The key must never change once a release is out: Android refuses to update an app signed with a
+different key, so users would have to uninstall, losing their hosts and keys. Back it up.
+
+## Building a release locally
+
+A local release build reads `CARET_RELEASE_STORE_FILE`, `CARET_RELEASE_STORE_PASSWORD`,
+`CARET_RELEASE_KEY_ALIAS` and `CARET_RELEASE_KEY_PASSWORD` from the environment or
+`~/.gradle/gradle.properties`. To check R8 without the key, sign with the debug key instead; such
+an APK is for local checks only and must never be distributed:
+
+```sh
+./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true
+```

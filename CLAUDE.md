@@ -29,6 +29,10 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
 - No adb/device on this machine: anything needing a device goes in the manual checklist in `ISSUES.md`.
+- SSH behaviour is tested end to end on the JVM: `app/src/test/.../testing/TestSshServer.kt` (Apache
+  MINA SSHD, test-only) and `OpenSshServer.kt` (the local `/usr/sbin/sshd` as this user, skipped if
+  absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Poll with
+  `waitFor`, no fixed sleeps; client tests verify host keys with `TofuKnownHostsVerifier`.
 - The local SDK's binaries aren't executable for this user: run apksigner as
   `java -jar /opt/android-sdk/build-tools/37.0.0/lib/apksigner.jar`.
 
@@ -38,9 +42,9 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   versionName/versionCode. `0.x` tags publish as prereleases.
 - Never create or push a tag unless the user asks. Tags are signed: `git tag -s`.
 - The signing key is the user's, made with `tools/gen-signing-key.sh` (default
-  `~/.local/share/caret-signing/`), and stored in the `CARET_RELEASE_*` repository secrets. It must
-  never change after the first release, or installs can't update. Never read its password file or
-  print secret values.
+  `~/.local/share/caret-signing/`), and stored in the `CARET_RELEASE_*` repository secrets. v0.1.0
+  is signed with it, so it must never change, or installs can't update. Never read its password
+  file or print secret values. `docs/RELEASING.md` is the user-facing release guide.
 
 ## Invariants
 - `terminal-core/src/` is vendored Termux: do not modify (its `build.gradle.kts` is project glue).
@@ -50,8 +54,8 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 - Colours come from `ui/design/Selenized.kt` via the theme. No `Color(0x...)` or
   `android.graphics.Color.X` elsewhere (enforced by `tools/check-invariants.sh`). XML that needs a
   colour before Compose draws (window background, launcher icon) uses `res/values/colors.xml`.
-- Room schema JSON is exported to `app/schemas/`. The schema is v1 with no installs yet; once a build
-  is distributed, any schema change needs a real migration.
+- Room schema JSON is exported to `app/schemas/`. v0.1.0 shipped schema v1, so any schema change
+  needs a real migration (and a migration test).
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct a `BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 
@@ -69,7 +73,8 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 - `service/SessionService`: the foreground service that keeps sessions alive.
 - `ui/design/`: `CaretTheme`, `Selenized`, `Wordmark`, design tokens and shared components.
 - `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + yellow cursor on bg_0),
-  filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical.
+  filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical,
+  and `docs/logo.svg` (the README logo) on the same paths.
 
 ## Design system: Selenized Dark only
 | Token | Hex | Material 3 role |

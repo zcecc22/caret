@@ -14,8 +14,10 @@ keystore.properties
 *.keystore
 *.p12
 
-# Working notes. Kept on disk, out of the repository.
-docs/
+# Working notes. Kept on disk, out of the repository, except the published docs below.
+docs/*
+!docs/logo.svg
+!docs/RELEASING.md
 /scripts/
 *.der
 .kotlin/

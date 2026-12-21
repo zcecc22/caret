@@ -3,7 +3,8 @@
 ## What this is
 **Caret** (`xyz.frentzel.caret`): a minimal, Selenized-dark Android SSH client, forked from
 [Shellwave](https://github.com/LordOfPolls/Shellwave). GPLv3. Upstream attribution stays in
-`LICENSE`, `NOTICE` and the README. `origin` points at upstream: **never push**.
+`LICENSE`, `NOTICE` and the README. `origin` points at upstream Shellwave: **never push to it**.
+The fork's remote is `caret` (`git@github.com:zcecc22/caret.git`, branch `master`).
 Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `LicenseScreen.kt`).
 
 The README, `NOTICE` and the licence screen say the fork is experimental, largely AI-written and

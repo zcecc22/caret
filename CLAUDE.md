@@ -3,8 +3,8 @@
 ## What this is
 **Caret** (`xyz.frentzel.caret`): a minimal, Selenized-dark Android SSH client, forked from
 [Shellwave](https://github.com/LordOfPolls/Shellwave). GPLv3. Upstream attribution stays in
-`LICENSE`, `NOTICE` and the README. `origin` points at upstream Shellwave: **never push to it**.
-The fork's remote is `caret` (`git@github.com:zcecc22/caret.git`, branch `master`).
+`LICENSE`, `NOTICE` and the README. The remote is `origin`
+(`git@github.com:zcecc22/caret.git`, branch `main`). **Never push to upstream Shellwave.**
 Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `LicenseScreen.kt`).
 
 The README, `NOTICE` and the licence screen say the fork is experimental, largely AI-written and
@@ -28,6 +28,18 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
 - No adb/device on this machine: anything needing a device goes in the manual checklist in `ISSUES.md`.
+- The local SDK's binaries aren't executable for this user: run apksigner as
+  `java -jar /opt/android-sdk/build-tools/37.0.0/lib/apksigner.jar`.
+
+## Releases
+- `.github/workflows/release.yml` runs on a pushed `vMAJOR.MINOR.PATCH` tag. The version comes only
+  from the tag, via `-Pcaret.versionName` (`app/build.gradle.kts`). Never hard-code
+  versionName/versionCode. `0.x` tags publish as prereleases.
+- Never create or push a tag unless the user asks. Tags are signed: `git tag -s`.
+- The signing key is the user's, made with `tools/gen-signing-key.sh` (default
+  `~/.local/share/caret-signing/`), and stored in the `CARET_RELEASE_*` repository secrets. It must
+  never change after the first release, or installs can't update. Never read its password file or
+  print secret values.
 
 ## Invariants
 - `terminal-core/src/` is vendored Termux: do not modify (its `build.gradle.kts` is project glue).

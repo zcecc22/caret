@@ -64,6 +64,19 @@ Caret also builds on:
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting.
 
+## Install
+
+Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/releases). While
+the version starts with `0.`, each release is marked as a prerelease: read the warning above first.
+Requires Android 12 (API 31) or later.
+
+- To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
+  `https://github.com/zcecc22/caret` and allow prereleases.
+- Each release page lists the signing certificate's SHA-256. Check it with
+  [AppVerifier](https://github.com/soupslurpr/AppVerifier) or
+  `apksigner verify --print-certs caret-X.Y.Z.apk`. The certificate never changes between
+  releases, and each APK ships with a `.sha256` file.
+
 ## Building
 
 JDK 21 and an Android SDK with platform `android-37.0` and build-tools `37.0.0`.
@@ -82,6 +95,23 @@ A release build is signed from `CARET_RELEASE_STORE_FILE`, `CARET_RELEASE_STORE_
 ```
 
 The Keystore and Room tests are instrumented and need a real device.
+
+### Releasing
+
+Push a signed version tag and GitHub Actions does the rest (`.github/workflows/release.yml`):
+
+```
+git tag -s v0.2.0 -m "Caret 0.2.0"
+git push origin v0.2.0
+```
+
+The workflow runs the tests and lint, then builds a release with `-Pcaret.versionName=0.2.0`. The
+versionCode is derived from the tag: `major*1000000 + minor*1000 + patch`. It signs with the
+`CARET_RELEASE_*` repository secrets, checks the certificate against the `CARET_CERT_SHA256`
+repository variable, and publishes `caret-0.2.0.apk` with GitHub's generated notes. Local builds
+are `0.1.0-dev`.
+
+`tools/gen-signing-key.sh` creates the signing key once and prints the secrets to add.
 
 ## Terminal engine
 

@@ -15,6 +15,22 @@ plugins {
 // -Pcaret.allowDebugSignedRelease=true debug-signs a release for local R8 testing. Throwaway
 // devices only.
 
+// The release workflow passes -Pcaret.versionName from the tag (v1.2.3 -> 1.2.3). versionCode is
+// derived from it so it always increases with the version: major*1_000_000 + minor*1_000 + patch.
+// Local builds without the property are 0.1.0-dev / 1, below every release.
+val caretVersionName: String? = project.findProperty("caret.versionName") as String?
+val caretVersionCode: Int =
+    caretVersionName?.let { name ->
+        val parts = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(name)?.destructured
+            ?: throw GradleException(
+                "caret.versionName must be MAJOR.MINOR.PATCH with each part 0-999, got '$name'"
+            )
+        val (major, minor, patch) = parts
+        (major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()).also {
+            if (it < 2) throw GradleException("caret.versionName must be above 0.0.1, got '$name'")
+        }
+    } ?: 1
+
 // Generated, not hand-copied: a stale copy means LicenseScreen shows wrong attribution, which is
 // a GPLv3 problem. (license_gplv3.txt stays manual; that text does not change.)
 val copyNoticeToRes =
@@ -80,8 +96,8 @@ android {
         applicationId = "xyz.frentzel.caret"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = caretVersionCode
+        versionName = caretVersionName ?: "0.1.0-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

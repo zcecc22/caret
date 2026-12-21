@@ -1,0 +1,146 @@
+name: Release
+
+# Push a signed tag (git tag -s v1.2.3 && git push origin v1.2.3): this builds, signs and publishes
+# caret-1.2.3.apk. The version comes from the tag; see caret.versionName in app/build.gradle.kts.
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Read the version from the tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]]; then
+            echo "Tag $TAG is not vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          # 0.x is experimental: publish as a prerelease.
+          if [ "${BASH_REMATCH[1]}" = "0" ]; then
+            echo "prerelease=--prerelease" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check invariants
+        run: tools/check-invariants.sh HEAD
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '16111833'
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and lint
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+
+      - name: Decode the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CARET_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "CARET_RELEASE_KEYSTORE_BASE64 is not set: refusing to publish an unsigned APK." >&2
+            exit 1
+          fi
+          # Outside the checkout, so nothing that globs the workspace can pick it up.
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/caret-release.jks"
+
+      - name: Build the release APK
+        env:
+          CARET_RELEASE_STORE_FILE: ${{ runner.temp }}/caret-release.jks
+          CARET_RELEASE_STORE_PASSWORD: ${{ secrets.CARET_RELEASE_STORE_PASSWORD }}
+          CARET_RELEASE_KEY_ALIAS: ${{ secrets.CARET_RELEASE_KEY_ALIAS }}
+          CARET_RELEASE_KEY_PASSWORD: ${{ secrets.CARET_RELEASE_KEY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: ./gradlew --no-daemon assembleRelease "-Pcaret.versionName=$VERSION"
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/caret-release.jks"
+
+      - name: Verify the signature
+        id: apk
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          EXPECTED_SHA256: ${{ vars.CARET_CERT_SHA256 }}
+        run: |
+          apk=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
+          if [ -z "$apk" ]; then
+            echo "No APK under app/build/outputs/apk/release." >&2
+            exit 1
+          fi
+          case "$apk" in
+            *unsigned*)
+              echo "Built $apk unsigned. Check the CARET_RELEASE_* secrets." >&2
+              exit 1
+              ;;
+          esac
+
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          certs=$("$apksigner" verify --print-certs "$apk")
+          echo "$certs"
+          # "Signer #1 certificate SHA-256 digest: ..." or, in newer apksigner, "V2 Signer: certificate ...".
+          actual=$(echo "$certs" | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr 'a-f' 'A-F')
+          if [ -z "$actual" ]; then
+            echo "Could not read the signing certificate from apksigner's output." >&2
+            exit 1
+          fi
+          if [ -n "$EXPECTED_SHA256" ]; then
+            expected=$(echo "$EXPECTED_SHA256" | tr -d ': ' | tr 'a-f' 'A-F')
+            if [ "$actual" != "$expected" ]; then
+              echo "Signing certificate $actual does not match CARET_CERT_SHA256 $expected." >&2
+              echo "Installed copies could not update to this APK. Not publishing." >&2
+              exit 1
+            fi
+          else
+            echo "::warning::CARET_CERT_SHA256 is not set; the signing certificate was not pinned."
+          fi
+
+          out="caret-$VERSION.apk"
+          cp "$apk" "$out"
+          sha256sum "$out" > "$out.sha256"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          echo "cert=$(echo "$actual" | sed 's/../&:/g; s/:$//')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.name }}
+          APK: ${{ steps.apk.outputs.path }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          CERT: ${{ steps.apk.outputs.cert }}
+        run: |
+          notes="Experimental, AI-written fork of Shellwave: see the README before installing.
+
+          Signing certificate SHA-256: \`$CERT\`"
+          # shellcheck disable=SC2086  # PRERELEASE is empty or one flag
+          gh release create "$TAG" "$APK" "$APK.sha256" \
+            --verify-tag --generate-notes --notes "$notes" --title "Caret $VERSION" $PRERELEASE

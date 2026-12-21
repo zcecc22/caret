@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.home
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,14 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -165,7 +159,7 @@ fun HomeScreen(
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 actions = {
                     IconButton(onClick = onAddHost) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add host")
+                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add host")
                     }
                     HostsOverflow(
                         sort = sort,
@@ -276,7 +270,7 @@ fun HomeScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Search hosts") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -481,14 +475,14 @@ private fun HostsOverflow(
     // Reset on every open so the menu never reappears mid-submenu.
     var showingSort by remember { mutableStateOf(false) }
     IconButton(onClick = { showingSort = false; expanded = true }) {
-        Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
+        Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More options")
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         if (showingSort) {
             DropdownMenuItem(
                 text = { Text("Back") },
                 leadingIcon = {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                    Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = null)
                 },
                 onClick = { showingSort = false },
             )
@@ -496,7 +490,7 @@ private fun HostsOverflow(
                 DropdownMenuItem(
                     text = { Text(mode.label) },
                     trailingIcon = {
-                        if (mode == sort) Icon(Icons.Outlined.Check, contentDescription = "Selected")
+                        if (mode == sort) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Selected")
                     },
                     onClick = {
                         expanded = false
@@ -507,9 +501,9 @@ private fun HostsOverflow(
         } else {
             DropdownMenuItem(
                 text = { Text("Sort by") },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_sort), contentDescription = null) },
                 trailingIcon = {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    Icon(painterResource(R.drawable.ic_sym_keyboard_arrow_right), contentDescription = null)
                 },
                 onClick = { showingSort = true },
             )

@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +42,7 @@ fun PickerRow(
                 value()
             }
             Icon(
-                Icons.Outlined.ArrowDropDown,
+                painterResource(R.drawable.ic_sym_arrow_drop_down),
                 contentDescription = null,
                 modifier = Modifier.clearAndSetSemantics {},
             )

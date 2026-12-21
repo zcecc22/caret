@@ -14,7 +14,7 @@ private const val KEY_CURSOR_BLINK = "terminal_cursor_blink"
 private const val KEY_SCROLLBACK_LINES = "terminal_scrollback_lines"
 
 /**
- * The one app-wide terminal profile. SharedPreferences rather than a Room row: there is only ever
+ * The one app-wide terminal profile. SharedPreferences rather than a database row: there is only ever
  * one, SessionManager reads it synchronously at connect, and Compose observes it through
  * [rememberPrefState]. Unset keys fall back to [DEFAULT_TERMINAL_PROFILE].
  */

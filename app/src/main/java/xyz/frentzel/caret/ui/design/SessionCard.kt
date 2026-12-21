@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,9 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -119,7 +118,7 @@ fun SessionCard(
                 if (summary.status == SessionStatus.DISCONNECTED || summary.status == SessionStatus.FAILED) {
                     TextButton(onClick = onReconnect) {
                         Icon(
-                            Icons.Outlined.Refresh,
+                            painterResource(R.drawable.ic_sym_refresh),
                             contentDescription = null,
                             modifier = Modifier.padding(end = 4.dp)
                         )
@@ -128,7 +127,7 @@ fun SessionCard(
                 }
                 TextButton(onClick = onClose) {
                     Icon(
-                        Icons.Outlined.Close,
+                        painterResource(R.drawable.ic_sym_close),
                         contentDescription = null,
                         modifier = Modifier.padding(end = 4.dp)
                     )

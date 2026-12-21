@@ -52,7 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.CredentialDao
@@ -61,8 +61,6 @@ import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.db.entities.decodeAgentKeyIds
-import xyz.frentzel.caret.core.db.entities.encodeAgentKeyIds
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.feature.keys.keyDescription
@@ -118,7 +116,7 @@ internal enum class AuthKind { PASSWORD, STORED_KEY, IMPORT_KEY, GENERATE_KEY, K
  * held here. It does not apply to a credential with nothing sealed at all, or Save would quietly
  * keep a row that cannot connect.
  *
- * The state keying matters. `hostDao.observeAll()` is a Room `Flow`, so [existing] is `null` on the
+ * The state keying matters. `hostDao.observeAll()` is a database `Flow`, so [existing] is `null` on the
  * first composition even when editing a saved host, and an unkeyed `remember {}` latches that null
  * forever - the form opens blank. That shipped twice. Every `existing`-derived value below is keyed
  * on `existing?.id` and declared in this composable's own scope, not inside a section's lambda,
@@ -135,7 +133,7 @@ fun AddEditHostScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val activity = LocalActivity.current as FragmentActivity
+    val activity = LocalActivity.current as ComponentActivity
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
 
@@ -148,7 +146,7 @@ fun AddEditHostScreen(
     var resilientSession by rememberFormState(existing?.id) { existing?.resilientSession ?: false }
     var agentForwarding by rememberFormState(existing?.id) { existing?.agentForwarding ?: false }
     var agentKeyIds by rememberFormState(existing?.id) {
-        existing?.let { decodeAgentKeyIds(it.agentKeyIdsJson) } ?: emptyList()
+        existing?.agentKeyIds ?: emptyList()
     }
     val storedKeysOrNull by credentialDao.observeAll().collectAsState<List<CredentialEntity>, List<CredentialEntity>?>(initial = null)
     val storedKeys = storedKeysOrNull.orEmpty()
@@ -480,7 +478,7 @@ fun AddEditHostScreen(
                             groupId = groupId,
                             color = color,
                             agentForwarding = agentForwarding,
-                            agentKeyIdsJson = encodeAgentKeyIds(agentKeyIds),
+                            agentKeyIds = agentKeyIds,
                         ),
                     )
                 } else {
@@ -497,7 +495,7 @@ fun AddEditHostScreen(
                             position = if (existing.groupId != groupId) null else existing.position,
                             color = color,
                             agentForwarding = agentForwarding,
-                            agentKeyIdsJson = encodeAgentKeyIds(agentKeyIds),
+                            agentKeyIds = agentKeyIds,
                         ),
                     )
                     if (existing.credentialId != credentialId) {
@@ -997,7 +995,7 @@ private fun HostEntity?.formFields() = HostFormFields(
     color = this?.color,
     resilientSession = this?.resilientSession ?: false,
     agentForwarding = this?.agentForwarding ?: false,
-    agentKeyIds = this?.let { decodeAgentKeyIds(it.agentKeyIdsJson).toSet() }.orEmpty(),
+    agentKeyIds = this?.agentKeyIds?.toSet().orEmpty(),
     proxyJumpHostId = this?.proxyJumpHostId,
 )
 

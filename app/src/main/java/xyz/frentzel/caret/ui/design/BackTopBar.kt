@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,7 +22,7 @@ fun BackTopBar(title: String, onBack: () -> Unit) {
         title = { Text(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = "Back")
             }
         },
         windowInsets = WindowInsets(0, 0, 0, 0),

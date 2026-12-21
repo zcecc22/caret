@@ -1,7 +1,5 @@
 package xyz.frentzel.caret.core.db.entities
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
 import xyz.frentzel.caret.core.crypto.CredentialType
 
 /**
@@ -10,9 +8,9 @@ import xyz.frentzel.caret.core.crypto.CredentialType
  * [keystoreAlias] records which Keystore alias sealed the secret, because a credential sealed under
  * a biometric alias needs a successful prompt to unseal and one under `vault_default` does not.
  */
-@Entity(tableName = "credentials")
 data class CredentialEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** 0 until inserted: the database assigns it. */
+    val id: Long = 0,
     val type: String,
     val label: String?,
     val keystoreAlias: String?,

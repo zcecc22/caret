@@ -98,5 +98,5 @@ internal fun keyProviderFor(authMethod: AuthMethod.PrivateKey): KeyProvider {
         return loadKeysWithCertificate(authMethod.privateKeyPem, certificate, authMethod.passphrase)
     }
     val passwordFinder = authMethod.passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) }
-    return SSHClient().loadKeys(authMethod.privateKeyPem, null, passwordFinder)
+    return newSshClient().loadKeys(authMethod.privateKeyPem, null, passwordFinder)
 }

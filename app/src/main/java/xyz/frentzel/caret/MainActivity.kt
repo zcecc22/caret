@@ -1,5 +1,6 @@
 package xyz.frentzel.caret
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import android.Manifest
@@ -46,11 +47,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import dagger.hilt.android.AndroidEntryPoint
 import xyz.frentzel.caret.core.crypto.BiometricAuthException
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.CredentialType
@@ -61,7 +61,6 @@ import xyz.frentzel.caret.core.db.dao.GroupDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.db.entities.decodeAgentKeyIds
 import xyz.frentzel.caret.core.prefs.rememberPrefState
 import xyz.frentzel.caret.core.ui.AgentConsentRequest
 import xyz.frentzel.caret.core.ui.agentConsentRequestSaver
@@ -108,7 +107,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
-import javax.inject.Inject
 import androidx.compose.runtime.mutableLongStateOf
 
 /**
@@ -172,8 +170,7 @@ private data class PendingCredentialSave(
     val password: String,
 )
 
-@AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
 
     companion object {
         /** Set on the notification's PendingIntent by buildNotification - see [handleIntent]. */
@@ -181,35 +178,17 @@ class MainActivity : FragmentActivity() {
         private const val TAG = "MainActivity"
     }
 
-    @Inject
-    lateinit var hostDao: HostDao
-
-    @Inject
-    lateinit var groupDao: GroupDao
-
-    @Inject
-    lateinit var credentialDao: CredentialDao
-
-    @Inject
-    lateinit var credentialVault: CredentialVault
-
-    @Inject
-    lateinit var hostVerificationGate: HostVerificationGate
-
-    @Inject
-    lateinit var keyboardInteractiveGate: KeyboardInteractiveGate
-
-    @Inject
-    lateinit var sessionManager: SessionManager
-
-    @Inject
-    lateinit var keyEnrolment: KeyEnrolment
-
-    @Inject lateinit var sessionAlerts: SessionAlerts
-
-    @Inject lateinit var signatureGate: SignatureGate
-
-    @Inject lateinit var biometricGate: BiometricGate
+    private val hostDao: HostDao get() = appContainer.hostDao
+    private val groupDao: GroupDao get() = appContainer.groupDao
+    private val credentialDao: CredentialDao get() = appContainer.credentialDao
+    private val credentialVault: CredentialVault get() = appContainer.credentialVault
+    private val hostVerificationGate: HostVerificationGate get() = appContainer.hostVerificationGate
+    private val keyboardInteractiveGate: KeyboardInteractiveGate get() = appContainer.keyboardInteractiveGate
+    private val sessionManager: SessionManager get() = appContainer.sessionManager
+    private val keyEnrolment: KeyEnrolment get() = appContainer.keyEnrolment
+    private val sessionAlerts: SessionAlerts get() = appContainer.sessionAlerts
+    private val signatureGate: SignatureGate get() = appContainer.signatureGate
+    private val biometricGate: BiometricGate get() = appContainer.biometricGate
 
     private val requestLocalNetworkPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -448,7 +427,7 @@ class MainActivity : FragmentActivity() {
                 // forwarded.
                 fun connectSaved(host: HostEntity) {
                     scope.launch {
-                        val offered = offeredAgentKeys(host, decodeAgentKeyIds(host.agentKeyIdsJson), credentialDao::getById)
+                        val offered = offeredAgentKeys(host, host.agentKeyIds, credentialDao::getById)
                         if (offered.isEmpty()) {
                             // Forwarding is on but nothing can be offered: connect, but say so, or the
                             // switch reads as working.
@@ -612,10 +591,8 @@ class MainActivity : FragmentActivity() {
                                             groups = groups,
                                             onUpdateGroup = { scope.launch { groupDao.update(it) } },
                                             onDeleteGroup = { g ->
-                                                scope.launch {
-                                                    hostDao.clearGroup(g.id)
-                                                    groupDao.delete(g)
-                                                }
+                                                // The foreign key ungroups its hosts.
+                                                scope.launch { groupDao.delete(g) }
                                             },
                                             onSetHostPositions = { hostDao.setPositions(it) },
                                             onSetGroupPositions = { groupDao.setPositions(it) },
@@ -886,7 +863,7 @@ private fun CaretNavigationBar(
             NavigationBarItem(
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
-                icon = { Icon(destination.icon, contentDescription = null) },
+                icon = { Icon(painterResource(destination.icon), contentDescription = null) },
                 label = { Text(destination.label) },
             )
         }

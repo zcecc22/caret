@@ -35,7 +35,7 @@ internal class FakeContext(private val filesDir: File) : ContextWrapper(null) {
 internal class NoopSessionAlerts(
     context: Context,
     val notices: MutableList<String> = mutableListOf(),
-) : SessionAlerts(context) {
+) : SessionAlerts(context, inForeground = { false }) {
     override fun dropped(sessionId: Long, label: String) = Unit
     override fun reconnected(sessionId: Long, label: String) = Unit
     override fun forget(sessionId: Long) = Unit

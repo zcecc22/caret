@@ -8,8 +8,6 @@ import kotlinx.coroutines.runBlocking
 import net.schmizz.sshj.userauth.method.ChallengeResponseProvider
 import net.schmizz.sshj.userauth.password.Resource
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [sessionLabel] tells the user which server they are answering. Several sessions can authenticate
@@ -39,8 +37,7 @@ data class KeyboardInteractivePrompt(
  * SessionManager.closeSession calling [cancel] from outside the blocked coroutine, the only way to
  * release a stuck sshj auth thread when a session is closed mid-prompt.
  */
-@Singleton
-class KeyboardInteractiveGate @Inject constructor() {
+class KeyboardInteractiveGate {
     private val _pending = MutableStateFlow<Map<Any, KeyboardInteractivePrompt>>(emptyMap())
     val pending: StateFlow<Map<Any, KeyboardInteractivePrompt>> = _pending
 

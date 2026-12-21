@@ -1,14 +1,11 @@
 package xyz.frentzel.caret.core.db.entities
 
 import androidx.compose.ui.graphics.toArgb
-import androidx.room.Entity
-import androidx.room.PrimaryKey
 import xyz.frentzel.caret.ui.design.Selenized
 
 // "host_groups", not "groups": GROUPS is an SQLite keyword.
-@Entity(tableName = "host_groups")
 data class GroupEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val id: Long = 0,
     val name: String,
     val color: Int,
     val collapsed: Boolean = false,

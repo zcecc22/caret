@@ -72,8 +72,8 @@ The unit tests include end-to-end tests of the SSH client (`app/src/test/.../ssh
 against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) server: every login
 type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. If OpenSSH's
 `sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a real `sshd`, started as
-the current user on a random port; it is skipped otherwise. The Keystore and Room tests are
-instrumented and need a real device.
+the current user on a random port; it is skipped otherwise. The database tests run on the JVM
+through Robolectric; the Keystore tests are instrumented and need a real device.
 
 For a local R8 check without the release key:
 

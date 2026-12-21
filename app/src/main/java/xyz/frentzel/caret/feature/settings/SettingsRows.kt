@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.settings
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -62,7 +62,7 @@ internal fun SettingsRow(
         }
         if (chevron) {
             Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                painterResource(R.drawable.ic_sym_keyboard_arrow_right),
                 contentDescription = null,
                 modifier = Modifier.clearAndSetSemantics {},
             )

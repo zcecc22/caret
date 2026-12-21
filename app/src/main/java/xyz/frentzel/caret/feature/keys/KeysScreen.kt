@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
@@ -21,12 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,9 +63,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.fragment.app.FragmentActivity
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.BiometricAuthException
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.isBiometricCancellation
@@ -115,7 +111,7 @@ fun KeysScreen(
     biometricGate: BiometricGate,
     modifier: Modifier = Modifier,
 ) {
-    val activity = LocalActivity.current as FragmentActivity
+    val activity = LocalActivity.current as ComponentActivity
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
 
@@ -156,7 +152,7 @@ fun KeysScreen(
                         TextButton(onClick = { removingUnused = true }) { Text("Remove unused") }
                     }
                     IconButton(onClick = { addMenuOpen = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add key")
+                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add key")
                     }
                     DropdownMenu(expanded = addMenuOpen, onDismissRequest = { addMenuOpen = false }) {
                         DropdownMenuItem(
@@ -448,11 +444,11 @@ fun KeysScreen(
 private suspend fun setConfirmEachSignature(
     key: CredentialEntity,
     on: Boolean,
-    activity: FragmentActivity,
+    activity: ComponentActivity,
     biometricGate: BiometricGate,
     credentialDao: CredentialDao,
 ): String? {
-    val available = BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG)
+    val available = activity.getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG)
     if (on && available != BiometricManager.BIOMETRIC_SUCCESS) return "Set up a fingerprint first."
     val nothingToAsk = available == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
         available == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
@@ -500,10 +496,10 @@ private fun KeyCard(
                     )
                 }
                 IconButton(onClick = onRename) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Rename $name")
+                    Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = "Rename $name")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete $name")
+                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Delete $name")
                 }
             }
             if (fingerprint != null) {
@@ -523,7 +519,7 @@ private fun KeyCard(
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
                     modifier = Modifier.semantics { contentDescription = "Copy public key of $name" },
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text("Copy public key")
                 }
@@ -533,7 +529,7 @@ private fun KeyCard(
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
                     modifier = Modifier.semantics { contentDescription = "Share public key of $name" },
                 ) {
-                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(painterResource(R.drawable.ic_sym_share), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text("Share")
                 }

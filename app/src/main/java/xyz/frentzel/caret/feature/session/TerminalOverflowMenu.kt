@@ -1,15 +1,8 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -61,7 +54,7 @@ internal fun TerminalOverflowMenu(
                 expanded = true
             },
         ) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = "Session options")
+            Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "Session options")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (showingBell) {
@@ -69,7 +62,7 @@ internal fun TerminalOverflowMenu(
                     text = { Text("Back") },
                     leadingIcon = {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            painterResource(R.drawable.ic_sym_arrow_back),
                             contentDescription = null
                         )
                     },
@@ -90,10 +83,10 @@ internal fun TerminalOverflowMenu(
             } else {
                 DropdownMenuItem(
                     text = { Text(BellPreferences.label(bellMode)) },
-                    leadingIcon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_notifications), contentDescription = null) },
                     trailingIcon = {
                         Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            painterResource(R.drawable.ic_sym_keyboard_arrow_right),
                             contentDescription = null
                         )
                     },
@@ -102,7 +95,7 @@ internal fun TerminalOverflowMenu(
                 if (onClose != null) {
                     DropdownMenuItem(
                         text = { Text("Close session") },
-                        leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_close), contentDescription = null) },
                         onClick = {
                             expanded = false
                             onClose()
@@ -111,7 +104,7 @@ internal fun TerminalOverflowMenu(
                 }
                 DropdownMenuItem(
                     text = { Text("Search") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
                     onClick = {
                         expanded = false
                         onSearch()
@@ -123,7 +116,7 @@ internal fun TerminalOverflowMenu(
                 if (isLogging) {
                     DropdownMenuItem(
                         text = { Text("Stop logging") },
-                        leadingIcon = { Icon(Icons.Outlined.StopCircle, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_stop_circle), contentDescription = null) },
                         onClick = {
                             expanded = false
                             onStopLogging()
@@ -132,7 +125,7 @@ internal fun TerminalOverflowMenu(
                 } else if (connection != null) {
                     DropdownMenuItem(
                         text = { Text("Log session to file…") },
-                        leadingIcon = { Icon(Icons.Outlined.Save, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_save), contentDescription = null) },
                         onClick = {
                             expanded = false
                             onStartLogging(connection)

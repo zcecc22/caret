@@ -1,31 +1,14 @@
 package xyz.frentzel.caret.core.db.entities
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
 
-/** A saved SSH destination. The secret side of auth lives in CredentialEntity, referenced by id. */
-@Entity(
-    tableName = "hosts",
-    foreignKeys = [
-        ForeignKey(
-            entity = CredentialEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["credentialId"],
-            onDelete = ForeignKey.RESTRICT,
-        ),
-        ForeignKey(
-            entity = HostEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["proxyJumpHostId"],
-            onDelete = ForeignKey.RESTRICT,
-        ),
-    ],
-    indices = [Index("credentialId"), Index("proxyJumpHostId")],
-)
+/**
+ * A saved SSH destination. The secret side of auth lives in CredentialEntity, referenced by id.
+ *
+ * [credentialId] and [proxyJumpHostId] are foreign keys with `ON DELETE RESTRICT` (see
+ * [xyz.frentzel.caret.core.db.CaretDatabase.SCHEMA]).
+ */
 data class HostEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val id: Long = 0,
     val label: String?,
     val hostname: String,
     val port: Int,
@@ -39,13 +22,12 @@ data class HostEntity(
      * N hops fall out of chaining, so there is no list or join table: if the host this points at has
      * its own [proxyJumpHostId], resolveProxyChain walks the whole pointer chain.
      *
-     * This one does carry a `@ForeignKey` with `onDelete = RESTRICT`, because there is no default jump
-     * host to fall back on: lose the row and the host is unreachable. A dangling id can still arrive
-     * from outside Room, and `resolveProxyChain` reports that as a connect-time error.
+     * This one is a foreign key with `ON DELETE RESTRICT`, because there is no default jump host to
+     * fall back on: lose the row and the host is unreachable. A dangling id can still arrive from
+     * outside the database, and `resolveProxyChain` reports that as a connect-time error.
      */
     val proxyJumpHostId: Long? = null,
-    /** Null = ungrouped. No `@ForeignKey`: a group row that vanishes just means ungrouped, and
-     *  HostDao.clearGroup already nulls members before a delete. */
+    /** Null = ungrouped. A foreign key with `ON DELETE SET NULL`: deleting a group ungroups its hosts. */
     val groupId: Long? = null,
     /** Row accent override. Null falls through to the group's colour. */
     val color: Int? = null,
@@ -54,14 +36,9 @@ data class HostEntity(
     val connectCount: Int = 0,
     val agentForwarding: Boolean = false,
     /**
-     * JSON array of credential ids, one column and no join table: ids come from AUTOINCREMENT so one is
-     * never reused, and an id whose key was deleted is simply not offered. See [decodeAgentKeyIds].
+     * The keys this host may be offered through agent forwarding, in the order picked. Stored in
+     * `host_agent_keys`: deleting a key removes it here too, and an id that no longer exists when the
+     * host is saved is dropped, which fails closed.
      */
-    val agentKeyIdsJson: String = "[]",
+    val agentKeyIds: List<Long> = emptyList(),
 )
-
-fun encodeAgentKeyIds(ids: List<Long>): String = ids.joinToString(",", "[", "]")
-
-/** Unparseable entries are dropped, which fails closed: a key that cannot be named is not offered. */
-fun decodeAgentKeyIds(json: String): List<Long> =
-    json.trim().removeSurrounding("[", "]").split(',').mapNotNull { it.trim().toLongOrNull() }

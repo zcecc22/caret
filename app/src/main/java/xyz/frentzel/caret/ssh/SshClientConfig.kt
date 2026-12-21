@@ -7,6 +7,7 @@ import net.schmizz.sshj.common.Factory
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.Signature
 import net.schmizz.sshj.signature.SignatureECDSA
+import xyz.frentzel.caret.core.crypto.CryptoProviders
 import java.security.PrivateKey
 import java.security.PublicKey
 
@@ -14,9 +15,10 @@ private const val ECDSA_P256 = "ecdsa-sha2-nistp256"
 private const val SHA256_WITH_ECDSA = "SHA256withECDSA"
 
 /**
- * BouncyCastle sits at provider position 1 for sshj, so sshj's own signature asks it by name and it
- * cannot sign with a Keystore key (no `getS()`, null `getEncoded()`). A provider-less
- * [java.security.Signature] defers selection to `initSign`, which skips BC for a key it rejects.
+ * Signs with a Keystore key, which has no `getS()` and a null `getEncoded()`. sshj's own signature
+ * may come from a provider that cannot use such a key (BouncyCastle, when sshj named it for
+ * everything). A provider-less [java.security.Signature] defers selection to `initSign`, which skips
+ * any provider that rejects the key and lands on AndroidKeyStore.
  */
 internal class KeystoreCapableEcdsaSignature : Signature {
     private val stock = SignatureECDSA(SHA256_WITH_ECDSA, ECDSA_P256)
@@ -48,7 +50,7 @@ private val keystoreCapableEcdsaFactory = object : Factory.Named<Signature> {
     override fun create(): Signature = KeystoreCapableEcdsaSignature()
 }
 
-internal fun sshConfig() = DefaultConfig().apply {
+internal fun sshConfig() = DefaultConfig().also { CryptoProviders.install() }.apply {
     keyAlgorithms = keyAlgorithms.map {
         if (it.name == ECDSA_P256) {
             KeyAlgorithms.Factory(ECDSA_P256, keystoreCapableEcdsaFactory, KeyType.ECDSA256)

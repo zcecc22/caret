@@ -2,7 +2,6 @@ package xyz.frentzel.caret.ssh
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -18,8 +17,6 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** A command emitting 100 MB must not be buffered whole. */
 internal const val CAPTURE_STREAM_CAP_BYTES = 256 * 1024
@@ -47,11 +44,8 @@ data class CaptureResult(
  * path an interactive session uses and checks the host key against the same `known_hosts`, raising
  * the same foreground prompts (host key, keyboard-interactive) and blocking until they are answered.
  */
-@Singleton
-class RemoteExec
-@Inject
-constructor(
-    @ApplicationContext private val context: Context,
+class RemoteExec(
+    private val context: Context,
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
 ) {

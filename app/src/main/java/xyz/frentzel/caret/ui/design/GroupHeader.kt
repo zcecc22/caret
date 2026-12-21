@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -10,14 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -90,30 +84,30 @@ fun GroupHeader(
             )
         }
         Icon(
-            if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+            painterResource(if (collapsed) R.drawable.ic_sym_expand_more else R.drawable.ic_sym_expand_less),
             contentDescription = null,
         )
         Box {
             IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = "More options for $name")
+                Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More options for $name")
             }
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                 DropdownMenuItem(
                     text = { Text("Edit") },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
                     onClick = { menuExpanded = false; onEdit() },
                 )
                 if (onMoveUp != null) {
                     DropdownMenuItem(
                         text = { Text("Move up") },
-                        leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_upward), contentDescription = null) },
                         onClick = { menuExpanded = false; onMoveUp() },
                     )
                 }
                 if (onMoveDown != null) {
                     DropdownMenuItem(
                         text = { Text("Move down") },
-                        leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_downward), contentDescription = null) },
                         onClick = { menuExpanded = false; onMoveDown() },
                     )
                 }
@@ -121,7 +115,7 @@ fun GroupHeader(
                     text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                     leadingIcon = {
                         Icon(
-                            Icons.Outlined.Delete,
+                            painterResource(R.drawable.ic_sym_delete),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )

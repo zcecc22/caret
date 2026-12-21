@@ -36,7 +36,6 @@ private class FakeHostDao(
     override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
     override suspend fun countConnect(id: Long) = TODO()
 
-    override suspend fun clearGroup(groupId: Long) = TODO()
 
     override suspend fun setPosition(id: Long, position: Int) = TODO()
 }
@@ -61,8 +60,7 @@ private class FakeCredentialDao(private val credentials: MutableMap<Long, Creden
 /**
  * Covers [hostDeleteBlockReason] and [deleteHostWithCleanup] - the decision logic behind the
  * host-delete RESTRICT pre-check (see that function's doc for why this blocks rather than repairs). The DAO query that
- * supplies its `dependents` list needs Room/a device and is covered separately in
- * `app/src/androidTest`.
+ * supplies its `dependents` list is covered against real SQLite in `core/db/DaoTest`.
  */
 class HostDeletionTest {
 

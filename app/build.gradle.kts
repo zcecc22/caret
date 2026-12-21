@@ -1,8 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.hilt)
 }
 
 // Signing config comes from CARET_RELEASE_STORE_FILE / _STORE_PASSWORD / _KEY_ALIAS /
@@ -89,7 +87,9 @@ android {
     namespace = "xyz.frentzel.caret"
     buildToolsVersion = "37.0.0"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -152,7 +152,7 @@ android {
     testOptions {
         unitTests {
             // Without this, constructing an sshj SSHClient on the JVM dies in DefaultConfig:
-            // slf4j-android logs the cipher list via android.util.Log.isLoggable, which the stub
+            // AndroidLogProvider logs sshj's cipher list through android.util.Log, which the stub
             // android.jar throws from.
             isReturnDefaultValues = true
         }
@@ -177,20 +177,6 @@ android {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
-
-configurations.all {
-    resolutionStrategy {
-        force("org.slf4j:slf4j-api:${libs.versions.slf4jAndroid.get()}")
-
-        // Room's POM pins 1.7.3, which AbstractMethodErrors in the migration tests.
-        force("org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1")
-        force("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1")
-    }
-}
-
 dependencies {
     implementation(project(":terminal-core"))
 
@@ -199,22 +185,12 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.activity.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.core)
-    implementation(libs.androidx.lifecycle.process)
-
-    implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
-
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
-
-    implementation(libs.androidx.biometric)
-    implementation(libs.androidx.fragment.ktx)
+    implementation(platform(libs.kotlinx.coroutines.bom))
+    implementation(libs.kotlinx.coroutines.android)
 
     // Stable releases only: this catalogue stays off alpha and beta unless there is no stable
     // release at all.
@@ -222,10 +198,12 @@ dependencies {
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.bouncycastle.bcpkix)
     implementation(libs.sshj)
-    implementation(libs.slf4j.android)
+    implementation(libs.slf4j.api)
 
     testImplementation(libs.junit)
     testImplementation(libs.sshd.core)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.kotlinx.coroutines.bom))
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

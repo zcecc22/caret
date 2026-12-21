@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -11,19 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Login
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -106,7 +95,7 @@ fun HostCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                Icons.Outlined.Dns,
+                painterResource(R.drawable.ic_sym_dns),
                 contentDescription = null,
                 tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -143,7 +132,7 @@ fun HostCard(
                     },
                 ) {
                     Icon(
-                        Icons.Outlined.MoreVert,
+                        painterResource(R.drawable.ic_sym_more_vert),
                         contentDescription = "More options for $displayName"
                     )
                 }
@@ -188,7 +177,7 @@ private fun HostMenu(
                 text = { Text("Back") },
                 leadingIcon = {
                     Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        painterResource(R.drawable.ic_sym_arrow_back),
                         contentDescription = null
                     )
                 },
@@ -207,7 +196,7 @@ private fun HostMenu(
                         }
                     },
                     trailingIcon = {
-                        if (target.current) Icon(Icons.Outlined.Check, contentDescription = "Current")
+                        if (target.current) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Current")
                     },
                     onClick = { onMoveTo(target) },
                 )
@@ -217,7 +206,7 @@ private fun HostMenu(
                 text = { Text("Connect") },
                 leadingIcon = {
                     Icon(
-                        Icons.AutoMirrored.Outlined.Login,
+                        painterResource(R.drawable.ic_sym_login),
                         contentDescription = null
                     )
                 },
@@ -225,21 +214,21 @@ private fun HostMenu(
             )
             DropdownMenuItem(
                 text = { Text("Edit") },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
                 onClick = onEdit,
             )
             DropdownMenuItem(
                 text = { Text("Duplicate") },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = null) },
                 onClick = onDuplicate,
             )
             if (moveTargets.isNotEmpty()) {
                 DropdownMenuItem(
                     text = { Text("Move to group") },
-                    leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_folder), contentDescription = null) },
                     trailingIcon = {
                         Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            painterResource(R.drawable.ic_sym_keyboard_arrow_right),
                             contentDescription = null
                         )
                     },
@@ -249,14 +238,14 @@ private fun HostMenu(
             if (onMoveUp != null) {
                 DropdownMenuItem(
                     text = { Text("Move up") },
-                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_upward), contentDescription = null) },
                     onClick = onMoveUp,
                 )
             }
             if (onMoveDown != null) {
                 DropdownMenuItem(
                     text = { Text("Move down") },
-                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_downward), contentDescription = null) },
                     onClick = onMoveDown,
                 )
             }
@@ -264,7 +253,7 @@ private fun HostMenu(
                 text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                 leadingIcon = {
                     Icon(
-                        Icons.Outlined.Delete,
+                        painterResource(R.drawable.ic_sym_delete),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(24.dp),

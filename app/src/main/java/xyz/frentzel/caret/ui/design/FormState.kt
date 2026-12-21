@@ -9,7 +9,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
- * A Room `Flow` delivers `null` for an editing screen's row on the first composition even when
+ * A DAO `Flow` delivers `null` for an editing screen's row on the first composition even when
  * editing a saved one, and a plain `remember { }` latches that empty state before the real row
  * arrives - the form opens blank. This bit AddEditHostScreen more than once; key
  * every form field on the row's own id (or anything else that changes together with it) instead.

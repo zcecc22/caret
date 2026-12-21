@@ -20,9 +20,9 @@ if grep -q '^terminal-core/src/' <<<"$changed"; then
     exit 1
 fi
 
-if grep -rnE 'fallbackToDestructiveMigration|PromiscuousVerifier' app/src/main \
+if grep -rniE 'fallbackToDestructiveMigration|deleteDatabase|DROP TABLE|PromiscuousVerifier' app/src/main \
     | grep -vE '^[^:]*:[0-9]+:\s*(\*|//|/\*.*\*/\s*$)'; then
-    echo "banned API above: destroys the vault on a schema bump or accepts any host key" >&2
+    echo "banned API above: destroys the vault (database deleted or dropped) or accepts any host key" >&2
     exit 1
 fi
 

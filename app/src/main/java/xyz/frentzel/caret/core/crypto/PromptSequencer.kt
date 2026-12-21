@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.core.crypto
 
-import androidx.biometric.BiometricPrompt
+import android.hardware.biometrics.BiometricPrompt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -10,17 +10,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Keeps biometric prompts from stepping on each other.
  *
  * A connect with a biometric-sealed key and "confirm each signature" shows two prompts back to back:
- * the vault's "Unlock vault to connect", then SignatureGate's "Sign in with ...?". androidx.biometric
- * keeps one activity-scoped `BiometricViewModel` and reuses a `BiometricFragment` that is still
- * attached while it dismisses. A prompt started in that window, which is exactly what a fast tap on
- * the first prompt produces, comes back at once with [BiometricPrompt.ERROR_CANCELED], and the
- * signature was refused as if the user had declined. Waiting a few seconds hid it.
+ * the vault's "Unlock vault to connect", then SignatureGate's "Sign in with ...?". A prompt started
+ * while the previous one is still dismissing, which is exactly what a fast tap on the first prompt
+ * produces, can come back at once with [BiometricPrompt.BIOMETRIC_ERROR_CANCELED], and the signature
+ * was refused as if the user had declined. (This was first seen with androidx.biometric's reused
+ * fragment; the system prompt is busy for a moment after dismissing too.)
  *
  * So every prompt goes through [run], which:
  * - holds one [Mutex], so the vault and signature paths never overlap;
- * - before starting, waits until the previous prompt's fragment is gone ([previousPromptGone]) and at
- *   least [minGapMs] has passed since it finished, capped at [settleTimeoutMs] so a stuck fragment
- *   cannot wedge the gate;
+ * - before starting, waits until the previous prompt has reported back ([previousPromptGone]) and at
+ *   least [minGapMs] has passed since it finished, capped at [settleTimeoutMs] so a prompt that
+ *   never reports cannot wedge the gate;
  * - treats a [TRANSIENT_ERRORS] failure, which the app never asked for (our own cancellation never
  *   resumes the caller), as the race above: it settles again and retries once, if [mayRetry] says
  *   the screen is still there.
@@ -74,6 +74,6 @@ internal class PromptSequencer(
 
     companion object {
         /** What a prompt started over a dismissing one fails with. Neither is a decision by the user. */
-        val TRANSIENT_ERRORS = setOf(BiometricPrompt.ERROR_CANCELED, BiometricPrompt.ERROR_HW_UNAVAILABLE)
+        val TRANSIENT_ERRORS = setOf(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE)
     }
 }

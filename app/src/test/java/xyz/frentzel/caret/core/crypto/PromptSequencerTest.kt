@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.core.crypto
 
-import androidx.biometric.BiometricPrompt
+import android.hardware.biometrics.BiometricPrompt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -22,7 +22,7 @@ class PromptSequencerTest {
     private fun sequencer(settleTimeoutMs: Long = 500, minGapMs: Long = 0) =
         PromptSequencer(settleTimeoutMs = settleTimeoutMs, minGapMs = minGapMs, pollMs = 5)
 
-    private fun cancelled() = BiometricAuthException(BiometricPrompt.ERROR_CANCELED, "Cancelled")
+    private fun cancelled() = BiometricAuthException(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, "Cancelled")
 
     @Test
     fun `waits for the previous prompt to be gone before prompting`() = runBlocking {
@@ -59,7 +59,7 @@ class PromptSequencerTest {
         val attempts = AtomicInteger()
         sequencer().run(previousPromptGone = { true }, mayRetry = { true }) {
             if (attempts.incrementAndGet() == 1) {
-                throw BiometricAuthException(BiometricPrompt.ERROR_HW_UNAVAILABLE, "Busy")
+                throw BiometricAuthException(BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE, "Busy")
             }
         }
         assertEquals(2, attempts.get())
@@ -75,14 +75,14 @@ class PromptSequencerTest {
             }
             fail("expected the second cancel to propagate")
         } catch (e: BiometricAuthException) {
-            assertEquals(BiometricPrompt.ERROR_CANCELED, e.errorCode)
+            assertEquals(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, e.errorCode)
         }
         assertEquals(2, attempts.get())
     }
 
     @Test
     fun `a user decision is never retried`() = runBlocking {
-        for (code in listOf(BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_LOCKOUT)) {
+        for (code in listOf(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, ERROR_NEGATIVE_BUTTON, BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT)) {
             val attempts = AtomicInteger()
             try {
                 sequencer().run(previousPromptGone = { true }, mayRetry = { true }) {

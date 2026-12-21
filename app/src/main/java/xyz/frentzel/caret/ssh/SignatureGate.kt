@@ -12,8 +12,6 @@ import java.io.IOException
 import java.security.PrivateKey
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private const val SIGN_CONFIRM_TIMEOUT_MS = 60_000L
 
@@ -38,9 +36,7 @@ internal class SignTarget(val owner: Any, val subtitle: String)
  * signature and the foreground biometric prompt. [serve] runs only while MainActivity is started, so
  * with no screen [confirm] refuses at once rather than queueing a prompt nobody can see.
  */
-@Singleton
 class SignatureGate internal constructor(private val timeoutMs: Long) {
-    @Inject
     constructor() : this(SIGN_CONFIRM_TIMEOUT_MS)
 
     private class Request(val owner: Any, val prompt: SignPrompt) {

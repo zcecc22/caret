@@ -59,40 +59,169 @@ as v0.1.0. Their scopes and notes are in this file's git history (`git log -p --
   Workflows use `setup-android@v4` and `setup-gradle@v5` (Node 24; v6 would mean accepting Gradle's
   caching terms).
 
-## Tier 7: Dependencies
+## Tier 7: Dependencies, platform first
 
-### [ ] T7.1 Replace slf4j-android 1.7.36
-- Depends: none
-- Scope: slf4j 1.7 is end of life and `slf4j-android` has had no release since 1.7.36. Move to
-  slf4j 2.x with a small in-app `SLF4JServiceProvider` that forwards to `android.util.Log` (tag per
-  logger, debug and trace off in release), and drop the global `slf4j-api` force in
-  `app/build.gradle.kts`. Update `NOTICE`.
-- Acceptance: the gate and the release build pass; sshj's log lines still reach logcat.
+Goal: use the Android platform (minSdk 31, compileSdk 37.2) and the Kotlin standard library
+wherever they do the job, above all for crypto and security code. Afterwards the runtime libraries
+are Compose (BOM), activity-compose, kotlinx-coroutines, sshj, BouncyCastle (fallback provider
+only) and slf4j-api. Versions as of 2026-12-21.
 
-### [ ] T7.2 Drop material-icons-extended
+### [x] T7.1 Platform android-37.2, Compose BOM, coroutines, stale pins
 - Depends: none
-- Scope: the library is no longer developed; Google points to Material Symbols. Copy the 31 icons in
-  use into `res/drawable` (or small `ImageVector`s in `ui/design`), drop the dependency, and its
-  keep and `NOTICE` entries if any.
-- Acceptance: the gate passes and every icon looks the same; the release APK is smaller or equal.
+- Scope: `compileSdk { version = release(37) { minorApiLevel = 2 } }` in `app/` and
+  `terminal-core/build.gradle.kts` (targetSdk stays 37). Set `platforms;android-37.2` in
+  `.github/workflows/ci.yml` and `release.yml`, and in CLAUDE.md → Build. Compose BOM to 2026.12.00.
+  Declare kotlinx-coroutines explicitly (`kotlinx-coroutines-bom` 1.11.0 +
+  `kotlinx-coroutines-android`; the test library through the same BOM). Remove the forced
+  kotlinx-serialization 1.8.1 versions and the catalogue's `kotlinx-serialization-json` and
+  `kotlin-serialization` entries (unused since T2.1). Drop the unused `lifecycle-runtime-ktx` entry.
+- Acceptance: the gate and the release build pass, and `:app:compileDebugAndroidTestKotlin`
+  compiles.
+- Note: compileSdk 37.2 in both modules and both workflows, Compose BOM 2026.12.00, coroutines
+  1.11.0 through the BOM (declared, with `-android`), serialization pins and catalogue entries gone.
+  Coroutines 1.11 resolves `Dispatchers.Main.immediate` when read, so `SessionAlerts`' scope is lazy
+  (the JVM tests' no-op subclass never touches it).
 
-### [ ] T7.3 Remove the stale kotlinx-serialization pins
+### [x] T7.2 Replace slf4j-android with an in-app provider
 - Depends: none
-- Scope: `kotlinx-serialization` is not used by the app. The forced 1.8.1 versions in
-  `app/build.gradle.kts` were for the Room migration tests deleted in T2.1, and the catalogue's
-  `kotlinx-serialization-json` library and `kotlin-serialization` plugin entries are unused. Remove
-  all three if the build and the androidTest compile still pass without them.
-- Acceptance: the gate passes and `./gradlew :app:compileDebugAndroidTestKotlin` still compiles.
+- Scope: sshj needs `slf4j-api` at runtime; `slf4j-android` 1.7.36 is end of life. Move to
+  `slf4j-api` 2.0.20 with an in-app `SLF4JServiceProvider` (registered in `META-INF/services`) that
+  forwards to `android.util.Log`: tag per logger, at most 23 characters, debug and trace off in
+  release. Drop the `slf4j-api` force. Add a keep rule if R8 strips the provider. Re-check
+  `unitTests.isReturnDefaultValues` and its comment. Update `NOTICE`.
+- Acceptance: the gate and the release build pass; there is no "No SLF4J providers" warning; sshj's
+  log lines reach logcat (needs a device).
+- Note: `core/log/AndroidLogProvider` + `META-INF/services`, `slf4j-api` 2.0.20. R8 renames the
+  provider and rewrites the services file to match (checked in the release APK and mapping), so no
+  keep rule. `isReturnDefaultValues` is still needed (the provider calls `android.util.Log`). Device:
+  sshj lines in logcat.
 
-### [ ] T7.4 Keep an eye on the held-back toolchain
+### [x] T7.3 Replace material-icons-extended with Material Symbols XML
 - Depends: none
-- Scope: Kotlin 2.4.21 (blocked on Hilt reading 2.5 metadata) and Compose BOM 2026.09.00 (needs
-  platform `android-37.1`). Bump when unblocked; consider moving Hilt's annotation processing to
-  KSP-only if a release supports it.
-- Acceptance: the gate and the release build pass on the newer versions.
+- Scope: replace the 28 icons with Material Symbols Outlined (weight 400, grade 0, 24 dp) vector
+  drawables `res/drawable/ic_sym_*.xml`, from google/material-design-icons (Apache-2.0). Use
+  `android:fillColor="@android:color/white"` so `Icon(painterResource(...), tint = ...)` takes the
+  colour from the theme, and `android:autoMirrored="true"` where the icon was AutoMirrored. Same
+  contentDescriptions. Drop the dependency and update `NOTICE`.
+- Acceptance: the gate passes, no `androidx.compose.material.icons` import is left, and the release
+  APK is smaller or the same size. Glyphs change slightly: check every screen on a device.
+- Note: 31 icons (not 28: the count missed the AutoMirrored ones) as `ic_sym_*.xml`, the
+  repository's own Android files with the theme tint stripped. Release APK +3.5 KB (R8 had already
+  dropped the unused icons; resource entries cost a little). Device: check every screen's glyphs.
+
+### [x] T7.4 Replace Hilt with manual DI, then Kotlin 2.5
+- Depends: none
+- Scope: Hilt 2.61 reads Kotlin metadata only up to 2.4, so it blocks Kotlin 2.5. Replace it with
+  an `AppContainer` created in `CaretApplication.onCreate`, built lazily, one instance per current
+  `@Singleton`. `DatabaseModule`'s `@Provides` move into it. `MainActivity` and `SessionService`
+  read `(application as CaretApplication).container`. Remove `@Inject`, `@HiltAndroidApp`,
+  `@AndroidEntryPoint`, the Hilt plugin, `hilt-android`, `hilt-compiler` and their catalogue
+  entries. Bump Kotlin to 2.5.0, and KSP if Room still needs it and 2.3.16 doesn't run on 2.5.
+  Update `NOTICE` and CLAUDE.md.
+- Acceptance: the gate and the release build pass on Kotlin 2.5.0; `grep -ri 'dagger\|hilt' app/`
+  finds nothing; the app starts and a session survives backgrounding (needs a device).
+- Note: `AppContainer` (lazy singletons), `context.appContainer`; Kotlin 2.5.0 with KSP 2.3.16
+  (KSP then went in T7.5). Device: start-up and a session surviving backgrounding.
+
+### [x] T7.5 Replace Room with platform SQLite
+- Depends: T7.4
+- Scope: replace Room with `android.database.sqlite.SQLiteOpenHelper` (name and version 1 as
+  today). The tables, columns and indices are exactly `app/schemas/.../1.json`'s `createSql`.
+  `onCreate` runs that SQL; Room's leftover `room_master_table` stays untouched in existing installs.
+  The DAOs become small classes in `core/db/` using `ContentValues`/`Cursor` inside transactions,
+  keeping their public signatures (suspend through `Dispatchers.IO`). The `Flow` queries get an
+  in-process invalidation signal: a per-table `MutableStateFlow` counter that each write bumps.
+  `onUpgrade` and `onDowngrade` throw; they never drop tables or delete the file. Remove Room,
+  room-ktx, room-compiler, the KSP plugin and `ksp {}`. Keep `1.json` as the frozen v1 reference.
+- Tests: JVM tests with Robolectric (test-only; the stub android.jar has no SQLite):
+  (a) a v1 database built from `1.json`'s SQL plus a `room_master_table` row, holding a host, a
+  group and a credential blob, opens with the new helper and reads back byte for byte;
+  (b) a database the helper creates fresh matches `1.json` (`PRAGMA table_info` and `index_list`);
+  (c) the DAO behaviour `HostDaoDeleteTest` covers, moved from androidTest.
+- Invariants: in CLAUDE.md, replace the Room notes with "schema v1 = `app/schemas/.../1.json`; a
+  change bumps the version, adds an `onUpgrade` step and a test". `tools/check-invariants.sh` also
+  bans `deleteDatabase` and `DROP TABLE` in `app/src/main`. Update `NOTICE`.
+- Acceptance: the gate and the release build pass; `grep -r androidx.room app/src` finds nothing;
+  installed over v0.1.0 with saved hosts and keys, the vault unlocks and the data is all there
+  (needs a device).
+- Note: `CaretDatabase` is a `SQLiteOpenHelper` (foreign keys and WAL on, as Room had them), DAOs
+  are interfaces + `Sqlite*Dao`, `Flow`s re-query on a per-table counter bumped after each commit.
+  Robolectric 4.18.1 (test-only) runs `CaretDatabaseV1Test` (schema text equals Room's `1.json`,
+  fresh file matches a Room-built one pragma for pragma, a Room-written file opens and reads back)
+  and `DaoTest` (replaces the androidTest `HostDaoDeleteTest`). Robolectric needs
+  `@ConscryptMode(OFF)`, or it installs Conscrypt JVM-wide and breaks the sshj tests. No KSP left.
+  Device: install over v0.1.0 with saved hosts and keys.
+
+### [x] T7.6 Platform BiometricPrompt, drop androidx.biometric and fragment
+- Depends: none
+- Scope: `BiometricGate` uses `android.hardware.biometrics.BiometricPrompt`
+  (`setAllowedAuthenticators`, `authenticate(CryptoObject, CancellationSignal, Executor, callback)`)
+  with the same authenticators and Keystore keys (`ALIAS_DEFAULT`, `ALIAS_BIOMETRIC_WINDOWED`).
+  `PromptSequencer` stays the only way to show a prompt, and its settle and spurious-cancel retry
+  now map platform error codes. `FragmentActivity` becomes `ComponentActivity`; update the call
+  sites (`CredentialVault`, `ProxyChain`, `AgentKeyResolution`, the keys and host screens). Remove
+  `androidx.biometric` and `fragment-ktx`. Update the CLAUDE.md invariant to name the platform class.
+- Acceptance: the gate passes. On a device: unlock, a windowed key, a per-signature confirm, cancel,
+  lockout, and two prompts in a row.
+- Note: platform `BiometricPrompt`, Cancel button mapped to `ERROR_NEGATIVE_BUTTON` (13, as
+  androidx had it), "previous prompt gone" = its callback has arrived. `USE_BIOMETRIC` is now
+  declared in the manifest (androidx merged it before); `USE_FINGERPRINT` is gone. Device: the full
+  prompt list above.
+
+### [x] T7.7 Foreground detection without lifecycle-process
+- Depends: none
+- Scope: replace `ProcessLifecycleOwner` (5 uses, for `SessionAlerts`' choice between a toast and
+  a notification) with an `Application.ActivityLifecycleCallbacks` started-activity counter exposed
+  as a `StateFlow<Boolean>`. Remove `lifecycle-process` and its catalogue comment.
+- Acceptance: the gate passes, with a unit test for the counter; disconnect alerts show a toast in
+  the foreground and a notification in the background (needs a device).
+- Note: `service/AppForeground` + `AppForegroundTest`; the start-up key sweep runs on a plain
+  process scope. Device: toast vs notification.
+
+### [x] T7.8 Platform crypto first, BouncyCastle as fallback only
+- Depends: T7.2
+- Scope: stop `CaretApplication` from putting BC at provider position 1. Register it last, so that
+  Conscrypt and AndroidKeyStore handle AES, GCM, SHA, HMAC, RSA, ECDSA, ECDH and SecureRandom, and
+  BC handles only what API 31 lacks (expected: Ed25519, X25519, chacha20-poly1305; check each).
+  Configure sshj to look providers up through JCA order (`SecurityUtils.setRegisterBouncyCastle(false)`
+  and no named provider) instead of naming "BC". In `ssh/KeyGenerator.kt`, replace BC's ASN.1
+  classes with platform encodings (`Key.getEncoded()` PKCS#8/X.509, `KeyFactory`) where they cover
+  the key type; keep BC only for Ed25519 if the platform can't do it. Check whether `bcpkix` is still
+  needed (sshj's PEM/PKCS#8 reader) and drop it if not. Narrow the
+  `-keep class org.bouncycastle.**` rule to what is still reached.
+- Tests: an instrumented test (androidTest) that prints the provider serving each algorithm sshj
+  negotiates and fails if BC serves one the platform offers. The JVM LiveServer tests still pass.
+  JVM providers differ from Android's, so the device run is the real check.
+- Acceptance: the gate and the release build pass; the release APK is smaller or the same size. On
+  a device: connect with ed25519, ecdsa and rsa keys, curve25519 and ecdh kex, chacha20 and aes-gcm
+  ciphers; ProxyJump; agent forwarding; import a passphrase-protected OpenSSH key.
+- Note: `core/crypto/CryptoProviders`: BC last, sshj on JCA order, Ed25519/X25519 pinned to BC by a
+  small provider at position 1, because sshj cannot encode a Conscrypt Ed25519 key (seen in the
+  JVM tests when Robolectric put Conscrypt first). `KeyGenerator` needs no BC classes now (fixed
+  RFC 8410 Ed25519 layout, hand-built P-256 PKCS8). `bcpkix` stays: sshj reads encrypted PEM with
+  it. The BC keep rule stays whole: its provider maps algorithms to class names. Release APK
+  10,752,980 bytes vs 11,655,319 at T7.1 (−902 KB, mostly Room, Hilt and biometric). Device: run
+  `CryptoProvidersDeviceTest`, then the connection list above.
+
+### [x] T7.9 An idiomatic schema
+- Depends: T7.5
+- Scope: there are no installs yet, so the schema needn't stay Room's v1. Redesign it as idiomatic
+  SQLite, still `caret.db` at version 1: snake_case columns; `INTEGER PRIMARY KEY` rowids (no
+  AUTOINCREMENT); a `host_agent_keys` join table (`ON DELETE CASCADE`, ordered by `position`) in
+  place of `agentKeyIdsJson`; `group_id` a foreign key with `ON DELETE SET NULL` (drops
+  `HostDao.clearGroup`); CHECKs on booleans, credential type and port; defaults; an index on every
+  foreign key. `HostEntity.agentKeyIds` becomes a `List<Long>`. Remove `app/schemas/`, the Room
+  comparison test and the JSON helpers; update CLAUDE.md's schema invariant.
+- Acceptance: the gate passes; `CaretDatabaseSchemaTest` covers keys, delete rules, indices, checks
+  and defaults; `DaoTest` covers agent key order, cascade and dropped ids.
+- Note: done as scoped. The credential type CHECK is generated from `CredentialType.entries`. Saving
+  a host with an agent key deleted meanwhile drops that id (`INSERT ... SELECT FROM credentials`)
+  instead of failing. A v0.1.0 `caret.db` would not open (accepted: no installs). Device: a fresh
+  install, add hosts, groups and keys, delete a group and a forwarded key.
 
 ## Proposed commits
 Committed as:
+- `refactor: depend on the platform instead of Room, Hilt, biometric, icons and slf4j-android` (T7.1-T7.9)
 - `fix(ssh): close jump hosts on tab close and exit, stop retrying refused reconnects` (T6.1, T6.2)
 - `fix(ui): keep key work off the main thread, fix logging, gesture and column bugs, drop upstream leftovers` (T6.3, T6.4 code)
 - `docs: add the logo, build badges and release guide, trim ISSUES.md` (T6.4 docs, Tier 7)

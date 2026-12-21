@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.terminal
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -201,7 +200,7 @@ private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (visible) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
+            painter = painterResource(if (visible) R.drawable.ic_sym_keyboard_hide else R.drawable.ic_sym_keyboard),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(IconSize),

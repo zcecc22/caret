@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
@@ -167,7 +167,7 @@ suspend fun resolveProxyHops(
     target: HostEntity,
     hostDao: HostDao,
     credentialVault: CredentialVault,
-    activity: FragmentActivity?,
+    activity: ComponentActivity?,
 ): List<ProxyHop> =
     resolveProxyChain(target, hostDao).map { host ->
         ProxyHop(
@@ -182,7 +182,7 @@ suspend fun resolveConnectionSpec(
     host: HostEntity,
     hostDao: HostDao,
     credentialVault: CredentialVault,
-    activity: FragmentActivity?,
+    activity: ComponentActivity?,
 ): ConnectionSpec {
     val authMethod = credentialVault.resolve(host.credentialId, activity)
     val hops = resolveProxyHops(host, hostDao, credentialVault, activity)

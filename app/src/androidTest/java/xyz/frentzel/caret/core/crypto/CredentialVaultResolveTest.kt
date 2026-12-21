@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** In-memory stand-in for Room - CredentialVault.resolve never needs a real database, only a row. */
+/** In-memory stand-in for the database - CredentialVault.resolve never needs a real database, only a row. */
 private class FakeCredentialDao : CredentialDao {
     private val rows = mutableMapOf<Long, CredentialEntity>()
 

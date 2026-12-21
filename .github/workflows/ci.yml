@@ -37,7 +37,7 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '16111833'
-          packages: 'platforms;android-37.0 build-tools;37.0.0'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
 
       # v5 runs on Node 24. v6 would mean accepting the Terms of Use of its proprietary cache.
       - name: Set up Gradle

@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.service
 
+import xyz.frentzel.caret.appContainer
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +11,6 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import dagger.hilt.android.AndroidEntryPoint
 import xyz.frentzel.caret.MainActivity
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.ssh.SessionManager
@@ -21,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 import android.os.Build
 
 private const val CHANNEL_ID = "sessions"
@@ -35,7 +34,7 @@ private const val ACTION_DISCONNECT_ALL = "xyz.frentzel.caret.action.DISCONNECT_
  * `tail -f` or an idle-but-open shell for no reason. The manifest's
  * `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` is the Play-review justification for that choice.
  *
- * Not a bound service: SessionManager is a Hilt `@Singleton` the Activity injects directly, so
+ * Not a bound service: SessionManager is a single `AppContainer` instance the Activity uses directly, so
  * there is no IPC boundary for a `Binder` to cross: this and the Activity are two observers of the
  * same in-process object. The job here is holding [Service.startForeground], which keeps the
  * process alive under memory pressure and Doze, and keeping the notification's session state and
@@ -48,11 +47,9 @@ private const val ACTION_DISCONNECT_ALL = "xyz.frentzel.caret.action.DISCONNECT_
  * require `POST_NOTIFICATIONS`; only [android.app.NotificationManager.notify] does, and this class
  * never calls it.
  */
-@AndroidEntryPoint
 class SessionService : Service() {
 
-    @Inject
-    lateinit var sessionManager: SessionManager
+    private val sessionManager: SessionManager get() = appContainer.sessionManager
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + Job())
 

@@ -1,11 +1,7 @@
 package xyz.frentzel.caret.feature.nav
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import xyz.frentzel.caret.R
 
 /**
  * There is no Tools hub, because a destination should land on content and not a directory of links:
@@ -14,11 +10,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * Keys is still a destination because it lands on content (the key list), and a stored key is no
  * longer a per-host enrolment: it is an asset that outlives its hosts and can exist without one.
  */
-enum class AppDestination(val label: String, val icon: ImageVector) {
-    HOSTS("Hosts", Icons.Outlined.Dns),
-    SESSIONS("Sessions", Icons.Outlined.Terminal),
-    KEYS("Keys", Icons.Outlined.VpnKey),
-    SETTINGS("Settings", Icons.Outlined.Settings),
+enum class AppDestination(val label: String, @param:DrawableRes val icon: Int) {
+    HOSTS("Hosts", R.drawable.ic_sym_dns),
+    SESSIONS("Sessions", R.drawable.ic_sym_terminal),
+    KEYS("Keys", R.drawable.ic_sym_vpn_key),
+    SETTINGS("Settings", R.drawable.ic_sym_settings),
 }
 
 /**

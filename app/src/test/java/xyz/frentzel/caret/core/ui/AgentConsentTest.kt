@@ -10,7 +10,7 @@ import org.junit.Test
 
 class AgentConsentTest {
 
-    private fun host(forwarding: Boolean = true, keyIds: String = "[1,2]") = HostEntity(
+    private fun host(forwarding: Boolean = true, keyIds: List<Long> = listOf(1, 2)) = HostEntity(
         id = 9L,
         label = null,
         hostname = "h",
@@ -20,7 +20,7 @@ class AgentConsentTest {
         lastConnectedAt = null,
         createdAt = 0L,
         agentForwarding = forwarding,
-        agentKeyIdsJson = keyIds,
+        agentKeyIds = keyIds,
     )
 
     private fun credential(id: Long, type: String = "PRIVATE_KEY") = CredentialEntity(
@@ -55,7 +55,7 @@ class AgentConsentTest {
 
     @Test
     fun `a key the host no longer selects or that is not a private key is not offered`() {
-        assertEquals(listOf(1L), offered(host(keyIds = "[1]"), listOf(1, 2), both))
+        assertEquals(listOf(1L), offered(host(keyIds = listOf(1)), listOf(1, 2), both))
         assertEquals(emptyList<Long>(), offered(host(), listOf(1), mapOf(1L to credential(1, "PASSWORD"))))
     }
 

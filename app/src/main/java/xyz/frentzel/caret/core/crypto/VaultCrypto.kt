@@ -10,8 +10,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Which stored credentials this is - kept as a plain string column in CredentialEntity, see its KDoc. */
 enum class CredentialType { PASSWORD, PRIVATE_KEY, KEYBOARD_INTERACTIVE, HARDWARE_KEY }
@@ -23,8 +21,8 @@ private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
 /**
  * Name this on every [Cipher.getInstance] for a Keystore key. Unqualified, provider selection is
- * deferred to `init`, and `Cipher` keeps only the first exception any provider raised - which, with
- * BouncyCastle installed at position 1 for sshj, is BC's own NPE on a non-exportable key. The
+ * deferred to `init`, and `Cipher` keeps only the first exception any provider raised - which, when
+ * BouncyCastle sat at position 1 (before [CryptoProviders]), was BC's own NPE on a non-exportable key. The
  * [android.security.keystore.UserNotAuthenticatedException] behind it is what [CredentialVault]
  * needs to know a biometric prompt is due, and it never arrives.
  */
@@ -63,8 +61,7 @@ private const val GCM_TAG_BITS = 128
  * This class holds and uses keys; when biometric confirmation is required is decided by whoever
  * calls [newEncryptCipher]/[newDecryptCipher] with a biometric alias.
  */
-@Singleton
-class VaultCrypto @Inject constructor() {
+class VaultCrypto {
 
     // Lazy so JVM tests can construct this without an AndroidKeyStore; only loading a key needs one.
     private val keyStore: KeyStore by lazy { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }

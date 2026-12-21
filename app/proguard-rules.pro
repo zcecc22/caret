@@ -11,7 +11,10 @@
 -keep interface net.schmizz.sshj.** { *; }
 
 # The JCA provider is resolved by name through java.security.Security, and the PEM/OpenSSH key
-# parsers (including passphrase-encrypted keys) are instantiated the same way.
+# parsers (including passphrase-encrypted keys) are instantiated the same way. Not narrowed with
+# BouncyCastle moved to the back (core/crypto/CryptoProviders): its provider maps every algorithm to
+# an SPI class *name*, which CryptoProviders' pinned Ed25519/X25519 services reuse, and which ones a
+# server negotiates is only known at runtime.
 -keep class org.bouncycastle.** { *; }
 -keep interface org.bouncycastle.** { *; }
 

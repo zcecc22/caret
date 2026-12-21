@@ -5,7 +5,6 @@ import android.net.Uri
 import com.hierynomus.sshj.userauth.certificate.Certificate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
@@ -44,7 +43,7 @@ suspend fun readKeyText(resolver: ContentResolver, uri: Uri): String =
  */
 fun publicKeyLineOf(privateKeyPem: String, passphrase: String?, label: String? = null): String {
     val passwordFinder = passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) }
-    val keyProvider = SSHClient().loadKeys(privateKeyPem, null, passwordFinder)
+    val keyProvider = newSshClient().loadKeys(privateKeyPem, null, passwordFinder)
     return opensshPublicKeyLine(keyProvider.public, publicKeyComment(label))
 }
 
@@ -70,7 +69,7 @@ fun loadKeysWithCertificate(
     passphrase: String?,
 ): KeyProvider {
     val passwordFinder = passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) }
-    return SSHClient().loadKeys(privateKeyPem, certificateText, passwordFinder)
+    return newSshClient().loadKeys(privateKeyPem, certificateText, passwordFinder)
 }
 
 /**

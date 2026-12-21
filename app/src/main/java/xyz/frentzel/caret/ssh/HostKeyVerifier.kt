@@ -15,8 +15,6 @@ import java.security.MessageDigest
 import java.security.PublicKey
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** OpenSSH's shape. [net.schmizz.sshj.common.SecurityUtils.getFingerprint] is MD5. */
 fun sha256Fingerprint(key: PublicKey): String {
@@ -55,8 +53,7 @@ data class HostVerificationRequest(
  * [inFlight] is keyed per attempt because several sessions can be open at once, each checking on
  * its own thread. That uniqueness makes a stale [cancel] a harmless no-op.
  */
-@Singleton
-class HostVerificationGate @Inject constructor() {
+class HostVerificationGate {
     private val _pending = MutableStateFlow<Map<Any, HostVerificationRequest>>(emptyMap())
     val pending: StateFlow<Map<Any, HostVerificationRequest>> = _pending
 

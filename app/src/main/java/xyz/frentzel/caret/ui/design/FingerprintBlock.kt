@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import android.content.ClipData
 import android.os.Build
 import android.widget.Toast
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +88,7 @@ fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier) {
                     }
                 },
             ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy fingerprint")
+                Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = "Copy fingerprint")
             }
         }
     }

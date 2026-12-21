@@ -6,7 +6,9 @@ android {
     namespace = "com.termux.terminal"
     buildToolsVersion = "37.0.0"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {

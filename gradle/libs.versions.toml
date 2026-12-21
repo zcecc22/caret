@@ -1,24 +1,17 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
-ksp = "2.3.16"
-hilt = "2.61"
-composeBom = "2026.09.00"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
 activityCompose = "1.13.1"
-lifecycleRuntimeKtx = "2.11.1"
-room = "2.8.5"
-kotlinxSerializationJson = "1.13.0"
 bouncycastle = "1.87"
 sshj = "0.50.0"
-slf4jAndroid = "1.7.36"
+slf4j = "2.0.20"
 androidxCore = "1.20.0"
 androidxAnnotation = "1.11.0"
-biometric = "1.4.0"
-fragmentKtx = "1.9.2"
 junit = "4.13.2"
 sshdCore = "2.21.0"
-# Matches the kotlinx-coroutines BOM the AndroidX libraries already resolve to.
-kotlinxCoroutines = "1.9.0"
+robolectric = "4.18.1"
+kotlinxCoroutines = "1.11.0"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 
@@ -26,33 +19,25 @@ espressoCore = "3.7.0"
 androidx-core = { group = "androidx.core", name = "core", version.ref = "androidxCore" }
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
-androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
-# Declared explicitly, not relied on transitively: SessionAlerts asks ProcessLifecycleOwner whether
-# the app is in the foreground to choose between a toast and a notification.
-androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleRuntimeKtx" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
-androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
-androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
-androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
-androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragmentKtx" }
-hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
-hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
 sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
-slf4j-android = { group = "org.slf4j", name = "slf4j-android", version.ref = "slf4jAndroid" }
+# sshj logs through it; core/log/AndroidLogProvider binds it to android.util.Log.
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+kotlinx-coroutines-bom = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-bom", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test" }
 # Test-only: an in-JVM SSH server the client is tested against (app/src/test/.../testing).
-kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 sshd-core = { group = "org.apache.sshd", name = "sshd-core", version.ref = "sshdCore" }
+# Test-only: real android.database.sqlite on the JVM, for the database tests (core/db).
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 
@@ -60,6 +45,3 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

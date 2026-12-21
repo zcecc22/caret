@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
@@ -27,7 +27,6 @@ private class FakeHostDao(private val hosts: Map<Long, HostEntity>) : HostDao {
     override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
     override suspend fun countConnect(id: Long) = TODO()
 
-    override suspend fun clearGroup(groupId: Long) = TODO()
 
     override suspend fun setPosition(id: Long, position: Int) = TODO()
 }
@@ -49,7 +48,7 @@ private class FakeCredentialVault :
     CredentialVault(VaultCrypto(), FakeCredentialDao(), BiometricGate(), KeyboardInteractiveGate(), SignatureGate()) {
     override suspend fun resolve(
         credentialId: Long,
-        activity: FragmentActivity?,
+        activity: ComponentActivity?,
     ): AuthMethod = AuthMethod.Password("fake")
 }
 

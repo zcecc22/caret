@@ -4,7 +4,6 @@ import androidx.compose.runtime.saveable.Saver
 import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.db.entities.decodeAgentKeyIds
 
 /** Ids only: what survives recreation, so nothing sealed or secret ever reaches saved state. */
 internal data class AgentConsentRequest(val hostId: Long, val keyIds: List<Long>)
@@ -33,7 +32,7 @@ internal suspend fun offeredAgentKeys(
     lookup: suspend (Long) -> CredentialEntity?,
 ): List<CredentialEntity> {
     if (host == null || !host.agentForwarding) return emptyList()
-    val selected = decodeAgentKeyIds(host.agentKeyIdsJson)
+    val selected = host.agentKeyIds
     return requestedIds
         .filter { it in selected }
         .mapNotNull { lookup(it) }

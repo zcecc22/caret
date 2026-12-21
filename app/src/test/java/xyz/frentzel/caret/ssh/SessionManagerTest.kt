@@ -60,7 +60,6 @@ internal class EmptyHostDao : HostDao {
         countConnectCalls.incrementAndGet()
     }
 
-    override suspend fun clearGroup(groupId: Long) = TODO()
 
     override suspend fun setPosition(id: Long, position: Int) = TODO()
 }

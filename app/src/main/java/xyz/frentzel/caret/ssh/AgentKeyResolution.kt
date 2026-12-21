@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
@@ -24,6 +24,6 @@ internal fun agentKeyFrom(auth: AuthMethod, label: String): AgentKey {
 internal suspend fun resolveAgentKeys(
     keys: List<CredentialEntity>,
     credentialVault: CredentialVault,
-    activity: FragmentActivity,
+    activity: ComponentActivity,
 ): List<AgentKey> =
     keys.map { agentKeyFrom(credentialVault.resolve(it.id, activity), credentialLabel(it)) }

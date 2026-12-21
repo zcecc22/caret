@@ -3,7 +3,7 @@ package xyz.frentzel.caret.core.crypto
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
 import android.util.Log
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
@@ -15,8 +15,6 @@ import xyz.frentzel.caret.ssh.deleteHardwareKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private const val TAG = "CredentialVault"
 
@@ -35,14 +33,11 @@ private fun CredentialEntity.hasSealedSecret(): Boolean =
 /**
  * The one place that turns a CredentialEntity row into a live [AuthMethod] and back, so host and
  * home don't each reimplement "which alias, when does biometric run, how do the two secret fields
- * map onto a credential type". Not a repository layer over Room in general - `CredentialDao` is
+ * map onto a credential type". Not a repository layer over the database in general - `CredentialDao` is
  * used directly everywhere else; this exists because sealing/unsealing is one job split across
  * [VaultCrypto], [BiometricGate] and [KeyboardInteractiveGate].
  */
-@Singleton
-open class CredentialVault
-@Inject
-constructor(
+open class CredentialVault(
     private val vaultCrypto: VaultCrypto,
     private val credentialDao: CredentialDao,
     private val biometricGate: BiometricGate,
@@ -84,7 +79,7 @@ constructor(
         password: String,
         label: String?,
         requireBiometric: Boolean,
-        activity: FragmentActivity?
+        activity: ComponentActivity?
     ): Long {
         val alias = aliasFor(requireBiometric)
         val sealed = encrypt(alias, password, activity)
@@ -109,7 +104,7 @@ constructor(
         publicKeyText: String,
         label: String?,
         requireBiometric: Boolean,
-        activity: FragmentActivity?,
+        activity: ComponentActivity?,
         certificate: String? = null,
     ): Long {
         val alias = aliasFor(requireBiometric)
@@ -179,7 +174,7 @@ constructor(
      */
     open suspend fun resolve(
         credentialId: Long,
-        activity: FragmentActivity?,
+        activity: ComponentActivity?,
     ): AuthMethod {
         val credential = credentialDao.getById(credentialId) ?: error("No credential $credentialId")
         // Before the `!!`s below, which a secret-less imported row would otherwise turn into a bare
@@ -261,7 +256,7 @@ constructor(
     private suspend fun encrypt(
         alias: String,
         plaintext: String,
-        activity: FragmentActivity?
+        activity: ComponentActivity?
     ): SealedBox {
         val bytes = plaintext.toByteArray(Charsets.UTF_8)
         if (!VaultAliasPolicy.isBiometricAlias(alias)) {
@@ -292,7 +287,7 @@ constructor(
         alias: String,
         iv: ByteArray,
         ciphertext: ByteArray,
-        activity: FragmentActivity?
+        activity: ComponentActivity?
     ): String {
         val sealed = SealedBox(iv, ciphertext)
         val plaintext =
@@ -316,7 +311,7 @@ constructor(
     private suspend fun decryptWindowed(
         alias: String,
         sealed: SealedBox,
-        activity: FragmentActivity?
+        activity: ComponentActivity?
     ): ByteArray {
         if (activity == null) error("A biometric-protected credential needs an activity to prompt from")
         return try {

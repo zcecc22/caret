@@ -1,12 +1,10 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,13 +69,13 @@ internal fun TerminalSearchBar(
             modifier = Modifier.padding(horizontal = 8.dp),
         )
         IconButton(onClick = onPrevious, enabled = matchCount > 0) {
-            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Previous match")
+            Icon(painterResource(R.drawable.ic_sym_keyboard_arrow_up), contentDescription = "Previous match")
         }
         IconButton(onClick = onNext, enabled = matchCount > 0) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Next match")
+            Icon(painterResource(R.drawable.ic_sym_keyboard_arrow_down), contentDescription = "Next match")
         }
         IconButton(onClick = onClose) {
-            Icon(Icons.Outlined.Close, contentDescription = "Close search")
+            Icon(painterResource(R.drawable.ic_sym_close), contentDescription = "Close search")
         }
     }
 }

@@ -6,7 +6,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
@@ -25,8 +24,6 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Shared with `RemoteExec`, so key enrolment and an interactive session trust the same known_hosts file. */
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
@@ -82,11 +79,8 @@ data class SessionSummary(
  * and rows being needed to allocate the PTY. [openSession] registers it and returns an id;
  * [beginConnectIfNeeded] is called once a measurement exists, and is idempotent.
  */
-@Singleton
-class SessionManager
-@Inject
-constructor(
-    @ApplicationContext private val context: Context,
+class SessionManager(
+    private val context: Context,
     private val hostDao: HostDao,
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
@@ -99,7 +93,7 @@ constructor(
     private val nextId = AtomicLong(1)
     private val entries = ConcurrentHashMap<Long, Entry>()
 
-    /** Hilt's generated factory cannot omit a defaulted constructor arg, so the test seam is a settable var. */
+    /** A test seam: the tests swap in fake connections. */
     @VisibleForTesting
     internal var connectionFactory: (Long) -> SshConnection = ::newConnection
 

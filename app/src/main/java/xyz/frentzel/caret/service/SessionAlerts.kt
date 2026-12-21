@@ -7,9 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
-import dagger.hilt.android.qualifiers.ApplicationContext
 import xyz.frentzel.caret.MainActivity
 import xyz.frentzel.caret.R
 import kotlinx.coroutines.CoroutineScope
@@ -17,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private const val CHANNEL_ID = "session_alerts"
 
@@ -34,18 +29,20 @@ private const val NOTICE_ID_BASE = 1_000_000
  * backgrounded - an Android 12+ toast from a background app is dropped silently - and a toast when
  * it isn't, where a banner over the user's own terminal would be noise.
  */
-@Singleton
-open class SessionAlerts @Inject constructor(@ApplicationContext private val context: Context) {
+open class SessionAlerts(
+    private val context: Context,
+    private val inForeground: () -> Boolean,
+) {
 
-    // Toast and ProcessLifecycleOwner are both main-thread-only; callers are on whatever thread
-    // noticed the drop.
-    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    // Toast is main-thread-only; callers are on whatever thread
+    // noticed the drop. Lazy: kotlinx-coroutines resolves Main.immediate when it is read, and the
+    // JVM tests' no-op subclass never needs it.
+    private val scope by lazy { CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()) }
 
     private val alerted = ConcurrentHashMap.newKeySet<Long>()
 
     // open: SessionManagerTest substitutes a no-op subclass, since these post real notifications
-    // through Dispatchers.Main, which has no JVM-test-friendly implementation in this codebase (no
-    // Robolectric, no kotlinx-coroutines-test).
+    // and toasts through Dispatchers.Main.
     open fun dropped(sessionId: Long, label: String) {
         if (!alerted.add(sessionId)) return
         alert(
@@ -91,9 +88,7 @@ open class SessionAlerts @Inject constructor(@ApplicationContext private val con
         scope.launch {
             val manager =
                 context.getSystemService(NotificationManager::class.java) ?: return@launch
-            if (ProcessLifecycleOwner.get().lifecycle.currentState
-                    .isAtLeast(Lifecycle.State.STARTED)
-            ) {
+            if (inForeground()) {
                 manager.cancel(id)
                 Toast.makeText(context, title, Toast.LENGTH_LONG).show()
                 return@launch

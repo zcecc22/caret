@@ -1,8 +1,6 @@
 package xyz.frentzel.caret.ssh
 
 import xyz.frentzel.caret.core.util.posixQuote
-import javax.inject.Inject
-import javax.inject.Singleton
 
 internal const val ENROLMENT_OK_MARKER = "CARET_ENROLL_OK"
 internal const val ENROLMENT_FAIL_MARKER = "CARET_ENROLL_FAIL"
@@ -22,10 +20,7 @@ data class KeyEnrolmentResult(val success: Boolean, val message: String)
  * whether the read-back found the key or not. A failed `mkdir`/`chmod`/`touch` never reaches either `echo`,
  * leaving stdout with neither marker, which also counts as failure.
  */
-@Singleton
-class KeyEnrolment
-@Inject
-constructor(private val remoteExec: RemoteExec) {
+class KeyEnrolment(private val remoteExec: RemoteExec) {
     /**
      * Enrolment rides on [authMethod], the host's existing authentication, instead of establishing new
      * trust. [hops] is needed because a host behind a bastion has to be dialled the way a normal

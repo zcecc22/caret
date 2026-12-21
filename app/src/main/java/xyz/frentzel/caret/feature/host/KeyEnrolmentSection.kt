@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
@@ -51,7 +51,7 @@ fun KeyEnrolmentSection(
     hostDao: HostDao,
     keyEnrolment: KeyEnrolment,
     credentialDao: CredentialDao,
-    activity: FragmentActivity,
+    activity: ComponentActivity,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }

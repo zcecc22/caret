@@ -2,11 +2,10 @@ package xyz.frentzel.caret.feature.keys
 
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.db.entities.decodeAgentKeyIds
 
 /** A switched-off host keeps its picked ids but offers nothing at connect, so it is not forwarding. */
 fun hostsForwardingKey(keyId: Long, hosts: List<HostEntity>): List<HostEntity> =
-    hosts.filter { it.agentForwarding && keyId in decodeAgentKeyIds(it.agentKeyIdsJson) }
+    hosts.filter { it.agentForwarding && keyId in it.agentKeyIds }
 
 fun keyUsageSummary(keyId: Long, hosts: List<HostEntity>): String {
     val login = hosts.count { it.credentialId == keyId }

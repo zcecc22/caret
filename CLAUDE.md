@@ -18,7 +18,7 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   (`feat(scope): ...`, `fix(...)`, `refactor(...)`, `chore(...)`), see `ISSUES.md` → Proposed commits.
 
 ## Build
-- `ANDROID_HOME=/opt/android-sdk`, JDK 21, platform `android-37.0`, build-tools `37.0.0`.
+- `ANDROID_HOME=/opt/android-sdk`, JDK 21, platform `android-37.2`, build-tools `37.0.0`.
 - Single variant (no flavours). Gate, run after every change set:
 
 ```sh
@@ -48,30 +48,42 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 
 ## Invariants
 - `terminal-core/src/` is vendored Termux: do not modify (its `build.gradle.kts` is project glue).
-- Never `fallbackToDestructiveMigration` (destroys the vault) or `PromiscuousVerifier` (accepts any host key).
+- Never delete the database or drop a table (`deleteDatabase`, `DROP TABLE`: destroys the vault), and
+  never `PromiscuousVerifier` (accepts any host key). Both enforced by `tools/check-invariants.sh`.
 - Lint runs with `warningsAsErrors` and no baseline file: fix findings, don't baseline or suppress them.
 - Stable dependencies only (no alpha/beta/rc).
 - Colours come from `ui/design/Selenized.kt` via the theme. No `Color(0x...)` or
   `android.graphics.Color.X` elsewhere (enforced by `tools/check-invariants.sh`). XML that needs a
   colour before Compose draws (window background, launcher icon) uses `res/values/colors.xml`.
-- Room schema JSON is exported to `app/schemas/`. v0.1.0 shipped schema v1, so any schema change
-  needs a real migration (and a migration test).
+- The database is the platform's SQLite (`core/db/CaretDatabase`, a `SQLiteOpenHelper`), schema
+  `CaretDatabase.SCHEMA` at version 1: snake_case, rowid keys, integrity in the schema (foreign keys
+  with RESTRICT / SET NULL / CASCADE, CHECKs, defaults), covered by `CaretDatabaseSchemaTest`. It
+  replaced v0.1.0's Room schema before anyone installed it (the user's call, 2026-12-22), so a
+  v0.1.0 database is not supported. From the first release that has installs, a schema change bumps
+  `VERSION`, adds an `onUpgrade` step and a test that upgrades a file from the version before.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
-  Never construct a `BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
+  Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 
 ## Layout (`app/src/main/java/xyz/frentzel/caret/`)
+- `AppContainer`: the hand-wired object graph (no DI framework), one per process, owned by
+  `CaretApplication`; activities and services read `context.appContainer`.
 - `ssh/`: sshj connection, auth, ProxyJump (`ProxyChain`), agent forwarding, host-key verification,
   `SignatureGate` (per-signature biometric confirm bridge).
 - `core/crypto/`: `CredentialVault`, `VaultCrypto` (Keystore: `ALIAS_DEFAULT`, `ALIAS_BIOMETRIC_WINDOWED`),
-  `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once).
-- `core/db/`: Room (`CaretDatabase` v1: hosts, credentials, host_groups).
+  `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once),
+  `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).
+- `core/log/`: `AndroidLogProvider`, the SLF4J 2 binding sshj logs through (to `android.util.Log`).
+- `core/db/`: `CaretDatabase` (platform SQLite, schema v1: hosts, credentials, host_groups) and
+  its DAOs (interface + `Sqlite*Dao`).
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` + keyboard toggle).
 - `feature/`: `home` (hosts), `host` (editor), `session` (terminal), `keys`, `settings`, `nav`.
-- `service/SessionService`: the foreground service that keeps sessions alive.
+- `service/SessionService`: the foreground service that keeps sessions alive. `AppForeground`:
+  whether an activity is started (toast vs notification in `SessionAlerts`).
 - `ui/design/`: `CaretTheme`, `Selenized`, `Wordmark`, design tokens and shared components.
+- `res/drawable/ic_sym_*`: Material Symbols Outlined icons (Apache-2.0), tinted by `Icon`.
 - `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + yellow cursor on bg_0),
   filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical,
   and `docs/logo.svg` (the README logo) on the same paths.

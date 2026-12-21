@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.settings
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -165,7 +165,7 @@ private fun KnownHostRowCard(row: KnownHostRow, onRemove: () -> Unit) {
                     )
                 }
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Forget this key")
+                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget this key")
                 }
             }
             HorizontalDivider()

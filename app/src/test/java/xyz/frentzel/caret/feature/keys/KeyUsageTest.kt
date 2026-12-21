@@ -12,7 +12,7 @@ class KeyUsageTest {
         id: Long,
         credentialId: Long = 99L,
         forwarding: Boolean = false,
-        keyIds: String = "[]",
+        keyIds: List<Long> = emptyList(),
     ) = HostEntity(
         id = id,
         label = "h$id",
@@ -23,38 +23,38 @@ class KeyUsageTest {
         lastConnectedAt = null,
         createdAt = 0L,
         agentForwarding = forwarding,
-        agentKeyIdsJson = keyIds,
+        agentKeyIds = keyIds,
     )
 
     @Test
     fun `a key nothing touches is unused`() {
-        assertEquals("Unused", keyUsageSummary(1, listOf(host(1), host(2, forwarding = true, keyIds = "[7]"))))
+        assertEquals("Unused", keyUsageSummary(1, listOf(host(1), host(2, forwarding = true, keyIds = listOf(7)))))
     }
 
     @Test
     fun `login and forwarding are counted separately`() {
         val hosts = listOf(
             host(1, credentialId = 1),
-            host(2, forwarding = true, keyIds = "[1,5]"),
-            host(3, forwarding = true, keyIds = "[1]"),
+            host(2, forwarding = true, keyIds = listOf(1, 5)),
+            host(3, forwarding = true, keyIds = listOf(1)),
         )
         assertEquals("Login for 1 host · Forwarded to 2 hosts", keyUsageSummary(1, hosts))
     }
 
     @Test
     fun `forwarding alone is not reported as unused`() {
-        assertEquals("Forwarded to 1 host", keyUsageSummary(1, listOf(host(1, forwarding = true, keyIds = "[1]"))))
+        assertEquals("Forwarded to 1 host", keyUsageSummary(1, listOf(host(1, forwarding = true, keyIds = listOf(1)))))
     }
 
     @Test
     fun `a host with forwarding switched off does not forward its picked keys`() {
-        assertEquals("Unused", keyUsageSummary(1, listOf(host(1, forwarding = false, keyIds = "[1]"))))
+        assertEquals("Unused", keyUsageSummary(1, listOf(host(1, forwarding = false, keyIds = listOf(1)))))
     }
 
     @Test
     fun `the delete warning names forwarding hosts and is absent when there are none`() {
         assertNull(keyDeleteForwardingWarning(emptyList()))
-        val warning = keyDeleteForwardingWarning(hostsForwardingKey(1, listOf(host(1, forwarding = true, keyIds = "[1]"), host(2))))
+        val warning = keyDeleteForwardingWarning(hostsForwardingKey(1, listOf(host(1, forwarding = true, keyIds = listOf(1)), host(2))))
         assertEquals("Forwarded to h1. They'll stop offering it.", warning)
     }
 
@@ -75,8 +75,8 @@ class KeyUsageTest {
     fun `only keys with neither a login nor a forwarding use are unused`() {
         val hosts = listOf(
             host(1, credentialId = 1),
-            host(2, forwarding = true, keyIds = "[2]"),
-            host(3, forwarding = false, keyIds = "[3]"),
+            host(2, forwarding = true, keyIds = listOf(2)),
+            host(3, forwarding = false, keyIds = listOf(3)),
         )
         assertEquals(listOf(3L, 4L), unusedKeys(listOf(key(1), key(2), key(3), key(4)), hosts).map { it.id })
     }

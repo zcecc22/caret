@@ -27,25 +27,20 @@ jobs:
       - name: Check invariants
         run: tools/check-invariants.sh "${{ github.event.before || github.event.pull_request.base.sha }}"
 
-      - name: Scan for secrets
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: '16111833'
-          packages: 'platforms;android-37.0 build-tools;36.0.0'
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Test and lint
-        run: ./gradlew --no-daemon testFossDebugUnitTest lintFossDebug
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug

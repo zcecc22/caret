@@ -1,0 +1,75 @@
+# CLAUDE.md
+
+## What this is
+**Caret** (`xyz.frentzel.caret`): a minimal, Selenized-dark Android SSH client, forked from
+[Shellwave](https://github.com/LordOfPolls/Shellwave). GPLv3. Upstream attribution stays in
+`LICENSE`, `NOTICE` and the README. `origin` points at upstream: **never push**.
+
+## Commit policy
+- Never `git commit`, `git push`, `git tag`. The user signs commits with a YubiKey and says when.
+- Leave changes in the working tree. When asked, propose conventional-commit messages
+  (`feat(scope): ...`, `fix(...)`, `refactor(...)`, `chore(...)`), see `ISSUES.md` → Proposed commits.
+
+## Build
+- `ANDROID_HOME=/opt/android-sdk`, JDK 21, platform `android-37.0`, build-tools `37.0.0`.
+- Single variant (no flavours). Gate, run after every change set:
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug \
+  && tools/check-invariants.sh HEAD \
+  && test -z "$(git status --porcelain terminal-core/src)"
+```
+
+- Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
+- No adb/device on this machine: anything needing a device goes in the manual checklist in `ISSUES.md`.
+
+## Invariants
+- `terminal-core/src/` is vendored Termux: do not modify (its `build.gradle.kts` is project glue).
+- Never `fallbackToDestructiveMigration` (destroys the vault) or `PromiscuousVerifier` (accepts any host key).
+- Lint runs with `warningsAsErrors` and no baseline file: fix findings, don't baseline or suppress them.
+- Stable dependencies only (no alpha/beta/rc).
+- Colours come from `ui/design/Selenized.kt` via the theme. No `Color(0x...)` or
+  `android.graphics.Color.X` elsewhere (enforced by `tools/check-invariants.sh`). XML that needs a
+  colour before Compose draws (window background, launcher icon) uses `res/values/colors.xml`.
+- Room schema JSON is exported to `app/schemas/`. The schema is v1 with no installs yet; once a build
+  is distributed, any schema change needs a real migration.
+- Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
+  Never construct a `BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
+
+## Layout (`app/src/main/java/xyz/frentzel/caret/`)
+- `ssh/`: sshj connection, auth, ProxyJump (`ProxyChain`), agent forwarding, host-key verification,
+  `SignatureGate` (per-signature biometric confirm bridge).
+- `core/crypto/`: `CredentialVault`, `VaultCrypto` (Keystore: `ALIAS_DEFAULT`, `ALIAS_BIOMETRIC_WINDOWED`),
+  `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once).
+- `core/db/`: Room (`CaretDatabase` v1: hosts, credentials, host_groups).
+  `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
+  global `TerminalProfilePreferences`.
+- `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
+  `KeyRow` + `KeyRowModel` (the single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` + keyboard toggle).
+- `feature/`: `home` (hosts), `host` (editor), `session` (terminal), `keys`, `settings`, `nav`.
+- `service/SessionService`: the foreground service that keeps sessions alive.
+- `ui/design/`: `CaretTheme`, `Selenized`, `Wordmark`, design tokens and shared components.
+- `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + yellow cursor on bg_0),
+  filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical.
+
+## Design system: Selenized Dark only
+| Token | Hex | Material 3 role |
+|---|---|---|
+| bg_0 | `#103c48` | background, surface |
+| bg_1 | `#184956` | surfaceContainerLow, surfaceContainer, key row strip |
+| bg_2 | `#2d5b69` | surfaceContainerHigh(est), outlineVariant, dividers |
+| dim_0 | `#72898f` | onSurfaceVariant, outline |
+| fg_0 | `#adbcbc` | onSurface, body text |
+| fg_1 | `#cad8d9` | emphasis, cursor |
+| cyan | `#41c7b9` | primary (onPrimary = bg_0) |
+| blue | `#4695f7` | secondary |
+| yellow | `#dbb32d` | tertiary, warn |
+| red | `#fa5750` | error, crit |
+| green | `#75b938` | ok |
+
+Accents also: magenta `#f275be`, orange `#ed8649`, violet `#af88eb`; bright variants
+`#ff665c #84c747 #ebc13d #58a3ff #ff84cd #53d6c7 #fd9456 #bd96fa`.
+Terminal ANSI 0–7: bg_1 red green yellow blue magenta cyan dim_0; 8–15: bg_2 + bright accents + fg_1.
+
+## Work pipeline
+Development work is queued in `ISSUES.md`, in tiers. Follow the protocol at the top of that file.

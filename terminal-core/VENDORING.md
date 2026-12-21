@@ -66,6 +66,6 @@ drive the emulator from an SSH stream instead). Confirmed there is no NDK, no
 
 `terminal-core/build.gradle.kts` is a plain `com.android.library` Java module (no Kotlin plugin
 applied), namespace `com.termux.terminal` — matching the vendored source package rather than the
-app's `io.github.lordofpolls.shellwave` namespace, since these files are kept as an unmodified,
+app's `xyz.frentzel.caret` namespace, since these files are kept as an unmodified,
 mergeable copy of upstream. Only dependency is `androidx.annotation:annotation`, matching what
 upstream's own `terminal-emulator/build.gradle` depends on.

@@ -12,16 +12,11 @@
          is invisible. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- HostReachabilityProbe defaults to Wi-Fi only, so it has to ask whether the active network
-         is metered. No runtime prompt, but it is a visible permission-list entry for an app that
-         claims not to touch the network, so the release notes name it. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- The built manifest also carries USE_BIOMETRIC and USE_FINGERPRINT (androidx.biometric) and
-         WAKE_LOCK and RECEIVE_BOOT_COMPLETED (WorkManager, via glance-appwidget); merged in, not
-         declared here. -->
+    <!-- The built manifest also carries USE_BIOMETRIC and USE_FINGERPRINT (androidx.biometric),
+         merged in, not declared here. -->
 
     <application
-        android:name=".ShellwaveApplication"
+        android:name=".CaretApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -29,7 +24,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Shellwave">
+        android:theme="@style/Theme.Caret">
 
         <activity
             android:name=".MainActivity"
@@ -48,103 +43,9 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps connected SSH terminal sessions open and streaming output while Shellwave is backgrounded, so remote commands the user started keep running." />
+                android:value="Keeps connected SSH terminal sessions open and streaming output while Caret is backgrounded, so remote commands the user started keep running." />
         </service>
 
-        <!-- Runs a capture-mode script from the widget, the tile or a shortcut with no Activity on
-             screen. Started only from a user tap through a PendingIntent, which is what makes the
-             foreground-service start legal on Android 14+. -->
-        <service
-            android:name=".service.ScriptTriggerService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs a single headless script the user chose to trigger from a home screen widget, Quick Settings tile, or app shortcut, and reports the result via notification." />
-        </service>
-
-        <!-- The only exported component. See AutomationTriggerActivity. -->
-        <activity
-            android:name=".service.AutomationTriggerActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="io.github.lordofpolls.shellwave.action.RUN_SCRIPT" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".service.WidgetTrampolineActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- Quick Settings tile bound to one script - see ScriptTileService.kt. -->
-        <service
-            android:name=".feature.glance.ScriptTileService"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <!-- The launcher widget; see ScriptWidget.kt. Bound whenever the widget is pinned, updated
-             or removed. It forwards taps to ScriptTriggerService and does no SSH work itself. -->
-        <receiver
-            android:name=".feature.glance.ScriptWidgetReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/script_widget_info" />
-        </receiver>
-
-        <!-- Quick Settings tile bound to one host's MAC address - see WolTileService.kt. A plain
-             @string/app_name label would leave two tiles named "Shellwave" in the picker. -->
-        <service
-            android:name=".feature.glance.WolTileService"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/wol_tile_label"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <!-- The Wake-on-LAN widget; see WolWidget.kt. Sends the magic packet directly from the
-             ActionCallback, no SSH, no credentials, no service. -->
-        <receiver
-            android:name=".feature.glance.WolWidgetReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/wol_widget_info" />
-        </receiver>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
     </application>
 

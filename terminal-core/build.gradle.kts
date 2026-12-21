@@ -4,6 +4,7 @@ plugins {
 
 android {
     namespace = "com.termux.terminal"
+    buildToolsVersion = "37.0.0"
     compileSdk {
         version = release(37)
     }

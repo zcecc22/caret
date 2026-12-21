@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Status-bar icon: the chevron alone, centred. The system tints it, so it is a white
+     silhouette; the cursor bar is dropped because at 24dp it would read as noise. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="10.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M27.93,37 L44.93,54 L27.93,71 L35,78.07 L59.07,54 L35,29.93 Z" />
+    </group>
+</vector>

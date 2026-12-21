@@ -7,10 +7,12 @@ cd "$repo"
 git init -q
 git config user.email test@test
 git config user.name test
-mkdir -p app/src/main/java app/src/foss/java app/src/play/java terminal-core
+git config commit.gpgsign false
+git config tag.gpgsign false
+mkdir -p app/src/main/java terminal-core/src
 cp "$OLDPWD/tools/check-invariants.sh" check-invariants.sh
 echo 'class A' > app/src/main/java/A.kt
-echo 'x' > terminal-core/x
+echo 'x' > terminal-core/src/x
 git add -A && git commit -qm init
 
 check() {
@@ -22,10 +24,10 @@ check() {
 
 check "clean tree" 0 --cached
 
-echo y >> terminal-core/x && git add terminal-core/x
+echo y >> terminal-core/src/x && git add terminal-core/src/x
 check "staged terminal-core change" 1 --cached
 git reset -q
-git checkout -q -- terminal-core/x
+git checkout -q -- terminal-core/src/x
 
 echo 'db.fallbackToDestructiveMigration() // `fallbackToDestructiveMigration`' > app/src/main/java/A.kt
 git add app/src/main/java/A.kt
@@ -37,18 +39,24 @@ git add app/src/main/java/A.kt
 check "kdoc-only mention" 0 --cached
 git reset -q -- app/src/main/java/A.kt && git checkout -q -- app/src/main/java/A.kt
 
-echo 'PromiscuousVerifier()' > app/src/foss/java/B.kt
-git add app/src/foss/java/B.kt
-check "banned call under app/src/foss" 1 --cached
+echo 'PromiscuousVerifier()' > app/src/main/java/B.kt
+git add app/src/main/java/B.kt
+check "banned call in a new file" 1 --cached
 git reset -q
-rm -f app/src/foss/java/B.kt
+rm -f app/src/main/java/B.kt
+
+echo 'val c = Color(0xFF103C48)' > app/src/main/java/B.kt
+check "colour literal outside Selenized.kt" 1 --cached
+mkdir -p app/src/main/java/ui/design && mv app/src/main/java/B.kt app/src/main/java/ui/design/Selenized.kt
+check "colour literal inside Selenized.kt" 0 --cached
+rm -rf app/src/main/java/ui app/src/main/java/B.kt
 
 base=$(git rev-parse HEAD)
 echo 'class Unrelated' > app/src/main/java/C.kt
 git add -A && git commit -qm "normal commit, no terminal-core change"
 check "base-ref mode, normal base" 0 "$base"
 
-echo y >> terminal-core/x && git add -A && git commit -qm "edit terminal-core"
+echo y >> terminal-core/src/x && git add -A && git commit -qm "edit terminal-core"
 echo 'class D' > app/src/main/java/D.kt
 git add -A && git commit -qm "unrelated second commit"
 check "base-ref mode, multi-commit range" 1 "$base"

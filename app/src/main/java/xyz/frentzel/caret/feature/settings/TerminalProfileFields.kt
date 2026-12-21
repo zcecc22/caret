@@ -1,0 +1,279 @@
+package xyz.frentzel.caret.feature.settings
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.net.toUri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import xyz.frentzel.caret.terminal.TerminalProfile
+import xyz.frentzel.caret.terminal.FONT_SIZE_SP_RANGE
+import xyz.frentzel.caret.terminal.LINE_HEIGHT_MULTIPLIER_RANGE
+import xyz.frentzel.caret.terminal.SCROLLBACK_LINES_RANGE
+import xyz.frentzel.caret.terminal.TerminalCursorStyle
+import xyz.frentzel.caret.terminal.TerminalScheme
+import xyz.frentzel.caret.terminal.TerminalFontFamily
+import xyz.frentzel.caret.terminal.resolveTerminalTypeface
+import xyz.frentzel.caret.ui.design.RadioRow
+import kotlin.math.roundToInt
+
+/** The terminal-profile field editors behind Settings → Terminal. */
+@Composable
+internal fun TerminalProfileFields(
+    profile: TerminalProfile,
+    onChange: (TerminalProfile) -> Unit,
+) {
+    val context = LocalContext.current
+    val pickCustomFont =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                // Persisted rather than a one-shot read permission: this URI must still be readable
+                // on the next app launch.
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                onChange(
+                    profile.copy(
+                        fontFamily = TerminalFontFamily.CUSTOM.name,
+                        customFontUri = uri.toString()
+                    )
+                )
+            }
+        }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TerminalProfilePreview(profile = profile)
+        Text("Font family", style = MaterialTheme.typography.labelLarge)
+        val currentFamily = TerminalFontFamily.fromStored(profile.fontFamily)
+        TerminalFontFamily.entries.forEach { family ->
+            RadioRow(
+                selected = currentFamily == family,
+                onClick = {
+                    if (family == TerminalFontFamily.CUSTOM) {
+                        pickCustomFont.launch(arrayOf("*/*"))
+                    } else {
+                        onChange(profile.copy(fontFamily = family.name, customFontUri = null))
+                    }
+                },
+            ) {
+                Text(family.displayName)
+            }
+        }
+        if (currentFamily == TerminalFontFamily.CUSTOM) {
+            Text(
+                profile.customFontUri?.let {
+                    "Using: ${
+                        displayNameForUri(
+                            context,
+                            it
+                        ) ?: it.substringAfterLast('/')
+                    }"
+                } ?: "No file chosen yet",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose font file...") }
+        }
+
+        Text(
+            "Font size: ${profile.fontSizeSp.roundToInt()}sp",
+            style = MaterialTheme.typography.labelLarge
+        )
+        Slider(
+            value = profile.fontSizeSp,
+            onValueChange = { onChange(profile.copy(fontSizeSp = it)) },
+            valueRange = FONT_SIZE_SP_RANGE,
+            steps = (FONT_SIZE_SP_RANGE.endInclusive - FONT_SIZE_SP_RANGE.start).roundToInt() - 1,
+            modifier = Modifier.semantics { contentDescription = "Font size" },
+        )
+
+        Text(
+            "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}x",
+            style = MaterialTheme.typography.labelLarge
+        )
+        Slider(
+            value = profile.lineHeightMultiplier,
+            onValueChange = { onChange(profile.copy(lineHeightMultiplier = it)) },
+            valueRange = LINE_HEIGHT_MULTIPLIER_RANGE,
+            modifier = Modifier.semantics { contentDescription = "Line height" },
+        )
+
+        Text("Cursor style", style = MaterialTheme.typography.labelLarge)
+        val currentCursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
+        TerminalCursorStyle.entries.forEach { style ->
+            RadioRow(
+                selected = currentCursorStyle == style,
+                onClick = { onChange(profile.copy(cursorStyle = style.name)) },
+            ) {
+                Text(style.displayName)
+            }
+        }
+
+        SettingsSwitch(
+            title = "Cursor blink",
+            description = null,
+            checked = profile.cursorBlink,
+            onCheckedChange = { onChange(profile.copy(cursorBlink = it)) },
+        )
+
+        ScrollbackField(
+            scrollbackLines = profile.scrollbackLines,
+            onCommit = { onChange(profile.copy(scrollbackLines = it)) })
+        Text(
+            "Scrollback depth applies to newly-opened sessions, not ones already connected.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Committed on each keystroke that lands inside [SCROLLBACK_LINES_RANGE] and never clamped, so
+ * typing "5" on the way to "50000" isn't snapped to 100 before the rest of the digits land. The
+ * engine gives no feedback when it substitutes a rejected value, so this is the one place validation
+ * happens: out-of-range input is flagged and left uncommitted instead of becoming the engine's
+ * silent 2000.
+ */
+@Composable
+internal fun ScrollbackField(scrollbackLines: Int, onCommit: (Int) -> Unit) {
+    var text by remember(scrollbackLines) { mutableStateOf(scrollbackLines.toString()) }
+    val inRange = text.toIntOrNull()?.let { it in SCROLLBACK_LINES_RANGE } == true
+    OutlinedTextField(
+        value = text,
+        onValueChange = { typed ->
+            text = typed.filter(Char::isDigit)
+            text.toIntOrNull()?.takeIf { it in SCROLLBACK_LINES_RANGE }?.let(onCommit)
+        },
+        label = { Text("Scrollback lines") },
+        supportingText = { Text("${SCROLLBACK_LINES_RANGE.first}-${SCROLLBACK_LINES_RANGE.last}") },
+        isError = !inRange,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** The cursor is a one-space cell, so its width matches the font's own cell at this size. */
+@Composable
+private fun TerminalProfilePreview(profile: TerminalProfile) {
+    val context = LocalContext.current
+    val fontFamily =
+        remember(profile.fontFamily, profile.customFontUri) {
+            FontFamily(
+                resolveTerminalTypeface(
+                    context,
+                    TerminalFontFamily.fromStored(profile.fontFamily),
+                    profile.customFontUri,
+                ),
+            )
+        }
+    val textStyle =
+        TextStyle(
+            color = Color(TerminalScheme.foreground),
+            fontFamily = fontFamily,
+            fontSize = profile.fontSizeSp.sp,
+            lineHeight = (profile.fontSizeSp * profile.lineHeightMultiplier).sp,
+        )
+    val cursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
+    val cursorColor = Color(TerminalScheme.cursor)
+    val blinkPhase =
+        if (profile.cursorBlink) {
+            rememberInfiniteTransition(label = "cursor blink")
+                .animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "phase")
+        } else {
+            null
+        }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(TerminalScheme.background))
+            .padding(8.dp),
+    ) {
+        Text("polls@nas:~$ ls", style = textStyle)
+        Text("bin  etc  home  var", style = textStyle)
+        Row {
+            Text("polls@nas:~$ ", style = textStyle)
+            Text(
+                " ",
+                style = textStyle,
+                modifier = Modifier.drawBehind {
+                    if (blinkPhase != null && blinkPhase.value >= 0.5f) return@drawBehind
+                    val thickness = 2.dp.toPx()
+                    when (cursorStyle) {
+                        TerminalCursorStyle.BLOCK -> drawRect(cursorColor)
+                        TerminalCursorStyle.UNDERLINE ->
+                            drawRect(cursorColor, Offset(0f, size.height - thickness), Size(size.width, thickness))
+                        TerminalCursorStyle.BAR -> drawRect(cursorColor, size = Size(thickness, size.height))
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The SAF document's actual filename, not the opaque document id a `content://` URI's path segment
+ * happens to be. Falls back to `null` instead of the raw URI, so the caller's own fallback is what
+ * gets shown.
+ */
+internal fun displayNameForUri(context: Context, uriString: String): String? =
+    runCatching {
+        context.contentResolver.query(
+            uriString.toUri(),
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()

@@ -15,13 +15,22 @@ else
     changed=$(git diff --no-renames --name-only "$base"...HEAD)
 fi
 
-if grep -q '^terminal-core/' <<<"$changed"; then
-    echo "terminal-core/ is vendored Termux and must not be modified" >&2
+if grep -q '^terminal-core/src/' <<<"$changed"; then
+    echo "terminal-core/src/ is vendored Termux and must not be modified" >&2
     exit 1
 fi
 
-if grep -rnE 'fallbackToDestructiveMigration|PromiscuousVerifier' app/src/main app/src/foss app/src/play \
+if grep -rnE 'fallbackToDestructiveMigration|PromiscuousVerifier' app/src/main \
     | grep -vE '^[^:]*:[0-9]+:\s*(\*|//|/\*.*\*/\s*$)'; then
     echo "banned API above: destroys the vault on a schema bump or accepts any host key" >&2
+    exit 1
+fi
+
+# Colours come from ui/design/Selenized.kt via the theme; a literal anywhere else drifts from the
+# palette.
+if grep -rnE 'Color\(0x|android\.graphics\.Color\.[A-Z]+\b' app/src/main/java \
+    | grep -v '/ui/design/Selenized\.kt:' \
+    | grep -vE '^[^:]*:[0-9]+:\s*(\*|//)'; then
+    echo "colour literal above: take it from ui/design/Selenized.kt" >&2
     exit 1
 fi

@@ -1,6 +1,9 @@
 <resources>
-    <!-- Manifest-level window theme. Actual UI theming (Material You dynamic colour,
-         light/dark/system) is applied by the ShellwaveTheme composable in MainActivity;
-         this only needs to exist so the window has a sane theme before Compose draws. -->
-    <style name="Theme.Shellwave" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Manifest-level window theme: dark, with Selenized bg_0 behind the window so there is no
+         white flash before Compose draws. The UI itself is themed by CaretTheme. -->
+    <style name="Theme.Caret" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/selenized_bg0</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

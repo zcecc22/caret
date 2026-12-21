@@ -26,6 +26,6 @@ dependencyResolutionManagement {
 // source/target compatibility, which is what actually decides the bytecode. `./gradlew
 // updateDaemonJvm` re-creates that properties file - don't run it.
 
-rootProject.name = "Shellwave"
+rootProject.name = "Caret"
 include(":app")
 include(":terminal-core")

@@ -5,14 +5,14 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-// Signing config comes from SHELLWAVE_RELEASE_STORE_FILE / _STORE_PASSWORD / _KEY_ALIAS /
+// Signing config comes from CARET_RELEASE_STORE_FILE / _STORE_PASSWORD / _KEY_ALIAS /
 // _KEY_PASSWORD, as env vars or in ~/.gradle/gradle.properties. Nothing inside the checkout.
 //
 // Unset, release builds unsigned. Do not "fix" that by falling back to the debug key: it is a
 // well-known key, and a real signed APK will not install over one signed with it, so the user
 // uninstalls and loses their vault. Unsigned at least cannot be installed by accident.
 //
-// -Pshellwave.allowDebugSignedRelease=true debug-signs a release for local R8 testing. Throwaway
+// -Pcaret.allowDebugSignedRelease=true debug-signs a release for local R8 testing. Throwaway
 // devices only.
 
 // Generated, not hand-copied: a stale copy means LicenseScreen shows wrong attribution, which is
@@ -33,10 +33,10 @@ tasks.named("preBuild") {
 fun releaseSigningProp(name: String): String? =
     System.getenv(name) ?: (project.findProperty(name) as String?)
 
-val releaseStoreFilePath = releaseSigningProp("SHELLWAVE_RELEASE_STORE_FILE")
-val releaseStorePassword = releaseSigningProp("SHELLWAVE_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = releaseSigningProp("SHELLWAVE_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = releaseSigningProp("SHELLWAVE_RELEASE_KEY_PASSWORD")
+val releaseStoreFilePath = releaseSigningProp("CARET_RELEASE_STORE_FILE")
+val releaseStorePassword = releaseSigningProp("CARET_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningProp("CARET_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningProp("CARET_RELEASE_KEY_PASSWORD")
 
 val hasReleaseSigningConfig =
     releaseStoreFilePath != null &&
@@ -46,13 +46,13 @@ val hasReleaseSigningConfig =
             releaseKeyPassword != null
 
 val allowDebugSignedRelease =
-    (project.findProperty("shellwave.allowDebugSignedRelease") as String?)?.toBoolean() == true
+    (project.findProperty("caret.allowDebugSignedRelease") as String?)?.toBoolean() == true
 
 if (!hasReleaseSigningConfig) {
     if (allowDebugSignedRelease) {
         logger.warn(
-            "Shellwave: shellwave.allowDebugSignedRelease=true and no real release signing config is " +
-                    "set (SHELLWAVE_RELEASE_* as an env var or a ~/.gradle/gradle.properties entry) - this " +
+            "Caret: caret.allowDebugSignedRelease=true and no real release signing config is " +
+                    "set (CARET_RELEASE_* as an env var or a ~/.gradle/gradle.properties entry) - this " +
                     "release build will be signed with the DEBUG key (~/.android/debug.keystore, well-known " +
                     "password). This artifact is for LOCAL VERIFICATION ONLY and must never be distributed: " +
                     "installing it locks that install to the debug key, and a later properly-signed release " +
@@ -61,40 +61,29 @@ if (!hasReleaseSigningConfig) {
         )
     } else {
         logger.warn(
-            "Shellwave: no release signing config found (SHELLWAVE_RELEASE_* as an env var or a " +
+            "Caret: no release signing config found (CARET_RELEASE_* as an env var or a " +
                     "~/.gradle/gradle.properties entry) - the release build will be UNSIGNED and cannot be " +
-                    "installed as-is. Pass -Pshellwave.allowDebugSignedRelease=true for a debug-signed, " +
+                    "installed as-is. Pass -Pcaret.allowDebugSignedRelease=true for a debug-signed, " +
                     "local-verification-only build instead.",
         )
     }
 }
 
 android {
-    namespace = "io.github.lordofpolls.shellwave"
+    namespace = "xyz.frentzel.caret"
+    buildToolsVersion = "37.0.0"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "io.github.lordofpolls.shellwave"
+        applicationId = "xyz.frentzel.caret"
         minSdk = 31
         targetSdk = 37
-        versionCode = 11200
-        versionName = "1.12.0"
+        versionCode = 1
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    // Play Billing is proprietary, and F-Droid will not build an app that links a proprietary
-    // library - so the donation lives behind a flavour rather than in `main`. `foss` is the
-    // flavour F-Droid builds (see fdroid/io.github.lordofpolls.shellwave.yml); `play` is the only
-    // one with com.android.billingclient on its classpath. The two are otherwise identical, down
-    // to the applicationId, so a user can move between the builds without reinstalling.
-    flavorDimensions += "distribution"
-
-    productFlavors {
-        create("play") { dimension = "distribution" }
-        create("foss") { dimension = "distribution" }
     }
 
     signingConfigs {
@@ -132,9 +121,6 @@ android {
     }
 
     sourceSets {
-        // MigrationTestHelper reads exported schema JSON out of assets at test time.
-        getByName("androidTest").assets.directories.add("$projectDir/schemas")
-
         // Ordering comes from the preBuild hook above, not from a builtBy: `directories` takes
         // plain paths and cannot carry a task dependency.
         getByName("main").res.directories.add(
@@ -145,7 +131,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
     }
 
     testOptions {
@@ -158,7 +143,6 @@ android {
     }
 
     lint {
-        baseline = file("lint-baseline.xml")
         warningsAsErrors = true
         // Keyed on $HOME/dependency-version paths that don't exist on a CI runner and drift
         // whenever upstream publishes - not worth pinning in a baseline.
@@ -216,34 +200,13 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
 
-    // Stable releases only, here and below: this catalogue stays off alpha and beta unless
-    // there is no stable release at all.
-    implementation(libs.androidx.window)
-    implementation(libs.androidx.compose.material3.adaptive)
-    implementation(libs.androidx.compose.material3.adaptive.layout)
-    implementation(libs.androidx.compose.material3.adaptive.navigation)
-
-    // glance-appwidget transitively pulls plain androidx.glance, which is all a few-button
-    // widget needs. No glance-material3.
-    implementation(libs.androidx.glance.appwidget)
+    // Stable releases only: this catalogue stays off alpha and beta unless there is no stable
+    // release at all.
 
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.bouncycastle.bcpkix)
     implementation(libs.sshj)
     implementation(libs.slf4j.android)
-    implementation(platform(libs.sora.editor.bom))
-    implementation(libs.sora.editor)
-    implementation(libs.sora.language.textmate)
-
-    // A View-system library in an otherwise Compose-only app, for one call site
-    // (SchemeHarmonizer.harmonizeColor): material-color-utilities' `Blend.harmonize` ships here,
-    // and Compose Material3's copy of the same CAM16/HCT solver is `internal`.
-    implementation(libs.google.material)
-
-    // play flavour only - see productFlavors above.
-    "playImplementation"(libs.google.billing)
-
-    coreLibraryDesugaring(libs.android.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     // Test-only. `org.json` is a platform API, so on the JVM classpath it is the stub
@@ -252,5 +215,4 @@ dependencies {
     testImplementation(libs.json)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.room.testing)
 }

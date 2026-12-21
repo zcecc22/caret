@@ -1,5 +1,11 @@
-Shellwave
-Copyright (C) 2026 the Shellwave contributors
+Caret
+Copyright (C) 2026 Vincent Frentzel
+
+Caret is a modified version of Shellwave (https://github.com/LordOfPolls/Shellwave),
+Copyright (C) 2026 the Shellwave contributors, released under the same licence.
+Changes: forked and renamed in 2026; features removed (scripts and automation, SFTP,
+port forwarding, themes, billing), a Selenized Dark design system, a single key row and
+a fix for back-to-back biometric prompts. The git history records every change.
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3, as published by the
@@ -21,12 +27,12 @@ with minimal changes, from the Termux project:
 
 See `terminal-core/VENDORING.md` for the exact file list and the edits made to
 get the engine compiling without its original pty/JNI subprocess code, which
-this app does not use (Shellwave connects to a remote shell over SSH instead
+this app does not use (Caret connects to a remote shell over SSH instead
 of driving a local pseudoterminal).
 
 Terminal renderer (module :app)
 ----------------------------------------
-`app/src/main/java/io/github/lordofpolls/shellwave/terminal/TerminalRenderer.kt` is a Kotlin
+`app/src/main/java/xyz/frentzel/caret/terminal/TerminalRenderer.kt` is a Kotlin
 port of Termux's `TerminalRenderer.java`, GPL-derived from the same upstream project and commit
 as above:
 
@@ -39,7 +45,7 @@ See the header comment in that file for what was changed in the port.
 
 Text selection (module :app)
 ----------------------------------------
-`app/src/main/java/io/github/lordofpolls/shellwave/terminal/TerminalSelectionState.kt` and
+`app/src/main/java/xyz/frentzel/caret/terminal/TerminalSelectionState.kt` and
 `TerminalSelectionOverlay.kt` are a Compose port of the selection-controller design in Termux's
 `terminal-view` module - the coordinate model, the handle-drag clamp/snap behaviour, and the use
 of the platform floating `ActionMode` for the selection action menu (Copy/Select All/Paste/Share
@@ -94,11 +100,6 @@ so its full text is reproduced per font rather than merely named:
     Source:  https://github.com/google/fonts/blob/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf
     Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-RobotoMono.txt
 
-  Doto             -> app/src/main/res/font/doto.ttf
-    https://github.com/oliverlalan/Doto
-    Source:  https://github.com/google/fonts/blob/main/ofl/doto/Doto%5BROND%2Cwght%5D.ttf
-    Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-Doto.txt
-    Not a terminal font: the chrome's display face for the Nothing colour theme only.
 
 Third-party libraries (module :app)
 ----------------------------------------

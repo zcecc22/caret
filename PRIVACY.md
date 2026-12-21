@@ -1,6 +1,6 @@
 # Privacy Policy for Caret
 
-**Last updated:** 21 December 2026
+**Last updated:** 22 December 2026
 
 Caret ("the app") is an SSH client for Android. This policy explains what data the app handles
 and, just as importantly, what it does not.
@@ -39,6 +39,9 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 - **Foreground service**: to keep SSH sessions running while the app is in the background.
 - **Notifications**: to show session status and terminal bell alerts.
 - **Vibrate**: for the terminal bell.
+- **Biometric**: to confirm unlocking saved credentials and, if you enable it, each key signature,
+  with your fingerprint or face. The check happens in Android's system prompt; the app never sees
+  biometric data.
 
 ## Data deletion
 

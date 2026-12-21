@@ -52,6 +52,10 @@ Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/
 the version starts with `0.`, each release is marked as a prerelease: read the warning above first.
 Requires Android 12 (API 31) or later.
 
+Builds after v0.1.0 store their data in a new database layout and cannot read v0.1.0's. If you
+installed v0.1.0, uninstall it before installing a newer build (its hosts and keys do not carry
+over).
+
 - To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
   `https://github.com/zcecc22/caret` and allow prereleases.
 - Each release page lists the signing certificate's SHA-256. Check it with
@@ -61,7 +65,7 @@ Requires Android 12 (API 31) or later.
 
 ## Building
 
-JDK 21 and an Android SDK with platform `android-37.0` and build-tools `37.0.0`.
+JDK 21 and an Android SDK with platform `android-37.2` and build-tools `37.0.0`.
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug
@@ -73,7 +77,15 @@ against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) serv
 type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. If OpenSSH's
 `sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a real `sshd`, started as
 the current user on a random port; it is skipped otherwise. The database tests run on the JVM
-through Robolectric; the Keystore tests are instrumented and need a real device.
+through [Robolectric](https://robolectric.org/), which downloads an Android runtime jar on its
+first run. The Keystore, biometric and crypto-provider tests (`app/src/androidTest`) are
+instrumented and need a real device.
+
+The app leans on the Android platform rather than libraries: the platform's SQLite, its
+`BiometricPrompt`, its crypto providers and Keystore, and a hand-wired object graph instead of a
+DI framework. Bouncy Castle is registered last, as the fallback for what the platform lacks
+(Ed25519, X25519 and chacha20-poly1305 for SSH). The runtime libraries are Jetpack Compose, sshj,
+Bouncy Castle, kotlinx.coroutines and the SLF4J API.
 
 For a local R8 check without the release key:
 
@@ -102,8 +114,9 @@ Caret also builds on:
 - [Termux](https://github.com/termux/termux-app): the terminal emulator engine (vendored in
   `:terminal-core`) and the renderer `TerminalRenderer.kt` is ported from.
 - [Selenized](https://github.com/jan-warchol/selenized) by Jan Warchoł: the colour palette.
-- [sshj](https://github.com/hierynomus/sshj) and [Bouncy Castle](https://www.bouncycastle.org/):
-  the SSH protocol and crypto.
+- [sshj](https://github.com/hierynomus/sshj): the SSH protocol, with
+  [Bouncy Castle](https://www.bouncycastle.org/) as the fallback crypto provider.
+- [Material Symbols](https://github.com/google/material-design-icons): the icons.
 - The fonts and libraries listed in [`NOTICE`](NOTICE), each under its own licence.
 
 ### What the fork changed
@@ -114,6 +127,10 @@ Caret also builds on:
 - Added the Selenized Dark design system, the single key row, one global terminal profile, a new
   icon, serialised biometric prompts to fix failed signatures when two prompts are confirmed
   quickly, and tests against a real SSH server.
+- Replaced libraries with the platform: Room with platform SQLite (and a new schema), Hilt with a
+  hand-wired container, androidx.biometric with the platform `BiometricPrompt`, Material Icons
+  with Material Symbols drawables, slf4j-android with an in-app binding. Platform crypto providers
+  now come first, ahead of Bouncy Castle.
 - Fixed bugs found along the way (see the git history).
 
 ## Terminal engine

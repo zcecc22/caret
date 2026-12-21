@@ -33,6 +33,9 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   MINA SSHD, test-only) and `OpenSshServer.kt` (the local `/usr/sbin/sshd` as this user, skipped if
   absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Poll with
   `waitFor`, no fixed sleeps; client tests verify host keys with `TofuKnownHostsVerifier`.
+- Database tests run on Robolectric (test-only). Every Robolectric class needs
+  `@ConscryptMode(ConscryptMode.Mode.OFF)`: otherwise Robolectric installs Conscrypt JVM-wide, and
+  the sshj tests that run after it in the same JVM fail on Conscrypt's Ed25519 keys.
 - The local SDK's binaries aren't executable for this user: run apksigner as
   `java -jar /opt/android-sdk/build-tools/37.0.0/lib/apksigner.jar`.
 
@@ -61,6 +64,12 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   replaced v0.1.0's Room schema before anyone installed it (the user's call, 2026-12-22), so a
   v0.1.0 database is not supported. From the first release that has installs, a schema change bumps
   `VERSION`, adds an `onUpgrade` step and a test that upgrades a file from the version before.
+- Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
+  to Bouncy Castle, Bouncy Castle last, sshj on JCA order). Don't put Bouncy Castle back at position
+  1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
+  API level, sshj only encodes Ed25519 keys named "EdDSA"/"Ed25519" (Conscrypt's aren't), X25519 is
+  platform-only from API 33, and sshj uses it directly for encrypted PEM (bcpkix), PuTTY v3 and
+  ML-KEM. Switching to Apache MINA SSHD wouldn't change that (checked 2026-12-22).
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 

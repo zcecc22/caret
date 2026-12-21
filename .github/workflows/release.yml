@@ -1,6 +1,6 @@
 name: Release
 
-# Push a signed tag (git tag -s v1.2.3 && git push origin v1.2.3): this builds, signs and publishes
+# Push a signed tag (git tag -s v1.2.3 && git push github v1.2.3): this builds, signs and publishes
 # caret-1.2.3.apk. The version comes from the tag; see caret.versionName in app/build.gradle.kts.
 
 on:

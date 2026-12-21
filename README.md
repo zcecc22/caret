@@ -102,7 +102,7 @@ Push a signed version tag and GitHub Actions does the rest (`.github/workflows/r
 
 ```
 git tag -s v0.2.0 -m "Caret 0.2.0"
-git push origin v0.2.0
+git push github v0.2.0
 ```
 
 The workflow runs the tests and lint, then builds a release with `-Pcaret.versionName=0.2.0`. The

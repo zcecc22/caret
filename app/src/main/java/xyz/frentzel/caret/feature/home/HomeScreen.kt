@@ -163,8 +163,6 @@ fun HomeScreen(
                 title = { Wordmark() },
                 // Same double-inset reasoning as contentWindowInsets above.
                 windowInsets = WindowInsets(0, 0, 0, 0),
-                // ssh-config import is a once-per-install action at most, which does not earn
-                // permanent chrome.
                 actions = {
                     IconButton(onClick = onAddHost) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add host")

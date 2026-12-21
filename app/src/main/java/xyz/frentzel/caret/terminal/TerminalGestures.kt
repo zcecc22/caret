@@ -96,7 +96,9 @@ fun Modifier.terminalGestures(
                 val pressed = event.changes.filter { it.pressed }
 
                 if (pointer2 == null && pressed.size >= 2) {
-                    val p1 = pressed.first { it.id == pointer1 }
+                    // The first finger can already be up while two others are down (three-finger
+                    // touch); that is no pinch this handler knows how to follow, so it ends here.
+                    val p1 = pressed.firstOrNull { it.id == pointer1 } ?: return@awaitEachGesture
                     val p2 = pressed.first { it.id != pointer1 }
                     pointer2 = p2.id
                     pinchStartDistance = distanceBetween(p1.position, p2.position).coerceAtLeast(1f)

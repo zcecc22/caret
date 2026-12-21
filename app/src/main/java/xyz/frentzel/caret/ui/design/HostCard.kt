@@ -51,8 +51,8 @@ private enum class HostMenuPage { MAIN, GROUPS }
 
 /**
  * Name and status on row 1, `user@host` (plus `:port` when not 22) on row 2, nothing else in or under the card. Cards
- * were once twice as tall as their content, with each host's scripts as free-floating boxes
- * underneath, so a handful of hosts filled the screen. Natural height is now ~68dp.
+ * were once twice as tall as their content, so a handful of hosts filled the screen. Natural height
+ * is now ~68dp.
  *
  * StatusMarker appears inline only while a session for this host is live or transitioning.
  *

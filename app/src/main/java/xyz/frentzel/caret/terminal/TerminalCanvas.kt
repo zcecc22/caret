@@ -64,7 +64,9 @@ fun TerminalCanvas(
         if (boxSize.width == 0 || boxSize.height == 0) return@LaunchedEffect
         val cellWidthPx = renderer.fontWidth.toInt().coerceAtLeast(1)
         val cellHeightPx = renderer.fontLineSpacing.coerceAtLeast(1)
-        val cols = max(1, boxSize.width / cellWidthPx)
+        // Columns from the real advance the canvas draws with: dividing by the truncated width
+        // would claim more columns than fit whenever the advance is fractional, cutting off the last.
+        val cols = max(1, (boxSize.width / renderer.fontWidth.coerceAtLeast(1f)).toInt())
         val rows = max(1, boxSize.height / cellHeightPx)
         onMeasured(cols, rows, cellWidthPx, cellHeightPx)
     }

@@ -16,7 +16,7 @@ class SessionDisplayNameTest {
             label = label,
             hostname = hostname,
             port = 22,
-            username = "polls",
+            username = "user",
             credentialId = 1,
             lastConnectedAt = null,
             createdAt = 0,
@@ -25,13 +25,13 @@ class SessionDisplayNameTest {
     @Test
     fun `saved host prefers its label`() {
         val hosts = listOf(host(1, "betty", "10.0.0.5"))
-        assertEquals("betty", sessionDisplayName(1, "polls@10.0.0.5:22", hosts))
+        assertEquals("betty", sessionDisplayName(1, "user@10.0.0.5:22", hosts))
     }
 
     @Test
     fun `saved host without a label falls back to its hostname`() {
         val hosts = listOf(host(1, null, "10.0.0.5"))
-        assertEquals("10.0.0.5", sessionDisplayName(1, "polls@10.0.0.5:22", hosts))
+        assertEquals("10.0.0.5", sessionDisplayName(1, "user@10.0.0.5:22", hosts))
     }
 
     /** A quick-connect session: no host row exists, so the host portion of the identity is the name. */

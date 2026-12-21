@@ -21,8 +21,9 @@ import javax.inject.Singleton
 private const val TAG = "CredentialVault"
 
 /**
- * `ConfigImporter` creates rows with the sealed columns empty, because the export deliberately
- * leaves the secret behind. Keyboard-interactive has none by design and is always ready.
+ * Whether the row holds what it needs to sign in. Nothing in Caret creates a password or key row
+ * without its sealed secret, but a damaged or hand-edited database could hold one, and it should fail
+ * with a message rather than an NPE. Keyboard-interactive has no secret by design and is always ready.
  */
 private fun CredentialEntity.hasSealedSecret(): Boolean =
     when (CredentialType.valueOf(type)) {
@@ -191,7 +192,7 @@ constructor(
                 )
             }
             error(
-                "This credential has no stored secret - it came from an imported configuration. " +
+                "This credential has no stored password or key. " +
                         "Edit the host and enter its password or key again.",
             )
         }

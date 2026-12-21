@@ -19,8 +19,8 @@ class AppDestinationTest {
 
     @Test
     fun `popNav pops the deepest of several pushed screens`() {
-        val result = popNav(AppDestination.HOSTS, listOf("scripts", "addEditScript"))
-        assertEquals(AppDestination.HOSTS to listOf("scripts"), result)
+        val result = popNav(AppDestination.HOSTS, listOf("knownHosts", "license"))
+        assertEquals(AppDestination.HOSTS to listOf("knownHosts"), result)
     }
 
     @Test

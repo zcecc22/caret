@@ -238,10 +238,10 @@ private fun TerminalProfilePreview(profile: TerminalProfile) {
             .background(Color(TerminalScheme.background))
             .padding(8.dp),
     ) {
-        Text("polls@nas:~$ ls", style = textStyle)
+        Text("user@nas:~$ ls", style = textStyle)
         Text("bin  etc  home  var", style = textStyle)
         Row {
-            Text("polls@nas:~$ ", style = textStyle)
+            Text("user@nas:~$ ", style = textStyle)
             Text(
                 " ",
                 style = textStyle,

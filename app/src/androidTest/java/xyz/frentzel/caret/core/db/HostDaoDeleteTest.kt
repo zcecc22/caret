@@ -120,7 +120,7 @@ class HostDaoDeleteTest {
     @Test
     fun countOtherHostsUsingCredential_countsOtherHostsSharingTheSameCredential() =
         runBlocking {
-            // Mirrors ~/.ssh/config import attaching one existing credential to two hosts.
+            // Two hosts signing in with the same key from the Keys tab.
             val credentialId = insertCredential()
             val firstHostId = insertHost(credentialId)
             insertHost(credentialId)

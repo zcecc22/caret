@@ -321,8 +321,8 @@ class MainActivity : FragmentActivity() {
                 }
 
                 // Idempotent on the top of the stack: a second open while the terminal is already
-                // showing - tapping another session in the wide-window list pane, a script run -
-                // must not stack a second entry that back would then have to be pressed through
+                // showing - tapping another session in the wide-window list pane, say - must not
+                // stack a second entry that back would then have to be pressed through
                 // twice.
                 fun openTerminal() {
                     if (subStack.lastOrNull() != "terminal") push("terminal")

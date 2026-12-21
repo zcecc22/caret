@@ -83,8 +83,7 @@ class CredentialVaultResolveTest {
         }
         val vault = CredentialVault(vaultCrypto, dao, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
 
-        // A background trigger always passes activity = null (ScriptTriggerService's own contract) -
-        // this must refuse immediately rather than block on a BiometricPrompt with no Activity to
+        // A caller with no screen to prompt on passes activity = null - this must refuse immediately rather than block on a BiometricPrompt with no Activity to
         // host one, which is what would happen if the null check were ever bypassed or ordered after
         // a Keystore call.
         val thrown = assertThrows(IllegalStateException::class.java) {

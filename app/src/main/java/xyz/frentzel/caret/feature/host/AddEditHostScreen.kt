@@ -110,13 +110,13 @@ internal enum class AuthKind { PASSWORD, STORED_KEY, IMPORT_KEY, GENERATE_KEY, K
  * [originalAuthKind] seeds the radio selection from the stored CredentialType. Without it the
  * screen always opened on `AuthKind.PASSWORD`, which left Save disabled for any non-password host
  * until a secret was re-entered. A private key with a sealed secret shows as "Stored key", since
- * every such key is on the Keys screen; one without (a config import) shows as "Import key" so its
- * key can be entered.
+ * every such key is on the Keys screen; one without (see `CredentialVault.hasSealedSecret`) shows
+ * as "Import key" so its key can be entered.
  *
  * [keepExistingCredential] lets Save succeed without re-pasting a key or retyping an untouched
  * password. Resealing a private key would seal an empty one, since the decrypted material is never
- * held here. It does not apply to a credential with nothing sealed at all - `ConfigImporter` makes
- * those - or Save would quietly keep a row that cannot connect.
+ * held here. It does not apply to a credential with nothing sealed at all, or Save would quietly
+ * keep a row that cannot connect.
  *
  * The state keying matters. `hostDao.observeAll()` is a Room `Flow`, so [existing] is `null` on the
  * first composition even when editing a saved host, and an unkeyed `remember {}` latches that null
@@ -210,6 +210,7 @@ fun AddEditHostScreen(
     var existingPublicKeyText by rememberFormState<String?>(existing?.id) { null }
 
     var generatedKey by remember { mutableStateOf<GeneratedKey?>(null) }
+    var generatingKey by remember { mutableStateOf(false) }
     var generateAlgorithm by rememberSaveable { mutableStateOf(GeneratedKeyAlgorithm.ED25519) }
 
     // A config import creates credentials with no sealed secret, and this is the screen that fills
@@ -461,6 +462,9 @@ fun AddEditHostScreen(
                             }
                     }
                 val now = System.currentTimeMillis()
+                // A space pasted or autocompleted at either end would make the host unreachable.
+                val hostname = hostname.trim()
+                val username = username.trim()
                 if (existing == null) {
                     hostDao.insert(
                         HostEntity(
@@ -472,7 +476,7 @@ fun AddEditHostScreen(
                             lastConnectedAt = null,
                             createdAt = now,
                             resilientSession = resilientSession,
-                                            proxyJumpHostId = proxyJumpHostId,
+                            proxyJumpHostId = proxyJumpHostId,
                             groupId = groupId,
                             color = color,
                             agentForwarding = agentForwarding,
@@ -656,8 +660,7 @@ fun AddEditHostScreen(
             SettingsSectionHeader("Authentication")
             if (!storedSecretPresent) {
                 Text(
-                    "This host came from an imported configuration, which carries no secrets. Enter " +
-                            "its password or key below before connecting.",
+                    "This host has no saved password or key. Enter one below before connecting.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -757,7 +760,8 @@ fun AddEditHostScreen(
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     Button(
-                        onClick = { showParsedKey(parseImportedKey()) },
+                        // Off the main thread: an encrypted key's KDF can take seconds.
+                        onClick = { scope.launch { showParsedKey(withContext(Dispatchers.Default) { parseImportedKey() }) } },
                         enabled = importedPem.isNotBlank(),
                     ) { Text("Validate key") }
                     // The parsed key line is machine truth; the "Parsed:" label in front of it is
@@ -787,9 +791,22 @@ fun AddEditHostScreen(
                             )
                         }
                     }
-                    Button(onClick = {
-                        generatedKey = generateKeyPair(generateAlgorithm, hostKeyLabel(label))
-                    }) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
+                    Button(
+                        enabled = !generatingKey,
+                        onClick = {
+                            val algorithm = generateAlgorithm
+                            val keyLabel = hostKeyLabel(label)
+                            generatingKey = true
+                            // RSA 3072 takes long enough on a phone to freeze the screen on Main.
+                            scope.launch {
+                                try {
+                                    generatedKey = withContext(Dispatchers.Default) { generateKeyPair(algorithm, keyLabel) }
+                                } finally {
+                                    generatingKey = false
+                                }
+                            }
+                        },
+                    ) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
                     generatedKey?.let { key ->
                         Text(
                             "Next, add this public key to ~/.ssh/authorized_keys on the server, then save:",
@@ -940,11 +957,12 @@ fun AddEditHostScreen(
                         credentialVault = credentialVault,
                         hostDao = hostDao,
                         keyEnrolment = keyEnrolment,
+                        credentialDao = credentialDao,
                         activity = activity
                     )
                 }
             } else {
-                DimText("Port forwarding and key enrolment appear here once the host is saved.")
+                DimText("Key enrolment appears here once the host is saved.")
             }
 
             if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)

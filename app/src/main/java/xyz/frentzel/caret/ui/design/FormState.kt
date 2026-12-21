@@ -11,7 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 /**
  * A Room `Flow` delivers `null` for an editing screen's row on the first composition even when
  * editing a saved one, and a plain `remember { }` latches that empty state before the real row
- * arrives - the form opens blank. This bit AddEditHostScreen and the script editor separately; key
+ * arrives - the form opens blank. This bit AddEditHostScreen more than once; key
  * every form field on the row's own id (or anything else that changes together with it) instead.
  *
  * The value survives Activity recreation too, saved with the key it belongs to. `rememberSaveable`'s

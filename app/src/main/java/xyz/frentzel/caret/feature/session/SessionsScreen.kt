@@ -199,9 +199,9 @@ fun SessionsScreen(
                     current?.connection?.takeIf { current.status == SessionStatus.CONNECTED }
                 // current.connection, not the CONNECTED-gated overflowConnection: "Stop logging"
                 // must stay reachable through a drop or reconnect, not just while the channel that
-                // started it is still up. Memoized per session id, not a fresh fallback flow on
-                // every recomposition.
-                val loggingFlow = remember(current?.id) {
+                // started it is still up. Memoized per connection, which a reconnect replaces, not
+                // a fresh fallback flow on every recomposition.
+                val loggingFlow = remember(current?.connection) {
                     current?.connection?.isLogging ?: MutableStateFlow(false)
                 }
                 val isLogging by loggingFlow.collectAsState()

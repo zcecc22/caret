@@ -5,7 +5,7 @@
     CredentialEntity row lives (see core/db/entities/CredentialEntity.kt) - the AES-GCM
     ciphertext plus the alias naming which Android Keystore key sealed it. The key itself never
     leaves the Keystore (hardware-backed, per-device) so the ciphertext alone is unusable on
-    another device, but excluding the database matters anyway: hosts/scripts/etc. carry little
+    another device, but excluding the database matters anyway: hosts and groups carry little
     value without their credentials.
 
     Room opens in WAL journal mode by default, so caret.db is never alone - confirmed on

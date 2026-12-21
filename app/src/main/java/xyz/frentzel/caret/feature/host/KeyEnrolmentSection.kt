@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
+import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
@@ -49,6 +50,7 @@ fun KeyEnrolmentSection(
     credentialVault: CredentialVault,
     hostDao: HostDao,
     keyEnrolment: KeyEnrolment,
+    credentialDao: CredentialDao,
     activity: FragmentActivity,
 ) {
     val scope = rememberCoroutineScope()
@@ -106,7 +108,9 @@ fun KeyEnrolmentSection(
                                     }
                                 }
                             } else {
-                                softwareKey = generateKeyPair(GeneratedKeyAlgorithm.ED25519, label)
+                                softwareKey = withContext(Dispatchers.Default) {
+                                    generateKeyPair(GeneratedKeyAlgorithm.ED25519, label)
+                                }
                                 publicKeyLine = softwareKey.publicKeyLine
                             }
                             val outcome =
@@ -163,6 +167,11 @@ fun KeyEnrolmentSection(
                                     activity
                                 )
                                 hostDao.update(host.copy(credentialId = credentialId))
+                                // The password this host signed in with is no use to anything now.
+                                // Keys stay: they live in the Keys tab whoever uses them.
+                                if (host.credentialId != credentialId) {
+                                    deleteCredentialIfOrphaned(host.credentialId, host.id, hostDao, credentialDao)
+                                }
                                 switched = true
                                 result = "Key installed and this host now signs in with it."
                                 failed = false

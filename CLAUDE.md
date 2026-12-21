@@ -28,7 +28,7 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 ```
 
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
-- No adb/device on this machine: anything needing a device goes in the manual checklist in `ISSUES.md`.
+- No adb/device on this machine: say in the issue's note in `ISSUES.md` what still needs a device.
 - SSH behaviour is tested end to end on the JVM: `app/src/test/.../testing/TestSshServer.kt` (Apache
   MINA SSHD, test-only) and `OpenSshServer.kt` (the local `/usr/sbin/sshd` as this user, skipped if
   absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Poll with

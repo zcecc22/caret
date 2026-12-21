@@ -83,7 +83,7 @@ private fun authenticate(ssh: SSHClient, username: String, authMethod: AuthMetho
         // An earlier build failed here with a NullPointerException inside sshj's
         // `UserAuthImpl.handle`. With sshj 0.50 it passes LiveServerAuthTest against a real server
         // (one prompt, several rounds, OpenSSH PAM's empty final round, a wrong answer); a run
-        // against OpenSSH with PAM on a device is still on ISSUES.md's manual checklist.
+        // against OpenSSH with PAM on a device has not been done yet.
         is AuthMethod.KeyboardInteractive -> ssh.auth(
             username,
             AuthKeyboardInteractive(authMethod.provider)

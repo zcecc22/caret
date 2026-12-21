@@ -7,6 +7,11 @@ Changes: forked and renamed in 2026; features removed (scripts and automation, S
 port forwarding, themes, billing), a Selenized Dark design system, a single key row and
 a fix for back-to-back biometric prompts. The git history records every change.
 
+Caret is experimental. Its changes were written largely with an AI coding assistant
+(Claude Code) and have not been independently audited. All remaining Shellwave code
+is the work of the Shellwave contributors; Caret is not affiliated with or endorsed by
+the Shellwave project.
+
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3, as published by the
 Free Software Foundation. See the LICENSE file for the full text.
@@ -101,14 +106,21 @@ so its full text is reproduced per font rather than merely named:
     Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-RobotoMono.txt
 
 
+Colour palette (module :app)
+----------------------------------------
+  Selenized, by Jan Warchoł: the Selenized Dark colour values in `ui/design/Selenized.kt`, the
+  launcher icon and the terminal colour scheme
+    https://github.com/jan-warchol/selenized
+    Licence: MIT License
+
 Third-party libraries (module :app)
 ----------------------------------------
 Compiled into the app as dependencies (see gradle/libs.versions.toml and app/build.gradle.kts),
 each under its own licence, none of which is GPLv3. The permissive ones don't require
-reproducing full licence text here (unlike the OFL fonts above and the LGPL library below,
-whose full text is in licenses/):
+reproducing full licence text here (unlike the OFL fonts above, whose full text is in
+licenses/fonts/):
 
-  sshj - SSH/SFTP client used for every connection this app makes
+  sshj - SSH client used for every connection this app makes
     https://github.com/hierynomus/sshj
     Licence: Apache License, Version 2.0
 
@@ -121,54 +133,8 @@ whose full text is in licenses/):
     https://www.slf4j.org/
     Licence: MIT License
 
-  sora-editor (io.github.rosemoe:editor, language-textmate) - code editor widget behind the
-  remote file editor
-    https://github.com/Rosemoe/sora-editor
-    Licence: LGPL-2.1-or-later - full text in licenses/LGPL-2.1.txt
-
-  AndroidX / Jetpack (Compose UI, Material 3, Material 3 Adaptive, Room, Hilt/Dagger, Glance,
-  Biometric, Window, Fragment, Activity, Core, Lifecycle) - the UI toolkit and platform libraries
-  this app is built on
+  AndroidX / Jetpack (Compose UI, Material 3, Material Icons, Room, Hilt/Dagger, Biometric,
+  Fragment, Activity, Core, Lifecycle) - the UI toolkit and platform libraries this app is
+  built on
     https://developer.android.com/jetpack
     Licence: Apache License, Version 2.0
-
-TextMate grammars and themes (module :app)
-----------------------------------------
-  TextMate grammars and colour themes bundled under assets/textmate/, as redistributed in the
-  Visual Studio Code repository (MIT, Copyright (c) Microsoft Corporation); each grammar file
-  keeps its upstream provenance header
-    https://github.com/microsoft/vscode
-    Licence: MIT License
-
-  docker grammar (assets/textmate/docker/), from the Moby project via the same repository
-    (Copyright 2013-2018 Docker, Inc.)
-    https://github.com/moby/moby
-    Licence: Apache License, Version 2.0
-
-  toml grammar (assets/textmate/toml/), from the Taplo project
-    (MIT, Copyright (c) 2020 Ferenc Tamás)
-    https://github.com/tamasfe/taplo
-    Licence: MIT License
-
-  The MIT text below applies to the VS Code and toml entries above, reproduced once:
-
-    Copyright (c) 2015 - present Microsoft Corporation
-    Copyright (c) 2020 Ferenc Tamás
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE.

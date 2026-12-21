@@ -41,11 +41,7 @@ import androidx.compose.ui.platform.LocalResources
  * distributed, before that binary reaches anyone outside this project. Don't ship a build that
  * points here if that isn't true yet.
  */
-/**
- * Caret is a fork, and has no public repository of its own yet, so this points at upstream.
- * Before distributing a build, point this at the fork's own source (GPLv3 section 6).
- */
-internal const val SOURCE_REPOSITORY_URL = "https://github.com/LordOfPolls/Shellwave"
+internal const val SOURCE_REPOSITORY_URL = "https://github.com/zcecc22/caret"
 
 /**
  * A literal and not read out of NOTICE at runtime: unlike the licence and attribution text below,
@@ -105,7 +101,9 @@ fun LicenseScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 ) {
                     Text("Caret", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Caret is a modified version of Shellwave, copyright the Shellwave contributors. " +
+                        "Caret is an experimental, largely AI-written fork of Shellwave " +
+                                "(github.com/LordOfPolls/Shellwave), copyright the Shellwave contributors, who " +
+                                "wrote most of its code. It is not affiliated with or endorsed by Shellwave. " +
                                 "It is free software: you can redistribute it and/or modify it under the " +
                                 "terms of the GNU General Public License version 3 (GPLv3) as published by the " +
                                 "Free Software Foundation. It is distributed WITHOUT ANY WARRANTY, without even " +

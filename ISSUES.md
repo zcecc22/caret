@@ -224,8 +224,8 @@ on a fresh device or profile; it installs next to upstream Shellwave without con
 - [ ] Quick connect `user@[::1]:22` against an IPv6-reachable host connects.
 
 ## Open follow-ups (for the user)
-- `SOURCE_REPOSITORY_URL` (`feature/settings/LicenseScreen.kt`) still points at upstream. Point it at
-  the fork's own public repository before distributing any build (GPLv3 section 6).
+- `SOURCE_REPOSITORY_URL` points at https://github.com/zcecc22/caret. That repository must be public
+  and carry the source for any build you distribute (GPLv3 section 6).
 - `PRIVACY.md` has a generic contact; NOTICE names you as the copyright holder of the modifications.
 - Compose BOM is held at 2026.09.00 and Kotlin at 2.4.21 (see T0.1). Install platform `android-37.1`
   to take the next BOM; move Kotlin once Hilt reads 2.5 metadata.

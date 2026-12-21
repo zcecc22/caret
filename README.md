@@ -2,9 +2,50 @@
 
 A minimal SSH client for Android, in Selenized Dark.
 
+Source: <https://github.com/zcecc22/caret>
+
+> [!WARNING]
+> **Experimental, vibe-coded fork.** The changes in this fork were written largely by an AI
+> coding assistant (Claude Code) under human direction. They are checked by the build, unit tests
+> and lint, but they have not been audited line by line, and much of it has not yet been tested on
+> a real device. There are no releases and no support. Think twice before trusting it with keys or
+> passwords that matter; [Shellwave](https://github.com/LordOfPolls/Shellwave) is the maintained
+> app.
+
 Caret is a fork of [Shellwave](https://github.com/LordOfPolls/Shellwave) by the Shellwave
 contributors. It keeps the SSH core and drops everything else: no scripts, widgets or tiles, no
 SFTP, no port forwarding, no themes. One palette, one key row, one terminal profile.
+
+## Credits
+
+Almost all of the code in Caret is Shellwave's. The fork mostly removes things: the SSH stack,
+credential vault, host-key verification, agent forwarding, ProxyJump, session reconnects, the
+terminal view and most of the tests are the work of
+[LordOfPolls](https://github.com/LordOfPolls) and the
+[Shellwave contributors](https://github.com/LordOfPolls/Shellwave/graphs/contributors). If Caret
+is useful to you, the credit, and any support, belongs with them.
+
+Caret is not affiliated with or endorsed by the Shellwave project. Please report Caret's bugs
+here, not upstream: they are most likely in the fork's changes.
+
+Caret also builds on:
+
+- [Termux](https://github.com/termux/termux-app): the terminal emulator engine (vendored in
+  `:terminal-core`) and the renderer `TerminalRenderer.kt` is ported from.
+- [Selenized](https://github.com/jan-warchol/selenized) by Jan Warchoł: the colour palette.
+- [sshj](https://github.com/hierynomus/sshj) and [Bouncy Castle](https://www.bouncycastle.org/):
+  the SSH protocol and crypto.
+- The fonts and libraries listed in `NOTICE`, each under its own licence.
+
+### What the fork changed
+
+- Removed scripts and automation, widgets and tiles, SFTP and the remote editor, port forwarding,
+  the reachability probe, config import/export, the fold/split layout, themes, billing and the
+  release tooling.
+- Added the Selenized Dark design system, the single key row, one global terminal profile, a new
+  icon, and serialised biometric prompts to fix failed signatures when two prompts are confirmed
+  quickly.
+- Fixed a handful of bugs found along the way (see the git history).
 
 ## Features
 

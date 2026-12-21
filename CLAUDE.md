@@ -61,8 +61,8 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 - The database is the platform's SQLite (`core/db/CaretDatabase`, a `SQLiteOpenHelper`), schema
   `CaretDatabase.SCHEMA` at version 1: snake_case, rowid keys, integrity in the schema (foreign keys
   with RESTRICT / SET NULL / CASCADE, CHECKs, defaults), covered by `CaretDatabaseSchemaTest`. It
-  replaced v0.1.0's Room schema before anyone installed it (the user's call, 2026-12-22), so a
-  v0.1.0 database is not supported. From the first release that has installs, a schema change bumps
+  replaced the Room schema of v0.1.0 and v0.1.1 before anyone installed them (the user's call,
+  2026-12-22), so a v0.1.x database is not supported. From the first release that has installs, a schema change bumps
   `VERSION`, adds an `onUpgrade` step and a test that upgrades a file from the version before.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last, sshj on JCA order). Don't put Bouncy Castle back at position

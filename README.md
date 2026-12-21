@@ -52,9 +52,9 @@ Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/
 the version starts with `0.`, each release is marked as a prerelease: read the warning above first.
 Requires Android 12 (API 31) or later.
 
-Builds after v0.1.0 store their data in a new database layout and cannot read v0.1.0's. If you
-installed v0.1.0, uninstall it before installing a newer build (its hosts and keys do not carry
-over).
+From v0.2.0, Caret stores its data in a new database layout and cannot read what v0.1.0 or v0.1.1
+saved. If you installed either, uninstall it before installing v0.2.0 or later (its hosts and keys
+do not carry over).
 
 - To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
   `https://github.com/zcecc22/caret` and allow prereleases.

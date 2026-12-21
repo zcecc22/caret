@@ -1,14 +1,10 @@
 package xyz.frentzel.caret.ssh
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.SharedPreferences
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.FakeSharedPreferences
-import xyz.frentzel.caret.service.SessionAlerts
+import xyz.frentzel.caret.testing.FakeContext
+import xyz.frentzel.caret.testing.NoopSessionAlerts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,41 +22,13 @@ import java.security.KeyPairGenerator
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Just enough of [Context] for SessionManager's own code path: a working prefs store (used by
- * TerminalProfilePreferences), a [filesDir] for the known_hosts file, and inert
- * foreground-service starts. Everything else on the real [ContextWrapper] delegates to a `null`
- * base and would NPE if this test ever exercised it.
- */
-private class FakeContext(private val tempDir: File) : ContextWrapper(null) {
-    private val prefs = FakeSharedPreferences()
-    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
-    override fun getFilesDir(): File = tempDir
-    override fun getApplicationContext(): Context = this
-    override fun startForegroundService(service: Intent): ComponentName? = null
-    override fun startService(service: Intent): ComponentName? = null
-}
-
-/**
- * A no-op stand-in for the real [SessionAlerts]: the real one posts through `Dispatchers.Main`,
- * which has no working implementation on the plain JVM this test runs on (no Robolectric, no
- * kotlinx-coroutines-test in this project - see SessionAlerts.kt's `open` markers).
- */
-private class NoopSessionAlerts(
-    context: Context,
-    val notices: MutableList<String> = mutableListOf(),
-) : SessionAlerts(context) {
-    override fun dropped(sessionId: Long, label: String) = Unit
-    override fun reconnected(sessionId: Long, label: String) = Unit
-    override fun forget(sessionId: Long) = Unit
-    override fun notice(sessionId: Long, label: String, message: String) {
-        notices += message
-    }
-}
-
-private class EmptyHostDao : HostDao {
+internal class EmptyHostDao : HostDao {
     val countConnectCalls = AtomicInteger(0)
     val touchCalls = AtomicInteger(0)
+
+    /** Makes the last-used and use-count writes throw, as a full or locked database would. */
+    @Volatile
+    var failWrites = false
 
     override fun observeAll(): Flow<List<HostEntity>> = TODO("not used")
     override fun observeRecents(limit: Int): Flow<List<HostEntity>> = TODO("not used")
@@ -84,6 +52,7 @@ private class EmptyHostDao : HostDao {
     override suspend fun countHostsUsingCredential(credentialId: Long): Int = TODO("not used")
 
     override suspend fun touchLastConnected(id: Long, timestamp: Long) {
+        if (failWrites) throw android.database.sqlite.SQLiteFullException("database or disk is full")
         touchCalls.incrementAndGet()
     }
 
@@ -453,6 +422,48 @@ class SessionManagerTest {
         callsBefore = factoryCalls.get()
         manager.reconnectNow(failedId)
         assertEquals(callsBefore + 1, factoryCalls.get())
+    }
+
+    @Test
+    fun reconnectNow_aDoubleTapStartsOneAttempt() {
+        val tempDir = createTempDir()
+        val manager = newManager(tempDir)
+        val connections = CopyOnWriteArrayList<FakeSshConnection>()
+        manager.connectionFactory = {
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir))
+                .also { connections += it }
+        }
+        val id = manager.openSession(spec())
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "connect() never reached") { connections.size == 1 && connections[0].connectStarted }
+        connections[0].connectError = java.io.IOException("boom")
+        connections[0].connectGate.complete(Unit)
+        waitUntil(message = "never FAILED") { summaryOf(manager, id).status == SessionStatus.FAILED }
+
+        manager.reconnectNow(id)
+        manager.reconnectNow(id)
+
+        assertEquals(2, connections.size)
+        assertEquals(SessionStatus.CONNECTING, summaryOf(manager, id).status)
+    }
+
+    @Test
+    fun aDatabaseErrorAfterConnectingLeavesTheSessionConnected() {
+        val tempDir = createTempDir()
+        val hostDao = EmptyHostDao().apply { failWrites = true }
+        val manager = newManager(tempDir, hostDao)
+        lateinit var fake: FakeSshConnection
+        manager.connectionFactory = {
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir))
+                .also { fake = it }
+        }
+        val id = manager.openSession(spec().copy(hostId = 1L))
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "connect() never reached") { fake.connectStarted }
+        fake.connectGate.complete(Unit)
+        waitUntil(message = "never left CONNECTING") { summaryOf(manager, id).status != SessionStatus.CONNECTING }
+        assertEquals(SessionStatus.CONNECTED, summaryOf(manager, id).status)
+        assertEquals(null, summaryOf(manager, id).error)
     }
 
     /** "Most used" counts reaching for a host, not network instability: a reconnect must not count. */

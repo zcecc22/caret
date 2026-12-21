@@ -32,6 +32,8 @@ import javax.crypto.spec.SecretKeySpec
  */
 internal object PuttyKeyFixtures {
 
+    // Upstream's name, kept: the comment is covered by each fixture's MAC, so renaming it means
+    // regenerating every key file below with PuTTYgen.
     const val COMMENT = "shellwave-test"
 
     fun rsaKeyPair(): KeyPair =

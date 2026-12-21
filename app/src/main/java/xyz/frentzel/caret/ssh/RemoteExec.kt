@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -12,8 +13,11 @@ import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,6 +55,10 @@ constructor(
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
 ) {
+    /** A test seam: the live-server tests cannot wait two minutes for a hung command. */
+    @VisibleForTesting
+    internal var timeoutMs: Long = CAPTURE_TIMEOUT_MS
+
     /**
      * Runs [command] through `Session.exec` - no PTY, no shell, no emulator - and disconnects
      * afterwards either way. Capture mode is always a one-shot connection.
@@ -104,15 +112,20 @@ constructor(
         withContext(Dispatchers.IO) {
             val ssh = newSshClient()
             var chainResources: ProxyChainResources = ProxyChainResources(emptyList(), emptyList())
-            var timedOut = false
+            // Every jump-host client as soon as it exists: a hop that hangs in key exchange or login
+            // has to be closed by the watchdog too, or the run waits out sshj's own timeout.
+            val hopClients = ConcurrentHashMap.newKeySet<SSHClient>()
+            val deadlineMs = timeoutMs
+            val timedOut = AtomicBoolean(false)
             try {
                 coroutineScope {
                     // Not withTimeoutOrNull: cancellation is cooperative and never reaches the
                     // reader blocked in stream.read(). Closing the transport is what unblocks it.
                     val watchdog = launch {
-                        delay(CAPTURE_TIMEOUT_MS)
-                        timedOut = true
+                        delay(deadlineMs)
+                        timedOut.set(true)
                         runCatching { ssh.disconnect() }
+                        hopClients.forEach { runCatching { it.disconnect() } }
                     }
                     try {
                         // hops is empty for the common no-jump case, where this is a plain connect.
@@ -123,7 +136,9 @@ constructor(
                             port,
                             username,
                             authMethod,
-                            hostKeyVerifier
+                            hostKeyVerifier,
+                            checkOpen = { if (timedOut.get()) throw IOException("Timed out") },
+                            onHopClient = { hopClients += it },
                         )
                         execAndCollect(ssh, command)
                     } finally {
@@ -131,14 +146,14 @@ constructor(
                     }
                 }
             } catch (e: Exception) {
-                if (timedOut) {
+                if (timedOut.get()) {
                     CaptureResult(
                         "",
                         "",
                         false,
                         false,
                         null,
-                        error = "Timed out after ${CAPTURE_TIMEOUT_MS / 1000}s"
+                        error = "Timed out after ${deadlineMs / 1000}s"
                     )
                 } else {
                     // describeConnectFailure rewrites sshj's misleading auth wording.

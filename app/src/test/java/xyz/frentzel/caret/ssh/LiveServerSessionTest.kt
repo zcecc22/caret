@@ -1,0 +1,234 @@
+package xyz.frentzel.caret.ssh
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import xyz.frentzel.caret.testing.FakeContext
+import xyz.frentzel.caret.testing.HostKeyAnswerer
+import xyz.frentzel.caret.testing.MainDispatcherRule
+import xyz.frentzel.caret.testing.TestShell
+import xyz.frentzel.caret.testing.TestSshServer
+import xyz.frentzel.caret.testing.newEcKeyPair
+import xyz.frentzel.caret.testing.verifierIn
+import xyz.frentzel.caret.testing.waitFor
+import java.security.Signature
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+
+/** One interactive [SshConnection] (PTY, shell, emulator, agent) against a real SSH server. */
+class LiveServerSessionTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    @get:Rule
+    val server = TestSshServer()
+
+    @get:Rule
+    val jump = TestSshServer()
+
+    @get:Rule
+    val dir = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val gate = HostVerificationGate()
+    private val trust = HostKeyAnswerer(gate)
+    private val disconnects = CopyOnWriteArrayList<Boolean>()
+    private val refusals = CopyOnWriteArrayList<Unit>()
+    private val connection by lazy {
+        SshConnection(scope, FakeContext(dir.root), { disconnects += it }, { refusals += Unit })
+    }
+
+    @After
+    fun tearDown() {
+        connection.disconnect()
+        trust.close()
+        scope.cancel()
+    }
+
+    private suspend fun connect(
+        hops: List<ProxyHop> = emptyList(),
+        resilient: Boolean = false,
+        agentKeys: List<AgentKey> = emptyList(),
+    ) {
+        server.passwords["alice"] = "hunter2"
+        connection.connect(
+            "127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"),
+            verifierIn(dir.root, gate), cols = 80, rows = 24,
+            resilientSession = resilient, hops = hops, agentKeys = agentKeys,
+        )
+    }
+
+    private fun screenText(): String = runBlocking(Dispatchers.Main) {
+        connection.emulator.screen.transcriptText
+    }
+
+    @Test
+    fun `a shell gets an xterm PTY of the measured size and its output reaches the emulator`() = runBlocking {
+        connect()
+        val shell = server.awaitShell()
+        assertEquals("xterm-256color", shell.env["TERM"])
+        assertEquals(80 to 24, shell.sizes.first())
+        waitFor(message = "prompt never drawn") { screenText().contains(TestShell.PROMPT.trim()) }
+    }
+
+    @Test
+    fun `typed input reaches the server in order`() = runBlocking {
+        connect()
+        val shell = server.awaitShell()
+        withContext(Dispatchers.Main) {
+            "echo one\n".encodeToByteArray().let { connection.write(it, 0, it.size) }
+            "echo two\n".encodeToByteArray().let { connection.write(it, 0, it.size) }
+        }
+        waitFor(message = "input never arrived") { shell.receivedText().contains("echo two\n") }
+        assertEquals("echo one\necho two\n", shell.receivedText())
+    }
+
+    @Test
+    fun `a resize reaches the server as a window change`() = runBlocking {
+        connect()
+        val shell = server.awaitShell()
+        connection.resize(120, 40, 10, 20)
+        waitFor(message = "no window change") { shell.sizes.last() == 120 to 40 }
+    }
+
+    @Test
+    fun `a resilient session sends the tmux line first`() = runBlocking {
+        connect(resilient = true)
+        val shell = server.awaitShell()
+        waitFor(message = "no bootstrap line") { shell.receivedText().isNotEmpty() }
+        waitFor(message = "bootstrap line incomplete") { shell.receivedText().endsWith("\n") }
+        assertEquals(RESILIENT_SESSION_BOOTSTRAP + "\n", shell.receivedText())
+    }
+
+    @Test
+    fun `exit on the server reports a clean end and closes the connection`() = runBlocking {
+        connect()
+        server.awaitShell().exit(0)
+        waitFor(message = "no disconnect reported") { disconnects.isNotEmpty() }
+        assertEquals(listOf(true), disconnects.toList())
+        waitFor(message = "transport left open after exit") { server.openSessions == 0 }
+        // The last screen stays readable after the shell has gone.
+        assertTrue(screenText().contains(TestShell.PROMPT.trim()))
+    }
+
+    @Test
+    fun `a dropped connection reports an unclean end`() = runBlocking {
+        connect()
+        server.awaitShell()
+        server.dropAllSessions()
+        waitFor(message = "no disconnect reported") { disconnects.isNotEmpty() }
+        assertEquals(listOf(false), disconnects.toList())
+    }
+
+    @Test
+    fun `closing the tab closes the server session without reporting a drop`() = runBlocking {
+        connect()
+        server.awaitShell()
+        connection.disconnect()
+        waitFor(message = "session left open") { server.openSessions == 0 }
+        assertEquals(emptyList<Boolean>(), disconnects.toList())
+    }
+
+    @Test
+    fun `closing the tab while the target is logging in leaves nothing open`() = runBlocking {
+        val held = CountDownLatch(1)
+        server.passwordGate = held
+        val attempt = async(Dispatchers.IO) { runCatching { connect() } }
+        waitFor(message = "login never reached the server") { server.passwordChecks.get() > 0 }
+        connection.disconnect()
+        held.countDown()
+        assertTrue(attempt.await().isFailure)
+        waitFor(message = "session left open") { server.openSessions == 0 }
+        assertEquals(emptyList<TestShell>(), server.shells.toList())
+    }
+
+    @Test
+    fun `closing the tab while a jump host is logging in leaves nothing open`() = runBlocking {
+        jump.passwords["bob"] = "pw-bob"
+        val held = CountDownLatch(1)
+        jump.passwordGate = held
+        val hops = listOf(ProxyHop("127.0.0.1", jump.port, "bob", AuthMethod.Password("pw-bob")))
+        val attempt = async(Dispatchers.IO) { runCatching { connect(hops) } }
+        waitFor(message = "jump login never started") { jump.passwordChecks.get() > 0 }
+        connection.disconnect()
+        held.countDown()
+        assertTrue("connect must fail once closed", attempt.await().isFailure)
+        waitFor(message = "jump or target left open") { jump.openSessions == 0 && server.openSessions == 0 }
+        assertEquals(emptyList<TestShell>(), server.shells.toList())
+    }
+
+    @Test
+    fun `a forwarded agent lists the key and signs with it`() = runBlocking {
+        val keyPair = newEcKeyPair()
+        val key = AgentKey(keyPair.private, keyPair.public, "phone key")
+        connect(agentKeys = listOf(key))
+        val agent = server.agentFor(server.awaitShell())
+        val identities = agent.identities.toList()
+        assertEquals(listOf("phone key"), identities.map { it.value })
+        val data = "challenge".encodeToByteArray()
+        val signed = agent.sign(null, identities.single().key, "ecdsa-sha2-nistp256", data)
+        assertTrue(verifyEcdsa(keyPair.public, data, signed.value))
+        assertEquals(emptyList<Unit>(), refusals.toList())
+    }
+
+    @Test
+    fun `a server that refuses agent forwarding still connects, and says so once`() = runBlocking {
+        server.allowAgent = false
+        val keyPair = newEcKeyPair()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))
+        assertNotNull(server.awaitShell())
+        assertEquals(1, refusals.size)
+    }
+
+    @Test
+    fun `a signature the user declines is refused to the server`() = runBlocking {
+        val signGate = SignatureGate()
+        val screen = scope.launch { signGate.serve { false } }
+        val keyPair = newEcKeyPair()
+        val key = AgentKey(keyPair.private, keyPair.public, "phone key", SignApproval(signGate, "phone key"))
+        connect(agentKeys = listOf(key))
+        val agent = server.agentFor(server.awaitShell())
+        val identity = agent.identities.single().key
+        val result = runCatching { agent.sign(null, identity, "ecdsa-sha2-nistp256", byteArrayOf(1, 2, 3)) }
+        assertTrue("a declined signature must not be returned", result.isFailure)
+        screen.cancel()
+    }
+
+    @Test
+    fun `agent channels stop being served once the tab closes`() = runBlocking {
+        val keyPair = newEcKeyPair()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))
+        val shell = server.awaitShell()
+        connection.disconnect()
+        waitFor(message = "session left open") { server.openSessions == 0 }
+        assertFalse(runCatching { server.agentFor(shell).identities.toList() }.isSuccess)
+    }
+}
+
+/** SSH's ECDSA signature blob is `mpint r, mpint s`; the JDK verifies DER. */
+private fun verifyEcdsa(publicKey: java.security.PublicKey, data: ByteArray, sshSignature: ByteArray): Boolean {
+    val buffer = net.schmizz.sshj.common.Buffer.PlainBuffer(sshSignature)
+    val r = buffer.readMPInt()
+    val s = buffer.readMPInt()
+    val der = org.bouncycastle.asn1.DERSequence(
+        arrayOf(org.bouncycastle.asn1.ASN1Integer(r), org.bouncycastle.asn1.ASN1Integer(s)),
+    ).encoded
+    return Signature.getInstance("SHA256withECDSA").run {
+        initVerify(publicKey)
+        update(data)
+        verify(der)
+    }
+}

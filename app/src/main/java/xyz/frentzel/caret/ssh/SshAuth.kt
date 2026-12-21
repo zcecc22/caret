@@ -11,8 +11,8 @@ import net.schmizz.sshj.userauth.password.PasswordUtils
  * `sshj`'s own keepalive (`keepalive@openssh.com` global requests). 5 missed replies (sshj's own
  * default) x this interval is how long a silently-dead TCP connection takes to surface as an
  * [java.io.IOException] - see `SshConnection`'s class doc for where that matters for an interactive
- * shell. A headless [ScriptRunner] capture run is short-lived enough that this mostly never fires,
- * but it costs nothing to set the same way.
+ * shell. A [RemoteExec] command is short-lived enough that this mostly never fires, but it costs
+ * nothing to set the same way.
  */
 internal const val KEEPALIVE_INTERVAL_SECONDS = 15
 
@@ -24,7 +24,7 @@ private const val KEX_TIMEOUT_MS = 180_000
 /**
  * Connect and authenticate one [SSHClient] - the half of "open an SSH connection" that has nothing
  * to do with what happens afterwards (a PTY + shell for SshConnection, a headless `exec` for
- * [ScriptRunner]'s capture mode). Both callers share every line of connect-and-auth logic,
+ * [RemoteExec]). Both callers share every line of connect-and-auth logic,
  * including host key verification and every [AuthMethod] branch; only what runs after this differs.
  *
  * Callers run this on [kotlinx.coroutines.Dispatchers.IO] themselves (sshj's `connect`/`auth*`
@@ -80,9 +80,10 @@ private fun authenticate(ssh: SSHClient, username: String, authMethod: AuthMetho
             ssh.authPublickey(username, keyProviderFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
         is AuthMethod.HardwareKey ->
             ssh.authPublickey(username, keyProviderFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
-        // TODO: this path is broken. sshj throws NullPointerException inside `UserAuthImpl.handle`
-        // and reports it as "Exhausted available authentication methods". Reproduces identically on
-        // an unoptimized debug build, so it is not R8. Not yet root-caused past that.
+        // An earlier build failed here with a NullPointerException inside sshj's
+        // `UserAuthImpl.handle`. With sshj 0.50 it passes LiveServerAuthTest against a real server
+        // (one prompt, several rounds, OpenSSH PAM's empty final round, a wrong answer); a run
+        // against OpenSSH with PAM on a device is still on ISSUES.md's manual checklist.
         is AuthMethod.KeyboardInteractive -> ssh.auth(
             username,
             AuthKeyboardInteractive(authMethod.provider)

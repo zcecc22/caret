@@ -1,0 +1,110 @@
+package xyz.frentzel.caret.testing
+
+import org.junit.Assume.assumeTrue
+import org.junit.rules.ExternalResource
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+
+/**
+ * The machine's own OpenSSH server, started as the current user on a random port: a cross-check
+ * that the client works against the server most hosts run, not only against [TestSshServer].
+ *
+ * Without root it can only accept key logins (password and keyboard-interactive need PAM), and
+ * every session runs a fixed script through `ForceCommand`, never the user's shell, so the test
+ * cannot touch anything of theirs. Skips when `sshd` or `ssh-keygen` is missing; CI installs them.
+ */
+class OpenSshServer : ExternalResource() {
+    lateinit var dir: File
+        private set
+
+    var port = 0
+        private set
+
+    val user: String = System.getProperty("user.name")
+
+    val hostPublicKeyLine: String get() = File(dir, "host_key.pub").readText().trim()
+
+    private var process: Process? = null
+
+    override fun before() {
+        assumeTrue("no OpenSSH server installed", File(SSHD).canExecute() && File(SSH_KEYGEN).canExecute())
+        assumeTrue("sshd needs $PRIVSEP_DIR", File(PRIVSEP_DIR).isDirectory)
+        dir = Files.createTempDirectory("caret-openssh").toFile()
+        run(SSH_KEYGEN, "-q", "-t", "ed25519", "-N", "", "-C", "caret-test-host", "-f", File(dir, "host_key").path)
+        File(dir, "authorized_keys").writeText("")
+        val script = File(dir, "session.sh")
+        script.writeText(
+            """
+            |#!/bin/sh
+            |case "${'$'}SSH_ORIGINAL_COMMAND" in
+            |  "") echo "$READY"; exec cat ;;
+            |  "echo hi") echo hi ;;
+            |  *) echo "refused" >&2; exit 1 ;;
+            |esac
+            |""".trimMargin(),
+        )
+        script.setExecutable(true)
+        port = ServerSocket(0).use { it.localPort }
+        File(dir, "sshd_config").writeText(
+            """
+            |ListenAddress 127.0.0.1
+            |Port $port
+            |HostKey ${dir.path}/host_key
+            |AuthorizedKeysFile ${dir.path}/authorized_keys
+            |PidFile none
+            |UsePAM no
+            |StrictModes no
+            |PasswordAuthentication no
+            |KbdInteractiveAuthentication no
+            |PubkeyAuthentication yes
+            |ForceCommand ${script.path}
+            |AllowTcpForwarding yes
+            |AllowAgentForwarding no
+            |X11Forwarding no
+            |PrintMotd no
+            |LogLevel ERROR
+            |""".trimMargin(),
+        )
+        process = ProcessBuilder(SSHD, "-D", "-e", "-f", File(dir, "sshd_config").path)
+            .redirectErrorStream(true)
+            .redirectOutput(File(dir, "sshd.log"))
+            .start()
+        waitFor(message = "sshd did not start: ${File(dir, "sshd.log").takeIf { it.exists() }?.readText()}") {
+            runCatching { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 200) } }.isSuccess
+        }
+    }
+
+    override fun after() {
+        process?.let {
+            it.destroy()
+            if (!it.waitFor(5, TimeUnit.SECONDS)) it.destroyForcibly()
+        }
+        if (::dir.isInitialized) dir.deleteRecursively()
+    }
+
+    fun authorize(publicKeyLine: String) {
+        File(dir, "authorized_keys").appendText(publicKeyLine.trim() + "\n")
+    }
+
+    /** `ssh-keygen -l`: OpenSSH's own fingerprint of its host key. */
+    fun hostKeyFingerprint(): String =
+        run(SSH_KEYGEN, "-l", "-E", "sha256", "-f", File(dir, "host_key.pub").path).split(" ")[1]
+
+    private fun run(vararg command: String): String {
+        val p = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        check(p.waitFor() == 0) { "${command.first()} failed: $out" }
+        return out
+    }
+
+    companion object {
+        const val READY = "caret-sshd-ready"
+        private const val SSHD = "/usr/sbin/sshd"
+        private const val SSH_KEYGEN = "/usr/bin/ssh-keygen"
+        private const val PRIVSEP_DIR = "/run/sshd"
+    }
+}

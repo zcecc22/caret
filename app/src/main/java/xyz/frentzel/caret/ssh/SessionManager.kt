@@ -3,6 +3,7 @@ package xyz.frentzel.caret.ssh
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +32,8 @@ import javax.inject.Singleton
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
 private const val RECONNECT_INITIAL_DELAY_MS = 2_000L
 private const val RECONNECT_MAX_DELAY_MS = 30_000L
+
+private const val TAG = "SessionManager"
 
 internal const val AGENT_OFF_FOR_TAB =
     "Agent forwarding is off for this tab. Connect from the host list to forward again."
@@ -100,6 +103,10 @@ constructor(
     @VisibleForTesting
     internal var connectionFactory: (Long) -> SshConnection = ::newConnection
 
+    /** First backoff delay after a drop; a test seam so the reconnect tests need not wait. */
+    @VisibleForTesting
+    internal var reconnectInitialDelayMs: Long = RECONNECT_INITIAL_DELAY_MS
+
     private val _summaries = MutableStateFlow<List<SessionSummary>>(emptyList())
     val summaries: StateFlow<List<SessionSummary>> = _summaries
 
@@ -134,8 +141,10 @@ constructor(
         @Volatile var refusalNoticed: Boolean = false,
         // Per attempt, unlike refusalNoticed: the marker must follow what this connection got.
         @Volatile var agentRefused: Boolean = false,
-        // A refused signature the user caused (declined, timed out): retrying would only re-prompt.
-        @Volatile var signRefusedByUser: Boolean = false,
+        // Set when another attempt would fail the same way: a signature the user refused or let time
+        // out, a host key they refused, or a login the server rejected. Retrying would only prompt
+        // again, or count towards the server banning this address.
+        @Volatile var retryPointless: Boolean = false,
         @Volatile var backoffJob: Job? = null,
         // Refreshed by attemptConnect() on every (re)connect, and
         // published as ids and not resolved entities - see SessionSummary.
@@ -208,11 +217,28 @@ constructor(
      */
     fun reconnectNow(id: Long) {
         val entry = entries[id] ?: return
-        if (entry.status == SessionStatus.CONNECTING || entry.status == SessionStatus.RECONNECTING || entry.status == SessionStatus.CONNECTED) return
+        // Claimed under the lock, before the coroutine starts: a second tap in that window would
+        // otherwise see FAILED still and start a second connection.
+        synchronized(entry) {
+            if (entry.status == SessionStatus.CONNECTING || entry.status == SessionStatus.RECONNECTING || entry.status == SessionStatus.CONNECTED) return
+            entry.status = SessionStatus.CONNECTING
+        }
+        publish()
         entry.backoffJob?.cancel()
         entry.connection.disconnect() // the old, dead connection - freshen up before retrying it
         entry.connection = connectionFactory(entry.id)
+        if (discardIfClosed(entry)) return
         managerScope.launch { attemptConnect(entry) }
+    }
+
+    /**
+     * For a connection created after [closeSession] may have run: that close disconnected the old
+     * one, so this one would otherwise connect with no tab to show it.
+     */
+    private fun discardIfClosed(entry: Entry): Boolean {
+        if (entries[entry.id] === entry) return false
+        entry.connection.disconnect()
+        return true
     }
 
     /**
@@ -276,7 +302,7 @@ constructor(
         entry.status = SessionStatus.CONNECTING
         entry.error = null
         entry.agentRefused = false
-        entry.signRefusedByUser = false
+        entry.retryPointless = false
         // A reconnect is a new connection, so its uptime starts over instead of counting through
         // the gap: see SessionSummary.connectedAtElapsedRealtime.
         entry.connectedAtElapsedRealtime = null
@@ -314,6 +340,7 @@ constructor(
                 hops = entry.spec.proxyHops,
                 agentKeys = entry.agentKeys,
             )
+            if (discardIfClosed(entry)) return
             if (entry.generation.get() == myGeneration) {
                 entry.status = SessionStatus.CONNECTED
                 entry.connectedOnce = true
@@ -325,15 +352,15 @@ constructor(
                 // No-ops unless this session was reported dropped, so a first connect stays quiet.
                 sessionAlerts.reconnected(entry.id, entry.label)
             }
-            if (entry.spec.hostId != null) {
-                hostDao.touchLastConnected(entry.spec.hostId, System.currentTimeMillis())
-                // "Most used" is how often the user reaches for a host; a reconnect after a drop is
-                // not a use. compareAndSet because attempts can race on one entry.
-                if (entry.connectCounted.compareAndSet(false, true)) hostDao.countConnect(entry.spec.hostId)
+            // The terminal may have been resized while this connected (keyboard, rotation), and
+            // resize() does nothing before the emulator exists.
+            val latest = entry.lastSize
+            if (latest != null && latest != size) {
+                entry.connection.resize(latest.cols, latest.rows, latest.cellWidthPx, latest.cellHeightPx)
             }
+            recordUse(entry)
         } catch (e: Exception) {
-            val refusal = e.signRefusal()
-            entry.signRefusedByUser = refusal == SignRefusal.DECLINED || refusal == SignRefusal.TIMED_OUT
+            entry.retryPointless = e.makesRetryPointless()
             val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
             if (droppedKeys) entry.agentKeys = emptyList()
             if (entry.generation.get() == myGeneration) {
@@ -354,6 +381,20 @@ constructor(
             }
         }
         publish()
+    }
+
+    /** Bookkeeping only: a database error here must not fail a session that is connected. */
+    private suspend fun recordUse(entry: Entry) {
+        val hostId = entry.spec.hostId ?: return
+        try {
+            hostDao.touchLastConnected(hostId, System.currentTimeMillis())
+            // "Most used" is how often the user reaches for a host; a reconnect after a drop is
+            // not a use. compareAndSet because attempts can race on one entry.
+            if (entry.connectCounted.compareAndSet(false, true)) hostDao.countConnect(hostId)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "could not record use of host $hostId", e)
+        }
     }
 
     private fun handleDisconnected(id: Long, clean: Boolean) {
@@ -383,17 +424,18 @@ constructor(
 
     /** Exponential backoff, capped, for as long as [entries] still holds this id and nothing else has intervened. */
     private suspend fun reconnectWithBackoff(entry: Entry) {
-        var delayMs = RECONNECT_INITIAL_DELAY_MS
+        var delayMs = reconnectInitialDelayMs
         while (true) {
             delay(delayMs)
             if (entries[entry.id] !== entry) return // closed, or replaced by a manual reconnect
             if (entry.status != SessionStatus.RECONNECTING) return
             entry.connection.disconnect() // the old, dead connection - freshen up before retrying it
             entry.connection = connectionFactory(entry.id)
+            if (discardIfClosed(entry)) return
             attemptConnect(entry)
             if (entry.status == SessionStatus.CONNECTED) return
             if (entries[entry.id] !== entry) return
-            if (entry.signRefusedByUser) return
+            if (entry.retryPointless) return
             if (entry.status != SessionStatus.RECONNECTING) {
                 // attemptConnect() failed outright (SessionStatus.FAILED) instead of dying via
                 // onDisconnected: keep retrying on the same backoff instead of stopping silently.
@@ -404,6 +446,9 @@ constructor(
         }
     }
 
+    // Synchronized: two threads publishing at once could otherwise store the older snapshot last,
+    // bringing back a closed tab or a stale status.
+    @Synchronized
     private fun publish() {
         _summaries.value =
             entries.values.sortedBy { it.id }

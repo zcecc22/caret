@@ -103,7 +103,12 @@ open class SshConnection(
     // Every intermediate SSHClient/DirectConnection connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
     // intermediates are still carrying its traffic until that point.
+    @Volatile
     private var chainResources: ProxyChainResources = ProxyChainResources(emptyList(), emptyList())
+
+    // Jump-host clients while the chain is still being dialled, before chainResources exists. A
+    // disconnect() in that window closes them, which is the only way to stop a hop mid-login.
+    private val diallingHops = ConcurrentHashMap.newKeySet<SSHClient>()
 
     // write()'s dispatch target (see write() below) - a per-connection single-worker view of
     // Dispatchers.IO over a shared one, so ordering is only guaranteed within this connection's own
@@ -210,8 +215,8 @@ open class SshConnection(
      * [agentKeys] are forwarded to the server only if it accepts the request; a refusal connects
      * without them. The list is copied on entry because the serve loops read it off the UI thread.
      *
-     * `open`, with [disconnect]: SessionManagerTest substitutes a fake that never
-     * touches a real socket, since driving these for real would need a live SSH server.
+     * `open`, with [disconnect]: SessionManagerTest substitutes a fake whose timing it controls.
+     * The real thing is tested against an in-JVM server in the `LiveServer*` tests.
      */
     internal open suspend fun connect(
         host: String,
@@ -230,7 +235,7 @@ open class SshConnection(
     ) {
         cursorStyleOverride = cursorStyle
         withContext(Dispatchers.IO) {
-            // Connect + authenticate is shared with ScriptRunner's headless capture. Everything
+            // Connect + authenticate is shared with RemoteExec's one-shot commands. Everything
             // below (PTY, shell, reader loop) is interactive-only.
             chainResources = try {
                 connectChainAndAuthenticate(
@@ -241,8 +246,10 @@ open class SshConnection(
                     username,
                     authMethod,
                     hostKeyVerifier,
-                    signOwner = this@SshConnection
-                )
+                    signOwner = this@SshConnection,
+                    checkOpen = ::ensureOpen,
+                    onHopClient = { diallingHops += it },
+                ).also { diallingHops.clear() }
             } catch (t: Throwable) {
                 // The chain tears down its own hops, but `ssh` is ours: after a rejected password or
                 // host key it is still connected, with a live transport and keepalive thread, until
@@ -254,6 +261,9 @@ open class SshConnection(
             // Everything below runs on an authenticated transport nobody else owns yet. A failure here
             // would otherwise leave it, its shell and any forwarded agent live until Retry or tab close.
             try {
+                // A disconnect() that ran while the chain was dialling may have missed the client
+                // that finished afterwards; chainResources is set by now, so this teardown reaches it.
+                ensureOpen()
                 val newSession: Session =
                     if (agentKeys.isEmpty()) {
                         ssh.startSession()
@@ -265,6 +275,7 @@ open class SshConnection(
                 if (newSession is AgentForwardingSession) offerAgent(newSession, agentKeys.toList(), host)
                 val newShell = newSession.startShell()
                 shell = newShell
+                ensureOpen()
 
                 // On Main like every other TerminalEmulator access. Nothing else touches `emulator`
                 // until this returns, so construction alone wouldn't race; keeping it here leaves no
@@ -316,6 +327,9 @@ open class SshConnection(
                         // session, not just on an explicit disconnect().
                         closeLogging()
                         endAgentForwarding()
+                        // The shell is gone, so nothing uses the transport or the jump hosts any
+                        // more; the emulator and its screen stay for the user to read.
+                        releaseTransport()
                     }
                 }
             } catch (t: Throwable) {
@@ -388,8 +402,8 @@ open class SshConnection(
     }
 
     // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will
-    // cancel. Cancelling a job cannot interrupt a loop blocked in a channel read, and a reader that
-    // ends on a clean EOF never reaches ssh.disconnect(), so the serve loops are ended here.
+    // cancel. Cancelling a job cannot interrupt a loop blocked in a channel read, and on the refusal
+    // path the transport stays up, so the serve loops are ended here rather than by its teardown.
     // Closing the input stream is a local EOF that frees the read at once; channel.close() alone
     // waits for the peer's reply, which a hostile server can withhold. If the server then sends more
     // on that channel, sshj fails the transport: harmless at teardown, and on the refusal path only a
@@ -541,19 +555,25 @@ open class SshConnection(
         // too (idempotent) for the case a blocked read doesn't unblock until ssh.disconnect() below
         // actually tears down the socket.
         closeLogging()
-        scope.launch(Dispatchers.IO) {
-            // Nulled before closing, not after, so a write racing this sees the logged null branch
-            // in write() for the whole window rather than an IOException on a stream that's already
-            // being torn down.
-            val s = shell
-            shell = null
-            runCatching { s?.close() }
-            runCatching { session?.close() }
-            runCatching { ssh.disconnect() }
-            // After `ssh` itself, per ProxyChainResources.disconnect's ordering. A no-op with no
-            // hops.
-            runCatching { chainResources.disconnect() }
-        }
+        scope.launch(Dispatchers.IO) { releaseTransport() }
+    }
+
+    private fun ensureOpen() {
+        if (closing.get()) throw IOException("Connection closed while connecting")
+    }
+
+    /** Idempotent, blocking teardown of everything below the emulator. */
+    private fun releaseTransport() {
+        // Nulled before closing, not after, so a write racing this sees the logged null branch in
+        // write() for the whole window rather than an IOException on a stream being torn down.
+        val s = shell
+        shell = null
+        runCatching { s?.close() }
+        runCatching { session?.close() }
+        runCatching { ssh.disconnect() }
+        // After `ssh` itself, per ProxyChainResources.disconnect's ordering. A no-op with no hops.
+        runCatching { chainResources.disconnect() }
+        diallingHops.toList().forEach { runCatching { it.disconnect() } }
     }
 
 }

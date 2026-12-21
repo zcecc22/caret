@@ -90,7 +90,7 @@ private fun signResponse(
     buf.readByte()
     val requestedBlob = buf.readStringAsBytes()
     // Deliberately any payload, not just userauth requests: remote git commit signing needs it.
-    // See docs/agent-forwarding-spec.md "Signing scope" before adding a restriction here.
+    // Restricting it would break that; the per-signature confirmation is the guard instead.
     val data = buf.readStringAsBytes()
     val flags = buf.readUInt32()
 

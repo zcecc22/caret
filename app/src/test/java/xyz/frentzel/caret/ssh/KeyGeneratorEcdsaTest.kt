@@ -51,6 +51,6 @@ class KeyGeneratorEcdsaTest {
     }
 
     private companion object {
-        val SIGNED_DATA = "shellwave ecdsa round-trip".toByteArray()
+        val SIGNED_DATA = "caret ecdsa round-trip".toByteArray()
     }
 }

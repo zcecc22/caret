@@ -50,13 +50,22 @@ jobs:
           java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '16111833'
           packages: 'platforms;android-37.0 build-tools;37.0.0'
 
+      # v5 runs on Node 24. v6 would mean accepting the Terms of Use of its proprietary cache.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
+
+      # OpenSshCrossCheckTest runs the client against the real sshd; it skips without one.
+      - name: Install OpenSSH server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends openssh-server
+          # Socket activation means the service may never have created it.
+          sudo mkdir -p /run/sshd
 
       - name: Test and lint
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug

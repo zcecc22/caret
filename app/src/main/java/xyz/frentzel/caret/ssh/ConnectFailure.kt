@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh
 
+import net.schmizz.sshj.common.DisconnectReason
+import net.schmizz.sshj.transport.TransportException
 import net.schmizz.sshj.userauth.UserAuthException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -47,4 +49,19 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
         e is UnknownHostException -> "Could not find that host - the name did not resolve."
         e is SocketTimeoutException -> "The server did not respond in time."
         else -> e.message ?: "Connection failed"
+    }
+
+/**
+ * Whether trying the same connection again can only fail the same way: the user refused or ignored
+ * a signature prompt, refused the host key, or the server rejected the login. A signature that could
+ * not be asked for (Caret off screen) or was cancelled is not final: the next attempt may ask.
+ */
+internal fun Throwable.makesRetryPointless(): Boolean =
+    when (signRefusal()) {
+        SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
+        SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false
+        null -> generateSequence(this) { it.cause }.any {
+            it is UserAuthException ||
+                (it is TransportException && it.disconnectReason == DisconnectReason.HOST_KEY_NOT_VERIFIABLE)
+        }
     }

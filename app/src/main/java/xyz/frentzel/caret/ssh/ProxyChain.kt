@@ -42,6 +42,10 @@ class ProxyChainResources internal constructor(
  *
  * A failure partway through tears down everything already opened, so a caller that never sees a
  * successful return owns nothing but [finalSsh].
+ *
+ * [checkOpen] runs before every dial and throws to abandon the chain, and [onHopClient] sees each
+ * hop's client before it dials: together they let a caller that is closed mid-connect stop the
+ * chain and close the hop still logging in, which it could not otherwise reach.
  */
 internal fun connectChainAndAuthenticate(
     finalSsh: SSHClient,
@@ -52,9 +56,12 @@ internal fun connectChainAndAuthenticate(
     targetAuthMethod: AuthMethod,
     hostKeyVerifier: HostKeyVerifier,
     signOwner: Any = Any(),
+    checkOpen: () -> Unit = {},
+    onHopClient: (SSHClient) -> Unit = {},
 ): ProxyChainResources {
     val targetSign = SignTarget(signOwner, "$targetUsername@$targetHost:$targetPort")
     if (hops.isEmpty()) {
+        checkOpen()
         connectAndAuthenticate(
             finalSsh,
             targetHost,
@@ -77,6 +84,8 @@ internal fun connectChainAndAuthenticate(
             // Registered before it connects: a hop that gets as far as TCP or KEX and then fails
             // (refused host key, rejected auth) must be torn down with the rest, not left open.
             clients += client
+            onHopClient(client)
+            checkOpen()
             val prev = previous
             val hopSign = SignTarget(signOwner, "jump host ${hop.username}@${hop.hostname}")
             if (prev == null) {
@@ -103,6 +112,7 @@ internal fun connectChainAndAuthenticate(
             }
             previous = client
         }
+        checkOpen()
         val finalChannel = previous!!.newDirectConnection(targetHost, targetPort)
         channels += finalChannel
         connectViaAndAuthenticate(

@@ -73,7 +73,7 @@ if (!hasReleaseSigningConfig) {
                     "password). This artifact is for LOCAL VERIFICATION ONLY and must never be distributed: " +
                     "installing it locks that install to the debug key, and a later properly-signed release " +
                     "will then fail to install over it (signature mismatch) until it's uninstalled, which " +
-                    "destroys that install's saved hosts, scripts, and vault.",
+                    "destroys that install's saved hosts, keys and vault.",
         )
     } else {
         logger.warn(
@@ -225,10 +225,8 @@ dependencies {
     implementation(libs.slf4j.android)
 
     testImplementation(libs.junit)
-    // Test-only. `org.json` is a platform API, so on the JVM classpath it is the stub
-    // android.jar, and isReturnDefaultValues above makes it answer null instead of throwing -
-    // which surfaces as an NPE inside `ScriptModel.encodeParams` that reads like a real bug.
-    testImplementation(libs.json)
+    testImplementation(libs.sshd.core)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }

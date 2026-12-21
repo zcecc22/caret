@@ -139,7 +139,7 @@ class KeyImportPuttyTest {
             opensshPublicKeyLine(loaded.public).split(" ")[1],
         )
 
-        val message = "shellwave".toByteArray()
+        val message = "caret".toByteArray()
         val signature = Signature.getInstance("Ed25519")
         signature.initSign(loaded.private)
         signature.update(message)

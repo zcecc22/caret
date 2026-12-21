@@ -93,7 +93,7 @@ class KeyImportCertificateTest {
                 .putRawBytes(contentAfterTypeString(subjectPublicKeyLine)) // curve name + point, verbatim
                 .putUInt64(1L) // serial
                 .putUInt32(1L) // SSH_CERT_TYPE_USER
-                .putString("shellwave-test-cert") // key id
+                .putString("caret-test-cert") // key id
                 .putBytes(ByteArray(0)) // valid principals: empty = any
                 .putUInt64(0L) // valid after
                 .putUInt64(Long.MAX_VALUE) // valid before
@@ -109,6 +109,6 @@ class KeyImportCertificateTest {
             }.sign()
 
         val certBlob = toBeSigned.putSignature("ssh-ed25519", signature).compactData
-        return "$certType ${Base64.getEncoder().encodeToString(certBlob)} shellwave-test"
+        return "$certType ${Base64.getEncoder().encodeToString(certBlob)} caret-test"
     }
 }

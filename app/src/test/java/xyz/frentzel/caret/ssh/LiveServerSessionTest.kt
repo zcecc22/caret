@@ -116,12 +116,15 @@ class LiveServerSessionTest {
     @Test
     fun `exit on the server reports a clean end and closes the connection`() = runBlocking {
         connect()
-        server.awaitShell().exit(0)
+        val shell = server.awaitShell()
+        // The prompt first: exiting before the shell has printed it would leave nothing to keep.
+        waitFor(message = "prompt never drawn") { screenText().contains(TestShell.PROMPT.trim()) }
+        shell.exit(0)
         waitFor(message = "no disconnect reported") { disconnects.isNotEmpty() }
-        assertEquals(listOf(true), disconnects.toList())
+        assertEquals("disconnect reports", listOf(true), disconnects.toList())
         waitFor(message = "transport left open after exit") { server.openSessions == 0 }
         // The last screen stays readable after the shell has gone.
-        assertTrue(screenText().contains(TestShell.PROMPT.trim()))
+        assertTrue("screen cleared after exit", screenText().contains(TestShell.PROMPT.trim()))
     }
 
     @Test

@@ -24,7 +24,7 @@ class OpenSshServer : ExternalResource() {
     var port = 0
         private set
 
-    val user: String = System.getProperty("user.name")
+    val user: String = checkNotNull(System.getProperty("user.name"))
 
     val hostPublicKeyLine: String get() = File(dir, "host_key.pub").readText().trim()
 

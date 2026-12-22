@@ -102,6 +102,8 @@ private class FakeSshConnection(
         hostKeyVerifier: HostKeyCheck,
         cols: Int,
         rows: Int,
+        cellWidthPx: Int,
+        cellHeightPx: Int,
         cursorStyle: Int?,
         cursorBlink: Boolean,
         transcriptRows: Int?,

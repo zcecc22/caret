@@ -13,6 +13,7 @@ import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.terminal.TerminalCursorStyle
 import xyz.frentzel.caret.terminal.toEngineConstant
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,7 +91,12 @@ class SessionManager(
 ) {
     // Not tied to any Activity/Composition lifecycle; a coroutine launched here must keep running
     // (a reconnect backoff, a reader loop) regardless of what the UI is doing.
-    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // The handler is a last resort: a failure in one session's coroutine is logged, not allowed to
+    // kill the process and every other session with it.
+    private val managerScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e -> Log.e(TAG, "session coroutine failed", e) },
+    )
 
     private val nextId = AtomicLong(1)
     private val entries = ConcurrentHashMap<Long, Entry>()
@@ -330,6 +336,8 @@ class SessionManager(
                 knownHosts,
                 size.cols,
                 size.rows,
+                cellWidthPx = size.cellWidthPx,
+                cellHeightPx = size.cellHeightPx,
                 cursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
                     .toEngineConstant(),
                 cursorBlink = profile.cursorBlink,

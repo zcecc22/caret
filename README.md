@@ -118,7 +118,7 @@ and the key file tests, run twice: once on sshj, which the app ships, and once o
 which exists only in the tests to prove that Caret's own SSH interface (`ssh/port`) fits a second
 library. Switching libraries would be a new backend and one line in `AppContainer`. The terminal
 engine runs in the JVM tests too: input, selection, search, an OSC 52 copy from a live server
-reaching the clipboard, and inline images. The database and clipboard tests run on the JVM through
+reaching the clipboard, inline images filtered out, and pixel-size reports. The database and clipboard tests run on the JVM through
 [Robolectric](https://robolectric.org/), which downloads an Android runtime jar on its first run. The Keystore, biometric and crypto-provider tests
 (`app/src/androidTest`) are instrumented and need a real device.
 
@@ -190,8 +190,9 @@ tmux-backed resilient session (run tmux or screen on the server instead),
 The engine is termux-app's `terminal-emulator` module, unmodified, taken as a dependency that
 JitPack builds at a pinned commit (Termux no longer tags library releases). The build checks it
 against a SHA-256 in `gradle/verification-metadata.xml`, like every other dependency.
-`TerminalRenderer.kt` is a Kotlin port of upstream's `TerminalRenderer.java`. Images (Sixel,
-iTerm2 inline images) are parsed by the engine but not drawn yet.
+`TerminalRenderer.kt` is a Kotlin port of upstream's `TerminalRenderer.java`. Caret doesn't draw
+images: it removes Sixel and iTerm2 inline images from the server's output before the engine
+sees them, so a large or hostile image can't stall the app or run it out of memory.
 
 ## Licence
 

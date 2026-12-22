@@ -33,6 +33,7 @@ import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 import xyz.frentzel.caret.ssh.port.SshShell
 import xyz.frentzel.caret.ssh.port.SshStreams
+import xyz.frentzel.caret.terminal.ImageSequenceFilter
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -219,6 +220,9 @@ open class SshConnection(
      * shell is ready. [hostKeyVerifier] has no default, because there is no accept-all fallback
      * anywhere in this codebase.
      *
+     * [cellWidthPx] and [cellHeightPx] are the measured cell size, which the engine reports to
+     * programs that ask for the terminal's size in pixels (CSI 14t, 16t).
+     *
      * [cursorStyle] is applied once, here; see [cursorStyleOverride] for why a later settings change
      * leaves an open session alone. [transcriptRows] goes straight to [TerminalEmulator], which quietly
      * clamps it to `[100, 50000]` and reads `null` as 2000, so an invalid value has to be caught in the
@@ -238,6 +242,8 @@ open class SshConnection(
         hostKeyVerifier: HostKeyCheck,
         cols: Int,
         rows: Int,
+        cellWidthPx: Int = 0,
+        cellHeightPx: Int = 0,
         cursorStyle: Int? = null,
         cursorBlink: Boolean = false,
         transcriptRows: Int? = null,
@@ -289,8 +295,8 @@ open class SshConnection(
                         this@SshConnection,
                         cols,
                         rows,
-                        0,
-                        0,
+                        cellWidthPx,
+                        cellHeightPx,
                         transcriptRows,
                         sessionClient
                     )
@@ -303,20 +309,33 @@ open class SshConnection(
 
                 readerJob = scope.launch(Dispatchers.IO) {
                     val buffer = ByteArray(READ_BUFFER_SIZE)
+                    // Images never reach the engine: see ImageSequenceFilter. The log keeps the raw
+                    // bytes, since it records what the server sent.
+                    val imageFilter = ImageSequenceFilter()
+                    val filtered = ByteArray(imageFilter.maxOutput(READ_BUFFER_SIZE))
                     val input = newShell.input
                     try {
                         while (isActive) {
                             val read = input.read(buffer)
                             if (read < 0) break
+                            val kept = imageFilter.filter(buffer, read, filtered)
                             // withContext suspends until the Main-thread append completes, so reusing
-                            // `buffer` next iteration is safe.
-                            withContext(Dispatchers.Main) { emulator.append(buffer, read) }
+                            // `filtered` next iteration is safe.
+                            if (kept > 0) withContext(Dispatchers.Main) { appendToEmulator(filtered, kept) }
                             logSink?.write(buffer, 0, read)
                             _outputTick.value++
                         }
                         if (!closing.get()) onDisconnected(true)
                     } catch (e: IOException) {
                         Log.i(LOG_TAG, "reader stopped: ${e.message}")
+                        if (!closing.get()) onDisconnected(false)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // The server's output drives the engine, so an engine bug it triggers lands
+                        // here. Escaping would kill the process and every session with it; this ends
+                        // only this session, as a drop, so it reconnects with a fresh screen.
+                        Log.e(LOG_TAG, "reader failed", e)
                         if (!closing.get()) onDisconnected(false)
                     } finally {
                         // Every path the reader loop can leave by - clean EOF, a socket IOException, or
@@ -414,6 +433,11 @@ open class SshConnection(
         }
     }
 
+    /** One batch of shell output into the engine, on Main. `open` so a test can make it fail. */
+    internal open fun appendToEmulator(data: ByteArray, length: Int) {
+        emulator.append(data, length)
+    }
+
     // TerminalOutput.write is called synchronously from UI-thread callbacks but is a plain void
     // method, so the socket write is dispatched here instead of blocking the caller and throwing
     // NetworkOnMainThreadException.
@@ -509,15 +533,20 @@ open class SshConnection(
 
     suspend fun resize(cols: Int, rows: Int, cellWidthPixels: Int, cellHeightPixels: Int) {
         if (!::emulator.isInitialized) return
-        if (cols == emulator.mColumns && rows == emulator.mRows) return
         // resize() throws below 2x2, and a fold transition can transiently measure a near-zero
         // pane.
         if (cols < 2 || rows < 2) return
-        // emulator.resize() mutates TerminalBuffer and must stay on Main. The shell's resize
-        // is a blocking socket write and must not be, or it throws NetworkOnMainThreadException.
-        withContext(Dispatchers.Main) {
-            emulator.resize(cols, rows, cellWidthPixels, cellHeightPixels)
+        // On Main, like every emulator access: SessionManager calls this from a background thread.
+        // The cell size counts too: a font-size change can keep the grid and change the pixels, and
+        // the engine answers CSI 14t/16t pixel queries from it. The shell's resize is a blocking
+        // socket write and must not run on Main, or it throws NetworkOnMainThreadException.
+        val changed = withContext(Dispatchers.Main) {
+            val unchanged = cols == emulator.mColumns && rows == emulator.mRows &&
+                cellWidthPixels == emulator.cellWidthPixels && cellHeightPixels == emulator.cellHeightPixels
+            if (!unchanged) emulator.resize(cols, rows, cellWidthPixels, cellHeightPixels)
+            !unchanged
         }
+        if (!changed) return
         // TerminalEmulator wants the cell size in pixels for CSI window reports; servers go by cols
         // and rows, so the shell gets only those.
         try {

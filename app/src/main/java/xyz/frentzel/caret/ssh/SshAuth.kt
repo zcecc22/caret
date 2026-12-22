@@ -6,6 +6,7 @@ import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
 import net.schmizz.sshj.userauth.method.AuthKeyboardInteractive
 import net.schmizz.sshj.userauth.password.PasswordUtils
+import xyz.frentzel.caret.ssh.fido.FidoSigner
 
 /**
  * `sshj`'s own keepalive (`keepalive@openssh.com` global requests). 5 missed replies (sshj's own
@@ -77,7 +78,7 @@ private fun authenticate(ssh: SSHClient, username: String, authMethod: AuthMetho
         is AuthMethod.Password -> ssh.authPassword(username, authMethod.password)
         // Gated here and not in keyProviderFor: agentKeyFrom reads the private key eagerly at resolve time.
         is AuthMethod.PrivateKey ->
-            ssh.authPublickey(username, keyProviderFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
+            ssh.authPublickey(username, keyProviderFor(authMethod, signTarget).gatedBy(authMethod.signApproval, signTarget))
         is AuthMethod.HardwareKey ->
             ssh.authPublickey(username, keyProviderFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
         // An earlier build failed here with a NullPointerException inside sshj's
@@ -91,8 +92,17 @@ private fun authenticate(ssh: SSHClient, username: String, authMethod: AuthMetho
     }
 }
 
-/** The seam [authenticate]'s `PrivateKey` branch uses - a certificate goes through [loadKeysWithCertificate], otherwise the bare key. */
-internal fun keyProviderFor(authMethod: AuthMethod.PrivateKey): KeyProvider {
+/**
+ * The seam [authenticate]'s `PrivateKey` branch uses - a security key gets its signer (owned by
+ * [signTarget], so closing the session cancels a waiting prompt), a certificate goes through
+ * [loadKeysWithCertificate], otherwise the bare key.
+ */
+internal fun keyProviderFor(authMethod: AuthMethod.PrivateKey, signTarget: SignTarget? = null): KeyProvider {
+    val securityKey = authMethod.securityKey
+    if (securityKey != null) {
+        val owner = signTarget?.owner ?: securityKey
+        return loadSecurityKey(authMethod.privateKeyPem, authMethod.passphrase, FidoSigner(securityKey.gate, securityKey.label, owner))
+    }
     val certificate = authMethod.certificate
     if (certificate != null) {
         return loadKeysWithCertificate(authMethod.privateKeyPem, certificate, authMethod.passphrase)

@@ -343,7 +343,7 @@ open class SshConnection(
     // accepting cannot arrive unhandled. `closing` is rechecked after attaching because a
     // disconnect() that ran before agentOpener was set had nothing to forget.
     private fun offerAgent(forwarding: AgentForwardingSession, keys: List<AgentKey>, host: String) {
-        agentKeys = keys
+        agentKeys = keys.map { it.boundTo(this, host) }
         agentHost = host
         val opener = AgentChannelOpener(ssh.connection, ::serveAgentChannel)
         agentOpener = opener
@@ -412,8 +412,10 @@ open class SshConnection(
         agentOpener?.let { runCatching { ssh.connection.forget(it) } }
         agentOpener = null
         val gate = agentKeys.firstNotNullOfOrNull { it.signApproval }?.gate
+        val securityKeyGate = agentKeys.firstNotNullOfOrNull { it.securityKey }?.gate
         agentKeys = emptyList()
         gate?.cancel(this)
+        securityKeyGate?.cancel(this)
         agentJobs.forEach { it.cancel() }
         agentChannels.toList().also { agentChannels.clear() }.forEach { channel ->
             runCatching { channel.inputStream.close() }

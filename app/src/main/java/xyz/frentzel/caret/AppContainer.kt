@@ -16,6 +16,7 @@ import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.RemoteExec
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 
 /**
  * The app's object graph, wired by hand: one instance of each, created on first use. Owned by
@@ -33,13 +34,14 @@ class AppContainer(context: Context) {
     val vaultCrypto by lazy { VaultCrypto() }
     val biometricGate by lazy { BiometricGate() }
     val signatureGate by lazy { SignatureGate() }
+    val securityKeyGate by lazy { SecurityKeyGate() }
     val hostVerificationGate by lazy { HostVerificationGate() }
     val keyboardInteractiveGate by lazy { KeyboardInteractiveGate() }
     val appForeground = AppForeground()
     val sessionAlerts by lazy { SessionAlerts(appContext) { appForeground.inForeground.value } }
 
     val credentialVault by lazy {
-        CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate)
+        CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate)
     }
     val remoteExec by lazy { RemoteExec(appContext, hostVerificationGate, keyboardInteractiveGate) }
     val keyEnrolment by lazy { KeyEnrolment(remoteExec) }

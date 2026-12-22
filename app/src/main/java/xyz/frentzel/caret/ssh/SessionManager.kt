@@ -252,6 +252,7 @@ class SessionManager(
         entry.connection.disconnect()
         hostVerificationGate.cancelSession(id)
         signApprovalsOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
+        securityKeysOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
         (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
             keyboardInteractiveGate.cancel(
                 it.provider

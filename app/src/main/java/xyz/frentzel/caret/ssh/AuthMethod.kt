@@ -11,6 +11,8 @@ sealed class AuthMethod {
         /** The `-cert.pub` text alongside this key, if any - see `SshAuth.authenticate`. */
         val certificate: String? = null,
         val signApproval: SignApproval? = null,
+        /** Set for an `sk-*` key: its signatures come from the security key, see [loadSecurityKey]. */
+        val securityKey: SecurityKeyAccess? = null,
     ) : AuthMethod()
 
     data class HardwareKey(

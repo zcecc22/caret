@@ -17,7 +17,10 @@ internal fun agentKeyFrom(auth: AuthMethod, label: String): AgentKey {
         is AuthMethod.Password, is AuthMethod.KeyboardInteractive ->
             error("Only key credentials can be offered to an agent")
     }
-    return AgentKey(provider.private, provider.public, label, auth.signApprovalOrNull())
+    return AgentKey(
+        provider.private, provider.public, label, auth.signApprovalOrNull(),
+        (auth as? AuthMethod.PrivateKey)?.securityKey,
+    )
 }
 
 /** Needs the Activity, since unsealing may prompt; this is why keys cannot be resolved inside [SshConnection]. */

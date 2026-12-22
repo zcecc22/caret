@@ -199,6 +199,8 @@ dependencies {
     implementation(libs.bouncycastle.bcpkix)
     implementation(libs.sshj)
     implementation(libs.slf4j.api)
+    implementation(libs.yubikit.android)
+    implementation(libs.yubikit.fido)
 
     testImplementation(libs.junit)
     testImplementation(libs.sshd.core)

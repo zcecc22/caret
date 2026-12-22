@@ -1,0 +1,199 @@
+package xyz.frentzel.caret.ssh.fido
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.util.concurrent.Semaphore
+
+private const val SECURITY_KEY_TIMEOUT_MS = 60_000L
+
+enum class SecurityKeyRefusal { NO_SCREEN, CANCELLED, TIMED_OUT }
+
+/**
+ * An [IOException], like `SignatureRefused`: sshj's `putSig` turns it into a clean
+ * `UserAuthException` instead of killing the transport.
+ */
+class SecurityKeyRefused(val reason: SecurityKeyRefusal) : IOException("Security key: $reason")
+
+/** The key answered, but not with a signature: wrong key, PIN blocked, no PIN set. [message] is for the user. */
+class SecurityKeyFailed(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** What the screen shows while an operation waits on the user. */
+sealed interface SecurityKeyPrompt {
+    val label: String
+
+    /** Waiting for a key to be plugged in or tapped. */
+    data class Connect(override val label: String) : SecurityKeyPrompt
+
+    /** Connected; the key may want a touch. */
+    data class Touch(override val label: String) : SecurityKeyPrompt
+
+    /**
+     * The FIDO2 PIN, with [retries] left; [wrong] after a rejected attempt. Not a data class: each
+     * ask is a new prompt, so a [StateFlow] never folds two equal asks into one.
+     */
+    class Pin(override val label: String, val retries: Int, val wrong: Boolean) : SecurityKeyPrompt
+}
+
+/** Suspends until a security key is connected; cancelling it stops looking. Supplied by the screen. */
+fun interface AuthenticatorSource {
+    suspend fun open(): Authenticator
+}
+
+/**
+ * The blocking bridge between threads that need a security key (sshj's auth thread signing, a
+ * resident-key import) and the screen, as [xyz.frentzel.caret.ssh.SignatureGate] is for the
+ * fingerprint prompt. MainActivity [serve]s it while started, supplying the USB/NFC discovery and
+ * rendering [prompt]. With no screen, [withAuthenticator] refuses at once: a key can't be tapped on
+ * a phone nobody is looking at.
+ *
+ * One operation at a time; a second waits for the first.
+ */
+class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
+    constructor() : this(SECURITY_KEY_TIMEOUT_MS)
+
+    private class Operation(val owner: Any) {
+        val cancelled = CompletableDeferred<Unit>()
+
+        @Volatile var authenticator: Authenticator? = null
+
+        @Volatile var pinAnswer: CompletableDeferred<CharArray?>? = null
+
+        fun cancel() {
+            cancelled.complete(Unit)
+            authenticator?.cancel()
+            pinAnswer?.complete(null)
+        }
+    }
+
+    private val _prompt = MutableStateFlow<SecurityKeyPrompt?>(null)
+    val prompt: StateFlow<SecurityKeyPrompt?> = _prompt.asStateFlow()
+
+    @Volatile private var source: AuthenticatorSource? = null
+
+    @Volatile private var current: Operation? = null
+
+    internal val isServed: Boolean get() = source != null
+    private val oneAtATime = Semaphore(1)
+
+    /** Runs while a screen can show [prompt] and look for keys through [source]. */
+    suspend fun serve(source: AuthenticatorSource) {
+        this.source = source
+        try {
+            awaitCancellation()
+        } finally {
+            if (this.source === source) this.source = null
+            current?.cancel()
+        }
+    }
+
+    /**
+     * Blocks the calling thread until a key is connected, then runs [block] with it and closes it.
+     * Throws [SecurityKeyRefused] if there is no screen, the user cancels, or nothing is connected
+     * in time.
+     */
+    fun <T> withAuthenticator(owner: Any, label: String, block: (Authenticator) -> T): T {
+        if (source == null) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
+        try {
+            oneAtATime.acquire()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+        }
+        val operation = Operation(owner)
+        current = operation
+        try {
+            val source = source ?: throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
+            _prompt.value = SecurityKeyPrompt.Connect(label)
+            val authenticator = connect(source, operation)
+            operation.authenticator = authenticator
+            return authenticator.use {
+                _prompt.value = SecurityKeyPrompt.Touch(label)
+                try {
+                    block(it)
+                } catch (e: IOException) {
+                    // However the key or the block reported it, an operation the user cancelled
+                    // failed because they did.
+                    if (operation.cancelled.isCompleted && e !is SecurityKeyRefused) {
+                        throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+                    }
+                    throw e
+                }
+            }
+        } finally {
+            current = null
+            _prompt.value = null
+            oneAtATime.release()
+        }
+    }
+
+    private fun connect(source: AuthenticatorSource, operation: Operation): Authenticator =
+        try {
+            runBlocking {
+                withTimeoutOrNull(timeoutMs) {
+                    coroutineScope {
+                        val opening = async { source.open() }
+                        select {
+                            opening.onAwait { it }
+                            operation.cancelled.onAwait {
+                                opening.cancel()
+                                throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+                            }
+                        }
+                    }
+                } ?: throw SecurityKeyRefused(SecurityKeyRefusal.TIMED_OUT)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+        }
+
+    /**
+     * Asks for the FIDO2 PIN, from inside [withAuthenticator]'s block. Null means the user cancelled.
+     * The caller wipes the returned array.
+     */
+    fun askPin(label: String, retries: Int, wrong: Boolean): CharArray? {
+        val operation = current ?: return null
+        val answer = CompletableDeferred<CharArray?>()
+        operation.pinAnswer = answer
+        if (operation.cancelled.isCompleted) return null
+        _prompt.value = SecurityKeyPrompt.Pin(label, retries, wrong)
+        try {
+            return runBlocking { withTimeoutOrNull(timeoutMs) { answer.await() } }
+                ?: if (operation.cancelled.isCompleted) {
+                    null
+                } else {
+                    throw SecurityKeyRefused(SecurityKeyRefusal.TIMED_OUT)
+                }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        } finally {
+            operation.pinAnswer = null
+            _prompt.value = SecurityKeyPrompt.Touch(label)
+        }
+    }
+
+    /** The screen's answer to a [SecurityKeyPrompt.Pin]. The gate's caller wipes it after use. */
+    fun submitPin(pin: CharArray) {
+        if (current?.pinAnswer?.complete(pin) != true) pin.fill('\u0000')
+    }
+
+    /** The screen's Cancel, for whatever prompt is showing. */
+    fun cancelPrompt() {
+        current?.cancel()
+    }
+
+    /** Releases an operation started for [owner], so closing a session strands no thread. */
+    fun cancel(owner: Any) {
+        current?.takeIf { it.owner === owner }?.cancel()
+    }
+}

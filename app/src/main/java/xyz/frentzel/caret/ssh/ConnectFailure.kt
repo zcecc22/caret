@@ -3,6 +3,9 @@ package xyz.frentzel.caret.ssh
 import net.schmizz.sshj.common.DisconnectReason
 import net.schmizz.sshj.transport.TransportException
 import net.schmizz.sshj.userauth.UserAuthException
+import xyz.frentzel.caret.ssh.fido.SecurityKeyFailed
+import xyz.frentzel.caret.ssh.fido.SecurityKeyRefusal
+import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -24,14 +27,25 @@ private const val SSHJ_EXHAUSTED_MESSAGE = "Exhausted available authentication m
  * Everything else passes through. sshj's other failures already name their cause, and friendlier
  * phrasing would cost the diagnosis.
  */
-internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): String =
-    when (e.signRefusal()) {
+internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): String {
+    e.causes().filterIsInstance<SecurityKeyRefused>().firstOrNull()?.let {
+        return when (it.reason) {
+            SecurityKeyRefusal.NO_SCREEN -> "Signing in needs your security key and Caret wasn't on screen to ask for it."
+            SecurityKeyRefusal.CANCELLED -> "Signing in with the security key was cancelled."
+            SecurityKeyRefusal.TIMED_OUT -> "No security key was connected in time."
+        }
+    }
+    e.causes().filterIsInstance<SecurityKeyFailed>().firstOrNull()?.let { return it.message ?: "The security key failed." }
+    return when (e.signRefusal()) {
         SignRefusal.NO_SCREEN -> "Signing in needs your fingerprint and Caret wasn't on screen to ask."
         SignRefusal.DECLINED -> "You refused the signature."
         SignRefusal.TIMED_OUT -> "The fingerprint prompt timed out."
         SignRefusal.CANCELLED -> "The fingerprint prompt was cancelled."
         null -> describeOtherFailure(e, authMethod)
     }
+}
+
+private fun Throwable.causes(): Sequence<Throwable> = generateSequence(this) { it.cause }.take(10)
 
 private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
     when {
@@ -53,11 +67,15 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
 
 /**
  * Whether trying the same connection again can only fail the same way: the user refused or ignored
- * a signature prompt, refused the host key, or the server rejected the login. A signature that could
- * not be asked for (Caret off screen) or was cancelled is not final: the next attempt may ask.
+ * a signature prompt, refused the host key, the server rejected the login, or the login needs a
+ * security key. A fingerprint signature that could not be asked for (Caret off screen) or was
+ * cancelled is not final: the next attempt may ask.
  */
-internal fun Throwable.makesRetryPointless(): Boolean =
-    when (signRefusal()) {
+internal fun Throwable.makesRetryPointless(): Boolean {
+    // Every attempt with a security key needs the user's hand on it: retrying on a backoff would
+    // only ask again (or, off screen, fail again). The user retries from the session instead.
+    if (causes().any { it is SecurityKeyRefused || it is SecurityKeyFailed }) return true
+    return when (signRefusal()) {
         SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
         SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false
         null -> generateSequence(this) { it.cause }.any {
@@ -65,3 +83,4 @@ internal fun Throwable.makesRetryPointless(): Boolean =
                 (it is TransportException && it.disconnectReason == DisconnectReason.HOST_KEY_NOT_VERIFIABLE)
         }
     }
+}

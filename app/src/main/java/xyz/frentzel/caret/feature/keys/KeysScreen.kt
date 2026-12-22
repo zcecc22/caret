@@ -74,6 +74,7 @@ import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
+import xyz.frentzel.caret.core.db.entities.isSecurityKey
 import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
@@ -85,6 +86,9 @@ import xyz.frentzel.caret.ssh.generateKeyPair
 import xyz.frentzel.caret.ssh.parsePublicKeyLine
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import xyz.frentzel.caret.ssh.readKeyText
+import xyz.frentzel.caret.ssh.fido.ResidentKey
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
 import xyz.frentzel.caret.ssh.sha256Fingerprint
 import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.FingerprintBlock
@@ -109,6 +113,7 @@ fun KeysScreen(
     credentialVault: CredentialVault,
     hostDao: HostDao,
     biometricGate: BiometricGate,
+    securityKeyGate: SecurityKeyGate,
     modifier: Modifier = Modifier,
 ) {
     val activity = LocalActivity.current as ComponentActivity
@@ -124,6 +129,7 @@ fun KeysScreen(
     var addMenuOpen by rememberSaveable { mutableStateOf(false) }
     var generating by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    var residentKeys by remember { mutableStateOf<List<ResidentKey>?>(null) }
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var removingUnused by rememberSaveable { mutableStateOf(false) }
@@ -162,6 +168,20 @@ fun KeysScreen(
                         DropdownMenuItem(
                             text = { Text("Import a key") },
                             onClick = { addMenuOpen = false; importing = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Load from security key") },
+                            onClick = {
+                                addMenuOpen = false
+                                message = null
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your security key") }
+                                    }.onSuccess { found ->
+                                        if (found.isEmpty()) message = "No SSH keys are stored on that security key." else residentKeys = found
+                                    }.onFailure { message = securityKeyErrorMessage(it) }
+                                }
+                            },
                         )
                     }
                 },
@@ -319,6 +339,32 @@ fun KeysScreen(
                 }.exceptionOrNull()
             },
             importing = true,
+        )
+    }
+
+    residentKeys?.let { found ->
+        ResidentKeysDialog(
+            found = found,
+            alreadySaved = keys.mapNotNull { it.publicKeyText?.let(::publicKeyIdentity) }.toSet(),
+            onDismiss = { residentKeys = null },
+            onImport = { picked ->
+                residentKeys = null
+                scope.launch {
+                    val failures = picked.mapNotNull { key ->
+                        runCatching {
+                            credentialVault.storePrivateKey(
+                                key.privateKeyText,
+                                null,
+                                key.publicKeyLine,
+                                key.userName?.takeIf { it.isNotBlank() } ?: key.application,
+                                false,
+                                activity,
+                            )
+                        }.exceptionOrNull()
+                    }
+                    message = failures.firstOrNull()?.let { "Couldn't save a key: ${it.message}" }
+                }
+            },
         )
     }
 
@@ -506,12 +552,15 @@ private fun KeyCard(
                 HorizontalDivider()
                 FingerprintBlock(fingerprint = fingerprint)
             }
-            SettingsSwitch(
-                title = "Confirm each signature",
-                description = "Caret asks for your fingerprint every time this key signs, including through agent forwarding. Applies to new connections.",
-                checked = key.confirmEachSignature,
-                onCheckedChange = onConfirmEachSignature,
-            )
+            // A security key asks for its own touch on every signature.
+            if (!key.isSecurityKey()) {
+                SettingsSwitch(
+                    title = "Confirm each signature",
+                    description = "Caret asks for your fingerprint every time this key signs, including through agent forwarding. Applies to new connections.",
+                    checked = key.confirmEachSignature,
+                    onCheckedChange = onConfirmEachSignature,
+                )
+            }
             Row {
                 TextButton(
                     onClick = onCopy,
@@ -610,7 +659,10 @@ private fun AddKeyDialog(
                 }
                 if (importing) {
                     Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Pick key file") }
-                    Text("OpenSSH, PEM/PKCS#8 or PuTTY .ppk.", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "OpenSSH (including -sk keys from ssh-keygen), PEM/PKCS#8 or PuTTY .ppk.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     OutlinedTextField(
                         value = privateKey,
                         onValueChange = { privateKey = it; pickError = null },

@@ -6,6 +6,7 @@ activityCompose = "1.13.1"
 bouncycastle = "1.87"
 sshj = "0.50.0"
 slf4j = "2.0.20"
+yubikit = "3.4.0"
 androidxCore = "1.20.0"
 androidxAnnotation = "1.11.0"
 junit = "4.13.2"
@@ -30,6 +31,9 @@ bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", ver
 sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
 # sshj logs through it; core/log/AndroidLogProvider binds it to android.util.Log.
 slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
+# FIDO2 security keys (ssh/fido): USB and NFC transport, CTAP2, PIN protocol, credential management.
+yubikit-android = { group = "com.yubico.yubikit", name = "android", version.ref = "yubikit" }
+yubikit-fido = { group = "com.yubico.yubikit", name = "fido", version.ref = "yubikit" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-bom = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-bom", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android" }

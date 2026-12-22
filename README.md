@@ -30,6 +30,9 @@ SFTP, no port forwarding, no themes. One palette, one key row, one terminal prof
 
 - Password, private key (imported or generated on device), hardware-backed Keystore keys and
   keyboard-interactive auth.
+- FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
+  `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
+  PIN for `verify-required` ones. They can be forwarded through the agent too, a touch per signature.
 - Credentials encrypted with the Android Keystore, with optional biometric unlock, and optional
   biometric confirmation for each key signature.
 - Host key verification on first connect, with the fingerprint shown. A changed key blocks the
@@ -85,7 +88,7 @@ The app leans on the Android platform rather than libraries: the platform's SQLi
 `BiometricPrompt`, its crypto providers and Keystore, and a hand-wired object graph instead of a
 DI framework. Bouncy Castle is registered last, as the fallback for what the platform lacks
 (Ed25519, X25519 and chacha20-poly1305 for SSH). The runtime libraries are Jetpack Compose, sshj,
-Bouncy Castle, kotlinx.coroutines and the SLF4J API.
+Bouncy Castle, kotlinx.coroutines, the SLF4J API and Yubico's yubikit (for security keys).
 
 For a local R8 check without the release key:
 

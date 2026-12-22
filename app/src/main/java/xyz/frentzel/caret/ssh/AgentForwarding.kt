@@ -4,7 +4,9 @@ import android.util.Log
 import net.schmizz.sshj.Config
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.Factory
+import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
 import net.schmizz.sshj.common.KeyType
+import xyz.frentzel.caret.ssh.fido.FidoSigner
 import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.connection.Connection
 import net.schmizz.sshj.connection.channel.OpenFailException
@@ -51,9 +53,25 @@ internal class AgentKey(
     val publicKey: PublicKey,
     val label: String,
     val signApproval: SignApproval? = null,
+    /** Set for a key on a security key: [privateKey] is then a `SecurityKeyPrivateKey`, signed by touch. */
+    val securityKey: SecurityKeyAccess? = null,
 ) {
     val blob: ByteArray = Buffer.PlainBuffer().putPublicKey(publicKey).compactData
     val keyType: KeyType = KeyType.fromKey(publicKey)
+
+    /**
+     * This key as offered on one connection: a security key gets a signer owned by [owner], so
+     * ending forwarding cancels a waiting touch, and whose prompt names [host], the side asking.
+     * sshj's sk signature then encodes the reply as the agent protocol wants it (signature, flags,
+     * counter). Other keys are returned as they are.
+     */
+    fun boundTo(owner: Any, host: String): AgentKey {
+        val access = securityKey ?: return this
+        val key = privateKey as? SecurityKeyPrivateKey ?: return this
+        val signer = FidoSigner(access.gate, "$label, for the agent on $host", owner)
+        val rebound = SecurityKeyPrivateKey(key.keyTypeName, key.publicKey, key.flags, key.keyHandle, signer)
+        return AgentKey(rebound, publicKey, label, signApproval, access)
+    }
 }
 
 /** Total: any failure, including malformed input, comes back as `SSH_AGENT_FAILURE`. */

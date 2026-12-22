@@ -10,7 +10,10 @@ import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignApproval
+import xyz.frentzel.caret.ssh.SecurityKeyAccess
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.isSecurityKey
 import xyz.frentzel.caret.ssh.deleteHardwareKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +46,7 @@ open class CredentialVault(
     private val biometricGate: BiometricGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val signatureGate: SignatureGate,
+    private val securityKeyGate: SecurityKeyGate = SecurityKeyGate(),
 ) {
     /** [type]/[publicKeyText] only - no secret material, so this needs no [VaultCrypto]/biometric round trip. */
     data class CredentialSummary(
@@ -217,7 +221,15 @@ open class CredentialVault(
                     } else {
                         null
                     }
-                AuthMethod.PrivateKey(pem, passphrase, credential.certificate, signApprovalFor(credential))
+                if (isSecurityKey(credential.publicKeyText)) {
+                    // The touch on the security key is the confirmation: no fingerprint prompt as well.
+                    AuthMethod.PrivateKey(
+                        pem, passphrase, credential.certificate,
+                        securityKey = SecurityKeyAccess(securityKeyGate, credentialLabel(credential)),
+                    )
+                } else {
+                    AuthMethod.PrivateKey(pem, passphrase, credential.certificate, signApprovalFor(credential))
+                }
             }
 
             CredentialType.KEYBOARD_INTERACTIVE -> AuthMethod.KeyboardInteractive(

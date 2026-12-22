@@ -68,6 +68,7 @@ import xyz.frentzel.caret.core.ui.AgentForwardingDialog
 import xyz.frentzel.caret.core.ui.offeredAgentKeys
 import xyz.frentzel.caret.core.ui.HostVerificationDialog
 import xyz.frentzel.caret.core.ui.KeyboardInteractiveDialog
+import xyz.frentzel.caret.core.ui.SecurityKeyDialog
 import xyz.frentzel.caret.core.ui.QuickConnectPasswordDialog
 import xyz.frentzel.caret.core.ui.QuickConnectSavedHostDialog
 import xyz.frentzel.caret.feature.home.HomeScreen
@@ -98,6 +99,8 @@ import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.fido.YubiKeyDiscovery
 import xyz.frentzel.caret.ssh.resolveAgentKeys
 import xyz.frentzel.caret.ssh.resolveConnectionSpec
 import xyz.frentzel.caret.ui.design.LocalReadableInset
@@ -188,6 +191,7 @@ class MainActivity : ComponentActivity() {
     private val keyEnrolment: KeyEnrolment get() = appContainer.keyEnrolment
     private val sessionAlerts: SessionAlerts get() = appContainer.sessionAlerts
     private val signatureGate: SignatureGate get() = appContainer.signatureGate
+    private val securityKeyGate: SecurityKeyGate get() = appContainer.securityKeyGate
     private val biometricGate: BiometricGate get() = appContainer.biometricGate
 
     private val requestLocalNetworkPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -205,6 +209,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleIntent(intent)
+
+        lifecycleScope.launch {
+            // USB and NFC discovery run only while an operation waits for a key; see YubiKeyDiscovery.
+            repeatOnLifecycle(Lifecycle.State.STARTED) { securityKeyGate.serve(YubiKeyDiscovery(this@MainActivity)) }
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -711,6 +720,7 @@ class MainActivity : ComponentActivity() {
                                             credentialVault = credentialVault,
                                             hostDao = hostDao,
                                             biometricGate = biometricGate,
+                                            securityKeyGate = securityKeyGate,
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -741,6 +751,15 @@ class MainActivity : ComponentActivity() {
                         val pendingKeyboardInteractive by keyboardInteractiveGate.pending.collectAsState()
                         pendingKeyboardInteractive.values.firstOrNull()
                             ?.let { KeyboardInteractiveDialog(it) }
+
+                        val securityKeyPrompt by securityKeyGate.prompt.collectAsState()
+                        securityKeyPrompt?.let { prompt ->
+                            SecurityKeyDialog(
+                                prompt = prompt,
+                                onPin = securityKeyGate::submitPin,
+                                onCancel = securityKeyGate::cancelPrompt,
+                            )
+                        }
 
                         // Never shown alongside the password prompt: "Enter password" hands the
                         // same target to it.

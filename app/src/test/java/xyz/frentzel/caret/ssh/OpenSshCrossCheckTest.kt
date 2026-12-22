@@ -57,6 +57,29 @@ class OpenSshCrossCheckTest {
     }
 
     @Test
+    fun `security keys sign in, as sshd checks sk signatures itself`() {
+        val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
+        val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)
+        val screen = xyz.frentzel.caret.ssh.fido.SecurityKeyScreen(skGate, authenticator, listOf("123456"))
+        try {
+            for (credential in listOf(
+                authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ED25519),
+                authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ECDSA, uvRequired = true),
+            )) {
+                sshd.authorize(credential.publicKeyLine())
+                val skAuth = AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey"))
+                val result = runBlocking {
+                    RemoteExec(FakeContext(dir.root), gate, KeyboardInteractiveGate())
+                        .runCapture("test", "127.0.0.1", sshd.port, sshd.user, skAuth, "echo hi", emptyList())
+                }
+                assertEquals(credential.type, CaptureResult("hi\n", "", false, false, 0, null), result)
+            }
+        } finally {
+            screen.close()
+        }
+    }
+
+    @Test
     fun `the fingerprint shown for trust matches ssh-keygen`() {
         sshd.authorize(key.publicKeyLine)
         exec("echo hi")

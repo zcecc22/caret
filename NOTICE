@@ -137,9 +137,18 @@ licenses/fonts/):
     https://www.bouncycastle.org/
     Licence: Bouncy Castle Licence (an adaptation of the MIT licence)
 
-  SLF4J API (org.slf4j:slf4j-api) - the logging facade sshj logs through
+  SLF4J API (org.slf4j:slf4j-api) - the logging facade sshj and yubikit log through
     https://www.slf4j.org/
     Licence: MIT License
+
+  Yubico yubikit-android (com.yubico.yubikit:android, fido, core) - USB and NFC transport and
+  CTAP2 for FIDO2 security keys (sk-* SSH keys)
+    https://github.com/Yubico/yubikit-android
+    Licence: Apache License, Version 2.0
+
+  JSpecify (org.jspecify:jspecify) - nullness annotations, pulled in by yubikit
+    https://jspecify.dev/
+    Licence: Apache License, Version 2.0
 
   AndroidX / Jetpack (Compose UI, Material 3, Activity, Core, Lifecycle) - the UI toolkit this
   app is built on

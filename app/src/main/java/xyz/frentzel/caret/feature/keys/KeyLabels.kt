@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.isSecurityKey
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.hardwareKeyLevel
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ internal fun keyDescription(
         } else {
             key.publicKeyText?.substringBefore(' ')
         },
+        "Security key".takeIf { key.isSecurityKey() },
         (if (forwarded) "Certificate not forwarded" else "Certificate").takeIf { key.certificate != null },
         "Asks on every signature".takeIf { key.confirmEachSignature },
     ).joinToString(" · ")

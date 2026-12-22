@@ -219,8 +219,55 @@ only) and slf4j-api. Versions as of 2026-12-21.
   instead of failing. A v0.1.0 `caret.db` would not open (accepted: no installs). Device: a fresh
   install, add hosts, groups and keys, delete a group and a forwarded key.
 
+## Tier 8: Security keys
+
+### [x] T8.1 Sign in with an sk key from a YubiKey (USB and NFC, PIN)
+- Depends: none
+- Scope: `sk-ssh-ed25519@openssh.com` and `sk-ecdsa-sha2-nistp256@openssh.com` key files from
+  `ssh-keygen` import like any key and sign through the security key. yubikit-android 3.4.0
+  (`android`, `fido`) for USB/NFC and CTAP2. `ssh/fido/`: `Authenticator`, `YubiKitAuthenticator`,
+  `FidoSigner` (sshj's `SecurityKeySigner`), `SecurityKeyGate` (connect/touch/PIN prompts, never
+  stores the PIN), `YubiKeyDiscovery`. No schema change: an sk key is a `PRIVATE_KEY` recognised by
+  its public key type; the per-signature fingerprint confirm is hidden for it. NFC permission,
+  yubikit's unused activities removed from the manifest.
+- Acceptance: the gate and the release build pass; `LiveServerSecurityKeyTest` (MINA, incl. a jump
+  host) and `OpenSshCrossCheckTest` sign in with both types through a software authenticator.
+- Note: done as scoped (agent forwarding of sk keys followed in T8.3), plus: the PIN is also asked when the key answers PIN_REQUIRED, or
+  NO_CREDENTIALS for a resident key (credProtect 3); a security-key failure stops reconnect retries
+  (each attempt needs a hand on the key). Passphrase-protected sk files work (the passphrase field
+  stays). Release APK +99 KB. Device: import an `id_ed25519_sk` and sign in over USB-C and over NFC;
+  a verify-required key asks for the PIN and a wrong one shows the retries left; ProxyJump; unplug
+  or cancel mid-login fails cleanly; a reconnect with Caret in the background stops with "needs your
+  security key".
+
+### [x] T8.2 Load resident keys from the security key
+- Depends: T8.1
+- Scope: Keys → Add → "Load from security key": PIN, CTAP 2.1 credential management, keep the
+  `ssh:*` credentials, write each as an OpenSSH key file (`OpenSshKeyWriter`, the layout
+  `ssh-keygen -K` writes), pick which to save; already-saved keys can't be ticked.
+- Acceptance: the gate passes; `ResidentKeyImportTest`, and `OpenSshKeyWriterTest` checks the files
+  with sshj and with the local `ssh-keygen -y`.
+- Note: done as scoped. yubikit doesn't report credProtect, so a downloaded key's file lacks the
+  verify-required flag; the signer asks for the PIN when the key wants it. Device: "Load from
+  security key" lists the YubiKey's resident keys, and one saved that way signs in.
+
+### [x] T8.3 Agent forwarding of security keys
+- Depends: T8.1
+- Scope: offer sk keys through the forwarded agent (the agent answers sk sign requests through
+  `FidoSigner`, with the touch prompt naming the remote host). Today they are left out of the
+  host editor's list and the consent dialog.
+- Acceptance: the gate passes; `LiveServerSessionTest` signs through a forwarded sk key.
+- Note: done as scoped. sshj's sk signature already encodes the agent reply (signature, flags,
+  counter), so `AgentKey.boundTo` only rebinds the key to a `FidoSigner` owned by the connection
+  (ending forwarding cancels a waiting touch) and labelled "<key>, for the agent on <host>". The
+  exclusions (`isForwardableKey`) are gone. Tests verify both key types' agent signatures with
+  sshj, and that an off-screen refusal fails the request but keeps the session. Device: from a
+  forwarded session, `ssh` onward (or `git commit -S`) with an sk key asks for a touch naming the
+  host; with Caret in the background the request is refused.
+
 ## Proposed commits
 Committed as:
+- `feat(ssh): sign in with FIDO2 security keys over USB and NFC, load resident keys, forward them through the agent` (T8.1-T8.3, plus the CI flake fix in `TestSshServer.agentFor`)
 - `refactor: depend on the platform instead of Room, Hilt, biometric, icons and slf4j-android` (T7.1-T7.9)
 - `fix(ssh): close jump hosts on tab close and exit, stop retrying refused reconnects` (T6.1, T6.2)
 - `fix(ui): keep key work off the main thread, fix logging, gesture and column bugs, drop upstream leftovers` (T6.3, T6.4 code)

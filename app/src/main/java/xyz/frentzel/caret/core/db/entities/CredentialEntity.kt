@@ -63,3 +63,7 @@ internal fun credentialLabel(entity: CredentialEntity): String =
 
 internal fun CredentialEntity.isSshKey(): Boolean =
     type == CredentialType.PRIVATE_KEY.name || type == CredentialType.HARDWARE_KEY.name
+
+/** An `sk-*` key on a FIDO2 security key, saved as a [CredentialType.PRIVATE_KEY] (its file holds only the key handle). */
+internal fun CredentialEntity.isSecurityKey(): Boolean =
+    type == CredentialType.PRIVATE_KEY.name && xyz.frentzel.caret.ssh.isSecurityKey(publicKeyText)

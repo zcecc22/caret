@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 16+. Without it, connects to 10.x/192.168.x hang until timeout instead of
@@ -14,6 +15,11 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The platform BiometricPrompt in core/crypto/BiometricGate. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- FIDO2 security keys (ssh/fido): tapped over NFC, or plugged in over USB. Neither is
+         required, so phones without NFC or USB host still install the app. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".CaretApplication"
@@ -25,6 +31,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Caret">
+
+        <!-- yubikit-android ships OTP and prompt activities Caret never starts: keep them out. -->
+        <activity android:name="com.yubico.yubikit.android.ui.OtpActivity" tools:node="remove" />
+        <activity android:name="com.yubico.yubikit.android.ui.YubiKeyPromptActivity" tools:node="remove" />
 
         <activity
             android:name=".MainActivity"

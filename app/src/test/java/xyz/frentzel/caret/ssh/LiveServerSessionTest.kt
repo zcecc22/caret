@@ -188,6 +188,68 @@ class LiveServerSessionTest {
     }
 
     @Test
+    fun `a forwarded security key signs with a touch, and the signature verifies`() = runBlocking {
+        val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
+        val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)
+        val screen = xyz.frentzel.caret.ssh.fido.SecurityKeyScreen(skGate, authenticator)
+        try {
+            val credentials = listOf(
+                authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ED25519),
+                authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ECDSA),
+            )
+            val keys = credentials.mapIndexed { i, credential ->
+                agentKeyFrom(
+                    AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey $i")),
+                    "yubikey $i",
+                )
+            }
+            connect(agentKeys = keys)
+            val agent = server.agentFor(server.awaitShell())
+            val identities = agent.identities.toList()
+            assertEquals(listOf("yubikey 0", "yubikey 1"), identities.map { it.value })
+            val data = "challenge".encodeToByteArray()
+            credentials.forEachIndexed { i, credential ->
+                val signed = agent.sign(null, identities[i].key, credential.type, data)
+                val algorithm = if (credential.type == xyz.frentzel.caret.ssh.fido.SK_ED25519) {
+                    com.hierynomus.sshj.key.KeyAlgorithms.SkSSHEd25519()
+                } else {
+                    com.hierynomus.sshj.key.KeyAlgorithms.SkECDSANistp256()
+                }
+                val verifier = algorithm.create().newSignature()
+                verifier.initVerify(parsePublicKeyLine(credential.publicKeyLine()))
+                verifier.update(data)
+                val blob = net.schmizz.sshj.common.Buffer.PlainBuffer().putString(credential.type).putRawBytes(signed.value).compactData
+                assertTrue(credential.type, verifier.verify(blob))
+            }
+            assertEquals(2, authenticator.assertions.get())
+            assertTrue(
+                "${screen.prompts}",
+                screen.prompts.any { it.label == "yubikey 0, for the agent on 127.0.0.1" },
+            )
+        } finally {
+            screen.close()
+        }
+    }
+
+    @Test
+    fun `a forwarded security key with Caret off screen refuses the signature and keeps the session`() = runBlocking {
+        val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
+        val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)
+        val credential = authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ED25519)
+        val key = agentKeyFrom(
+            AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey")),
+            "yubikey",
+        )
+        connect(agentKeys = listOf(key))
+        val agent = server.agentFor(server.awaitShell())
+        val identity = agent.identities.single().key
+        assertTrue(runCatching { agent.sign(null, identity, credential.type, "x".encodeToByteArray()) }.isFailure)
+        assertEquals(0, authenticator.assertions.get())
+        assertEquals("the refusal must not drop the session", emptyList<Boolean>(), disconnects.toList())
+        assertEquals(1, server.openSessions)
+    }
+
+    @Test
     fun `a server that refuses agent forwarding still connects, and says so once`() = runBlocking {
         server.allowAgent = false
         val keyPair = newEcKeyPair()

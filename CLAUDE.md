@@ -77,7 +77,15 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 - `AppContainer`: the hand-wired object graph (no DI framework), one per process, owned by
   `CaretApplication`; activities and services read `context.appContainer`.
 - `ssh/`: sshj connection, auth, ProxyJump (`ProxyChain`), agent forwarding, host-key verification,
-  `SignatureGate` (per-signature biometric confirm bridge).
+  `SignatureGate` (per-signature biometric confirm bridge), `SecurityKeys` (loading `sk-*` keys
+  with their signer).
+- `ssh/fido/`: FIDO2 security keys. `Authenticator` (the CTAP2 calls used; `YubiKitAuthenticator`
+  on a phone, `SoftwareAuthenticator` in tests), `FidoSigner` (sshj's `SecurityKeySigner`),
+  `SecurityKeyGate` (blocking bridge to the screen: connect, touch, PIN; never stores the PIN),
+  `YubiKeyDiscovery` (USB/NFC, only while an operation waits), `ResidentKeyImport` and
+  `OpenSshKeyWriter` (resident keys to OpenSSH key files). An sk key is a `PRIVATE_KEY` credential
+  recognised by its public key type; forwarded through the agent, `AgentKey.boundTo` gives it a
+  signer whose touch prompt names the host asking.
 - `core/crypto/`: `CredentialVault`, `VaultCrypto` (Keystore: `ALIAS_DEFAULT`, `ALIAS_BIOMETRIC_WINDOWED`),
   `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once),
   `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).

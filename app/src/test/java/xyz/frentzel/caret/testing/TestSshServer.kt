@@ -140,7 +140,13 @@ class TestSshServer : ExternalResource() {
 
     /** Accepts the key in an OpenSSH public key line, as a line of `authorized_keys` would. */
     fun authorize(publicKeyLine: String) {
-        authorizedKeys += checkNotNull(xyz.frentzel.caret.ssh.parsePublicKeyLine(publicKeyLine)) { "unparseable key line" }
+        authorizedKeys += if (xyz.frentzel.caret.ssh.isSecurityKey(publicKeyLine)) {
+            // MINA's own parse: it compares sk keys only as its SkED25519PublicKey / SkEcdsaPublicKey.
+            org.apache.sshd.common.config.keys.AuthorizedKeyEntry.parseAuthorizedKeyEntry(publicKeyLine)
+                .resolvePublicKey(null, org.apache.sshd.common.config.keys.PublicKeyEntryResolver.FAILING)
+        } else {
+            checkNotNull(xyz.frentzel.caret.ssh.parsePublicKeyLine(publicKeyLine)) { "unparseable key line" }
+        }
     }
 
     fun setBanner(text: String) {
@@ -167,7 +173,8 @@ class TestSshServer : ExternalResource() {
      * use `SSH_AUTH_SOCK`.
      */
     fun agentFor(shell: TestShell): SshAgent {
-        val socket = checkNotNull(shell.env["SSH_AUTH_SOCK"]) { "the client did not forward an agent" }
+        waitFor(message = "the client did not forward an agent") { shell.env["SSH_AUTH_SOCK"] != null }
+        val socket = shell.env.getValue("SSH_AUTH_SOCK")
         PropertyResolverUtils.updateProperty(server, SshAgent.SSH_AUTHSOCKET_ENV_NAME, socket)
         return server.agentFactory.createClient(shell.session, server)
     }
@@ -233,8 +240,13 @@ class TestShell : Command {
         private set
 
     @Volatile
-    var env: Map<String, String> = emptyMap()
-        private set
+    private var liveEnv: Environment? = null
+
+    /**
+     * The session's environment as it is now, not a copy from when the shell started: MINA can add
+     * `SSH_AUTH_SOCK` after `start`, which made [TestSshServer.agentFor] fail now and then on CI.
+     */
+    val env: Map<String, String> get() = liveEnv?.env?.let { HashMap(it) } ?: emptyMap()
 
     /** The PTY size from `pty-req`, then one entry per `window-change`. */
     val sizes = CopyOnWriteArrayList<Pair<Int, Int>>()
@@ -257,7 +269,7 @@ class TestShell : Command {
 
     override fun start(channel: ChannelSession, env: Environment) {
         session = channel.session
-        this.env = HashMap(env.env)
+        liveEnv = env
         sizes += size(env)
         env.addSignalListener({ _, _ -> sizes += size(env) }, Signal.WINCH)
         thread(isDaemon = true, name = "test-shell") { pump() }

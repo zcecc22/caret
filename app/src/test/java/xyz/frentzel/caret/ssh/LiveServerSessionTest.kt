@@ -64,14 +64,13 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
 
     private suspend fun connect(
         hops: List<ProxyHop> = emptyList(),
-        resilient: Boolean = false,
         agentKeys: List<AgentKey> = emptyList(),
     ) {
         server.passwords["alice"] = "hunter2"
         connection.connect(
             "127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"),
             verifierIn(dir.root, gate), cols = 80, rows = 24,
-            resilientSession = resilient, hops = hops, agentKeys = agentKeys,
+            hops = hops, agentKeys = agentKeys,
         )
     }
 
@@ -106,15 +105,6 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         val shell = server.awaitShell()
         connection.resize(120, 40, 10, 20)
         waitFor(message = "no window change") { shell.sizes.last() == 120 to 40 }
-    }
-
-    @Test
-    fun `a resilient session sends the tmux line first`() = runBlocking {
-        connect(resilient = true)
-        val shell = server.awaitShell()
-        waitFor(message = "no bootstrap line") { shell.receivedText().isNotEmpty() }
-        waitFor(message = "bootstrap line incomplete") { shell.receivedText().endsWith("\n") }
-        assertEquals(RESILIENT_SESSION_BOOTSTRAP + "\n", shell.receivedText())
     }
 
     @Test

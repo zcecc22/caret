@@ -117,7 +117,7 @@ class SessionManager(
         val id: Long,
         val spec: ConnectionSpec,
         val label: String,
-        // Outlives a drop so a resilient session re-forwards without asking again, and dies with
+        // Outlives a drop so a reconnect re-forwards without asking again, and dies with
         // the tab. Not on [spec], which the background resolver builds too.
         @Volatile var agentKeys: List<AgentKey>,
         @Volatile var connection: SshConnection,
@@ -330,7 +330,6 @@ class SessionManager(
                 knownHosts,
                 size.cols,
                 size.rows,
-                entry.spec.resilientSession,
                 cursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
                     .toEngineConstant(),
                 cursorBlink = profile.cursorBlink,

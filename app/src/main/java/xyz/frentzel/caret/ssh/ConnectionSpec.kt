@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ssh
 
 /**
- * [hostId] is null for an unsaved quick-connect, and [resilientSession]/[proxyHops] are
- * correspondingly off and empty, there being no saved host row to carry either.
+ * [hostId] is null for an unsaved quick-connect, and [proxyHops] is then empty, there being no
+ * saved host row to carry it.
  *
  * [proxyHops] arrives already resolved, chain walked and each hop's credential decrypted, by
  * whichever screen built the spec. That resolution needs an `Activity` for a biometric-gated hop
@@ -14,6 +14,5 @@ data class ConnectionSpec(
     val username: String,
     val authMethod: AuthMethod,
     val hostId: Long?,
-    val resilientSession: Boolean = false,
     val proxyHops: List<ProxyHop> = emptyList(),
 )

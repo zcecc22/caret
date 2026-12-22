@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 /**
-                 * Connect to a host exactly as saved - vault credential, resilient-session and proxy-jump settings,
+                 * Connect to a host exactly as saved - vault credential and proxy-jump settings,
                  * and its id on the session.
                  *
                  * Hoisted out of `HomeScreen`'s `onConnectSaved` so the quick-connect offer runs the same path. A

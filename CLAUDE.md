@@ -70,8 +70,10 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `CaretDatabase.SCHEMA` at version 1: snake_case, rowid keys, integrity in the schema (foreign keys
   with RESTRICT / SET NULL / CASCADE, CHECKs, defaults), covered by `CaretDatabaseSchemaTest`. It
   replaced the Room schema of v0.1.0 and v0.1.1 before anyone installed them (the user's call,
-  2026-12-22), so a v0.1.x database is not supported. From the first release that has installs, a schema change bumps
-  `VERSION`, adds an `onUpgrade` step and a test that upgrades a file from the version before.
+  2026-12-22), so a v0.1.x database is not supported. While Caret is 0.x, a schema change edits
+  version 1 in place with no migration (the user's call, 2026-12-22: prereleases may break a saved
+  database). From 1.0, a schema change bumps `VERSION`, adds an `onUpgrade` step and a test that
+  upgrades a file from the version before.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't
   put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any

@@ -49,23 +49,6 @@ private const val BELL_NOTIFICATION_ID = 2
 private const val BELL_VIBRATION_MS = 150L
 
 /**
- * The line sent as a resilient session's first input.
- *
- * It tests `command -v tmux` first so a missing binary explains itself and leaves the login shell
- * running, instead of showing an empty terminal or a "tmux: not found" that reads as a broken
- * connection. `new -A` is the only invocation correct both times: plain `new` fails once the
- * session exists, which is the reattach-after-reconnect case, and plain `attach` fails on the first
- * connection. `exec` replaces the login shell instead of leaving it as a parent, so exiting tmux
- * does not strand an orphan behind it.
- *
- * The session name is fixed, not per-host, so it is one well-known name the user can attach to by
- * hand from any other terminal.
- */
-internal const val RESILIENT_SESSION_BOOTSTRAP =
-    "command -v tmux >/dev/null 2>&1 && exec tmux new -A -s caret || " +
-            "echo '[caret] tmux not found on this host - staying in a plain shell.'"
-
-/**
  * One SSH connection driving one [TerminalEmulator]. Owns the client and its shell plus the
  * reader coroutine feeding shell output into the emulator; several coexist under [SessionManager].
  * Host key verification is mandatory: see [connect].
@@ -209,10 +192,6 @@ open class SshConnection(
      * clamps it to `[100, 50000]` and reads `null` as 2000, so an invalid value has to be caught in the
      * settings UI to be caught visibly at all.
      *
-     * A resilient session gets [RESILIENT_SESSION_BOOTSTRAP] written to the shell's stdin rather than
-     * run as a different exec target, which keeps [shell] a PTY shell that can be resized. It also
-     * puts the line in the scrollback as though typed, so the fallback to a plain shell is visible.
-     *
      * [agentKeys] are forwarded to the server only if it accepts the request; a refusal connects
      * without them. The list is copied on entry because the serve loops read it off the UI thread.
      *
@@ -227,7 +206,6 @@ open class SshConnection(
         hostKeyVerifier: HostKeyCheck,
         cols: Int,
         rows: Int,
-        resilientSession: Boolean = false,
         cursorStyle: Int? = null,
         cursorBlink: Boolean = false,
         transcriptRows: Int? = null,
@@ -289,12 +267,6 @@ open class SshConnection(
                     emulator.setCursorBlinkingEnabled(cursorBlink)
                     val banner = bannerForTerminal(ssh.banner).toByteArray(Charsets.UTF_8)
                     emulator.append(banner, banner.size)
-                }
-
-                if (resilientSession) {
-                    val bootstrap = (RESILIENT_SESSION_BOOTSTRAP + "\n").toByteArray(Charsets.UTF_8)
-                    newShell.output.write(bootstrap)
-                    newShell.output.flush()
                 }
 
                 readerJob = scope.launch(Dispatchers.IO) {

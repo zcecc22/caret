@@ -176,7 +176,6 @@ private fun Cursor.toHost() =
         credentialId = long("credential_id"),
         lastConnectedAt = longOrNull("last_connected_at"),
         createdAt = long("created_at"),
-        resilientSession = bool("resilient_session"),
         proxyJumpHostId = longOrNull("proxy_jump_host_id"),
         groupId = longOrNull("group_id"),
         color = intOrNull("color"),
@@ -196,7 +195,6 @@ private fun HostEntity.toValues() =
         put("credential_id", credentialId)
         putOrNull("last_connected_at", lastConnectedAt)
         put("created_at", createdAt)
-        put("resilient_session", resilientSession)
         putOrNull("proxy_jump_host_id", proxyJumpHostId)
         putOrNull("group_id", groupId)
         putOrNull("color", color)

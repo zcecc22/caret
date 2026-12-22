@@ -16,8 +16,6 @@ data class HostEntity(
     val credentialId: Long,
     val lastConnectedAt: Long?,
     val createdAt: Long,
-    /** Sends `tmux new -A -s caret` as the shell's first line. See [RESILIENT_SESSION_BOOTSTRAP]. */
-    val resilientSession: Boolean = false,
     /**
      * N hops fall out of chaining, so there is no list or join table: if the host this points at has
      * its own [proxyJumpHostId], resolveProxyChain walks the whole pointer chain.

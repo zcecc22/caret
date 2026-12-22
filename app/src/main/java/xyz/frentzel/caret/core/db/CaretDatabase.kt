@@ -23,8 +23,9 @@ import xyz.frentzel.caret.core.db.dao.SqliteHostDao
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
  * group is `SET NULL`, its agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and
- * defaults. A schema change bumps [VERSION], adds an [onUpgrade] step and a test that upgrades a
- * file from the version before. Nothing here ever drops a table or deletes the file: that would
+ * defaults. While Caret is 0.x, a schema change edits version 1 in place, with no migration; from
+ * 1.0, it bumps [VERSION], adds an [onUpgrade] step and a test that upgrades a file from the version
+ * before. Nothing here ever drops a table or deletes the file: that would
  * destroy the credential vault.
  *
  * @param name null for an in-memory database (tests).
@@ -131,7 +132,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     group_id INTEGER REFERENCES host_groups (id) ON DELETE SET NULL,
                     color INTEGER,
                     position INTEGER,
-                    ${bool("resilient_session")},
                     ${bool("agent_forwarding")},
                     connect_count INTEGER NOT NULL DEFAULT 0 CHECK (connect_count >= 0),
                     last_connected_at INTEGER,

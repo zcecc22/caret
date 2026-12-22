@@ -390,8 +390,20 @@ the live-server tests too.
   the same (certificates for any key, Ed25519 included). Release build passes R8; the APK is
   10,900,972 bytes, 16 KB over v0.3.2.
 
+## Tier 11: leave session persistence to client and server
+
+### [x] T11.1 Remove the tmux resilient session
+- Scope: the host editor's "Resilient session" switch, `RESILIENT_SESSION_BOOTSTRAP`, the
+  `resilientSession` field (host, spec, `connect`), the `resilient_session` column, tests, docs.
+- Acceptance: the gate passes; no tmux integration left.
+- Note: done. Caret opens a plain login shell; the README points to tmux or screen set up on the
+  user's side. The column left version 1 in place with no migration (the user's call: 0.x schema
+  changes need none, now in CLAUDE.md); a database that still has it keeps it unused. Device:
+  connect to a host saved before this change, and edit and save it.
+
 ## Proposed commits
 Committed as:
+- `refactor: remove the tmux resilient session; leave session persistence to client and server` (T11.1)
 - `docs: credit Shellwave for the foundation, list what Caret improves, state AI assistance plainly`
 - `refactor(ssh): put the SSH library behind Caret's own port, with OpenSSH formats in Caret's code` (T10.1-T10.7)
 - `feat(ui): pink caret and a magenta accent for the wordmark, navigation and latched keys` (T9.1)

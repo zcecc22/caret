@@ -104,8 +104,8 @@ class CaretDatabaseSchemaTest {
     fun defaults() {
         val id = host(credential())
         assertEquals(
-            listOf(listOf("22", "0", "0", "0")),
-            rows("SELECT port, resilient_session, agent_forwarding, connect_count FROM hosts WHERE id = $id"),
+            listOf(listOf("22", "0", "0")),
+            rows("SELECT port, agent_forwarding, connect_count FROM hosts WHERE id = $id"),
         )
     }
 

@@ -40,7 +40,8 @@ keys, certificates and agent forwarding done properly.
 - Key enrolment: generate a key, install it in the host's `authorized_keys`, replace the saved
   credential. The private key never leaves the device.
 - Dropped connections reconnect on their own, and stop retrying when the server refuses the login
-  or the host key changes. Optional `tmux`-backed sessions reattach with scrollback intact.
+  or the host key changes. Caret opens a plain login shell: for a session that survives drops, run
+  tmux or screen yourself, from your shell profile or `RemoteCommand` in `~/.ssh/config`.
 - A single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` and a keyboard toggle.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).

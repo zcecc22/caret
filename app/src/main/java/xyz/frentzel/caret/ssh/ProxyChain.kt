@@ -198,7 +198,6 @@ suspend fun resolveConnectionSpec(
         host.username,
         authMethod,
         hostId = host.id,
-        resilientSession = host.resilientSession,
         proxyHops = hops,
     )
 }

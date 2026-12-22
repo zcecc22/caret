@@ -144,7 +144,6 @@ fun AddEditHostScreen(
     var port by rememberFormState(existing?.id) { (existing?.port ?: 22).toString() }
     var username by rememberFormState(existing?.id) { existing?.username.orEmpty() }
     var requireBiometric by rememberFormState(existing?.id) { false }
-    var resilientSession by rememberFormState(existing?.id) { existing?.resilientSession ?: false }
     var agentForwarding by rememberFormState(existing?.id) { existing?.agentForwarding ?: false }
     var agentKeyIds by rememberFormState(existing?.id) {
         existing?.agentKeyIds ?: emptyList()
@@ -456,7 +455,6 @@ fun AddEditHostScreen(
                             credentialId = credentialId,
                             lastConnectedAt = null,
                             createdAt = now,
-                            resilientSession = resilientSession,
                             proxyJumpHostId = proxyJumpHostId,
                             groupId = groupId,
                             color = color,
@@ -472,7 +470,6 @@ fun AddEditHostScreen(
                             port = portInt,
                             username = username,
                             credentialId = credentialId,
-                            resilientSession = resilientSession,
                             proxyJumpHostId = proxyJumpHostId,
                             groupId = groupId,
                             position = if (existing.groupId != groupId) null else existing.position,
@@ -533,7 +530,6 @@ fun AddEditHostScreen(
             username = username,
             groupId = groupId,
             color = color,
-            resilientSession = resilientSession,
             agentForwarding = agentForwarding,
             agentKeyIds = agentKeyIds.toSet(),
             proxyJumpHostId = proxyJumpHostId,
@@ -861,14 +857,6 @@ fun AddEditHostScreen(
                 )
 
                 SettingsSwitch(
-                    title = "Resilient session",
-                    description = "Reattach to the same tmux session after a reconnect. Falls back " +
-                            "to a plain shell without tmux.",
-                    checked = resilientSession,
-                    onCheckedChange = { resilientSession = it },
-                )
-
-                SettingsSwitch(
                     title = "Agent forwarding",
                     description = "You confirm each key when you press Connect, and they stay forwarded " +
                             "until you close the tab. Anything on the host running as you, and root, can " +
@@ -963,7 +951,6 @@ private data class HostFormFields(
     val username: String,
     val groupId: Long?,
     val color: Int?,
-    val resilientSession: Boolean,
     val agentForwarding: Boolean,
     val agentKeyIds: Set<Long>,
     val proxyJumpHostId: Long?,
@@ -976,7 +963,6 @@ private fun HostEntity?.formFields() = HostFormFields(
     username = this?.username.orEmpty(),
     groupId = this?.groupId,
     color = this?.color,
-    resilientSession = this?.resilientSession ?: false,
     agentForwarding = this?.agentForwarding ?: false,
     agentKeyIds = this?.agentKeyIds?.toSet().orEmpty(),
     proxyJumpHostId = this?.proxyJumpHostId,

@@ -54,7 +54,7 @@ private class FakeCredentialVault :
 
 class ConnectionResolverTest {
 
-    private fun host(id: Long, proxyJumpHostId: Long? = null, resilientSession: Boolean = false) =
+    private fun host(id: Long, proxyJumpHostId: Long? = null) =
         HostEntity(
             id = id,
             label = null,
@@ -64,14 +64,13 @@ class ConnectionResolverTest {
             credentialId = 1L,
             lastConnectedAt = null,
             createdAt = 0L,
-            resilientSession = resilientSession,
             proxyJumpHostId = proxyJumpHostId,
         )
 
     @Test
-    fun `resolves a jump host into one hop and carries resilientSession`() = runBlocking {
+    fun `resolves a jump host into one hop`() = runBlocking {
         val jump = host(id = 1)
-        val target = host(id = 2, proxyJumpHostId = 1, resilientSession = true)
+        val target = host(id = 2, proxyJumpHostId = 1)
         val hostDao = FakeHostDao(mapOf(1L to jump, 2L to target))
         val credentialVault = FakeCredentialVault()
 
@@ -80,6 +79,5 @@ class ConnectionResolverTest {
         assertEquals(1, spec.proxyHops.size)
         assertEquals(jump.hostname, spec.proxyHops.single().hostname)
         assertEquals(target.id, spec.hostId)
-        assertEquals(true, spec.resilientSession)
     }
 }

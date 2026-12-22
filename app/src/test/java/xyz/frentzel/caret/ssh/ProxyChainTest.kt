@@ -65,7 +65,6 @@ class ProxyChainTest {
             credentialId = 1L,
             lastConnectedAt = null,
             createdAt = 0L,
-            resilientSession = false,
             proxyJumpHostId = proxyJumpHostId,
         )
 

@@ -24,8 +24,8 @@ import xyz.frentzel.caret.ui.design.MachineText
 /**
  * Offers a saved host's credential when what was typed into quick connect turns out to be something
  * already saved. Without it, typing `dave@betty` for a host saved as BETTY asks for a password
- * already in the vault, opens a session with `hostId = null`, drops that host's resilient-session,
- * proxy and profile settings, and never updates its last-connected time.
+ * already in the vault, opens a session with `hostId = null`, drops that host's proxy and profile
+ * settings, and never updates its last-connected time.
  *
  * It asks rather than decides. Quick connect is the escape hatch for connecting to something as
  * typed, and a saved host may carry a jump chain or a biometric credential the user did not want

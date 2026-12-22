@@ -423,8 +423,70 @@ the live-server tests too.
   `verification-metadata.xml`, which had been generated from a warm Gradle cache. Regenerated
   from an empty Gradle home and confirmed with a second one; CLAUDE.md now says to do that.
 
+## Tier 13: fixes from a deep bug search
+
+### [x] T13.1 Keep inline images away from the engine
+- Scope: upstream's engine buffers an iTerm2 (OSC 1337) or Sixel image of up to 100 MB or more and
+  decodes it on the main thread; Caret never draws images. `terminal/ImageSequenceFilter` drops both
+  from the shell output before `emulator.append`, keeping state across reads.
+- Acceptance: images never reach the engine, everything else passes byte for byte, a long image
+  costs no memory.
+- Note: done. The filter follows OSC, DCS and APC strings as the engine reads them, so an introducer
+  inside a title or an APC is left alone; CAN and SUB abort, as in the engine. The session log keeps
+  the raw bytes. Tests: `ImageSequenceFilterTest` (every split point, 8 MB unterminated image) and
+  `LiveServerTerminalTest` (an inline image from a live server leaves no image cells). Device:
+  `imgcat` of a large image keeps the UI responsive and memory flat.
+
+### [x] T13.2 Keyboard paste gets bracketed paste and escape stripping
+- Scope: the IME's own paste (clipboard chip, long-press Paste) arrived as typed text and went to the
+  server raw, so pasted lines ran on arrival and ESC/C1 bytes passed through.
+- Acceptance: such text goes through `emulator.paste()`; typing and Enter are unchanged.
+- Note: done. `isPasteLike` (`terminal/TerminalInput.kt`): several lines, or any ESC or C1 control.
+  One trailing newline is still typing, since some keyboards commit a word and Enter together. A
+  pending CTRL/ALT latch is spent, not applied. Tests: `IsPasteLikeTest`. Device: a Gboard clipboard
+  paste of two lines into bash doesn't run them.
+
+### [x] T13.3 The engine learns the real cell size
+- Scope: the emulator was built with a 0x0 cell and `resize` skipped an unchanged grid, so CSI
+  14t/16t pixel reports answered 0 for the whole session.
+- Acceptance: reports give the measured cell size and follow a font change.
+- Note: done. `connect` takes the cell size; `resize` also acts when only the pixels change, and
+  now reads the emulator on Main. Test: `LiveServerTerminalTest`. Device: `printf '\e[16t'` reports
+  the real cell size, and again after pinch-zoom.
+
+### [x] T13.4 An engine failure ends one session, not the app
+- Scope: the reader loop caught only `IOException`; anything else from `emulator.append` escaped
+  into a scope with no handler and killed the process with every session.
+- Acceptance: the session is reported dropped and reconnects; the app keeps running.
+- Note: done. The reader catches `Exception` (cancellation rethrown) and reports an unclean drop;
+  `SessionManager.managerScope` logs instead of crashing as a last resort. Test:
+  `LiveServerTerminalTest` with an append that throws.
+
+### [x] T13.5 Host certificates checked in Caret's code
+- Scope: a `@cert-authority` line trusted any certificate naming the CA's key; the CA signature,
+  type, principals and validity were left to sshj's default `verifyHostKeyCertificates`.
+- Acceptance: Caret refuses a forged signature, a user certificate, another host or an expired
+  window, whatever the backend checks.
+- Note: done. `KnownHostsEntry.trusts(key, hostname)` checks as OpenSSH does (no principals means
+  any host); `SshCertificate` keeps the signed bytes and the signature. Tests:
+  `HostCertificateTrustTest` (hand-built certificates plus one from `ssh-keygen -h`). The check is
+  in Caret's own verifier, so it's the same on every backend; a live forged-certificate test can't
+  reach it on sshj, which refuses first.
+
+### [x] T13.6 A stale failed attempt leaves the entry alone
+- Scope: `attemptConnect`'s catch set `retryPointless` and dropped agent keys before checking the
+  attempt was still current.
+- Acceptance: only the current attempt writes them.
+- Note: done. Test: `SessionManagerTest.aStaleAttemptFailingLate_leavesTheAgentKeysAlone`.
+
+### [x] T13.7 Stale comments
+- Note: done. `CredentialVault` and `AddEditHostScreen` no longer mention the removed config import.
+
 ## Proposed commits
 Committed as:
+- `fix(ssh): check host certificates in Caret's code, ignore a stale attempt's failure` (T13.5, T13.6, T13.7)
+- `fix(input): send the keyboard's own paste as a bracketed, escape-stripped paste` (T13.2)
+- `fix(terminal): keep inline images away from the engine, report the real cell size, survive engine failures` (T13.1, T13.3, T13.4)
 - `fix(build): record the BOM and parent-POM checksums a fresh Gradle cache downloads` (T12.1 follow-up)
 - `build(terminal): take Termux's terminal-emulator from JitPack at a pinned commit, drop the vendored copy` (T12.1)
 - `refactor: remove the tmux resilient session; leave session persistence to client and server` (T11.1)

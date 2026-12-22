@@ -1,10 +1,12 @@
 package xyz.frentzel.caret.ssh.knownhosts
 
+import xyz.frentzel.caret.ssh.sign.verifySshSignature
 import xyz.frentzel.caret.ssh.wire.ECDSA_NISTP256
 import xyz.frentzel.caret.ssh.wire.ECDSA_NISTP384
 import xyz.frentzel.caret.ssh.wire.ECDSA_NISTP521
 import xyz.frentzel.caret.ssh.wire.SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SSH_RSA
+import xyz.frentzel.caret.ssh.wire.SshCertificate
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.io.File
 import java.util.Base64
@@ -46,12 +48,30 @@ class KnownHostsEntry private constructor(
     fun appliesTo(type: String, host: String): Boolean =
         matchesHost(host) && (key?.type == type || (isCertAuthority && type.endsWith("-cert-v01@openssh.com")))
 
-    /** True if this line trusts [presented]: the same key, or, for a CA line, a certificate it signed. */
-    fun trusts(presented: SshPublicKey): Boolean = when {
+    /**
+     * True if this line trusts [presented]: the same key, or, for a CA line, a host certificate it
+     * signed for [hostname] that is valid at [nowEpochSeconds].
+     *
+     * The CA check is complete here, as OpenSSH makes it: a host certificate, not a user one; the
+     * CA's signature verifies; [hostname] is one of its principals, or it names none; the time is
+     * inside its window. Caret doesn't count on the SSH library having checked any of it.
+     */
+    fun trusts(
+        presented: SshPublicKey,
+        hostname: String,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000,
+    ): Boolean = when {
         key == null || isRevoked -> false
-        isCertAuthority -> presented.certificate?.signatureKey == key
+        isCertAuthority -> presented.certificate?.let { certifiedBy(it, hostname, nowEpochSeconds) } == true
         else -> presented == key
     }
+
+    private fun certifiedBy(certificate: SshCertificate, hostname: String, now: Long): Boolean =
+        certificate.signatureKey == key &&
+            certificate.isHostCertificate &&
+            (certificate.principals.isEmpty() || hostname.lowercase() in certificate.principals.map { it.lowercase() }) &&
+            certificate.isValidAt(now) &&
+            verifySshSignature(key, certificate.signedData, certificate.signature)
 
     /** True if this `@revoked` line revokes [presented], its certified key, or the CA that signed it. */
     fun revokes(host: String, presented: SshPublicKey): Boolean {

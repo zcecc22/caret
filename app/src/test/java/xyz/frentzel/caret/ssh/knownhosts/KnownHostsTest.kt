@@ -54,10 +54,10 @@ class KnownHostsTest {
         val entry = KnownHostsEntry.of(MARKER_REVOKED, "host", revoked)
         assertTrue(entry.revokes("host", revoked))
         assertFalse(entry.revokes("host", other))
-        assertFalse(entry.trusts(revoked))
+        assertFalse(entry.trusts(revoked, "host"))
         assertEquals(emptyList<String>(), entry.knownTypes())
         val ca = KnownHostsEntry.of(MARKER_CERT_AUTHORITY, "host", revoked)
-        assertFalse(ca.trusts(revoked))
+        assertFalse(ca.trusts(revoked, "host"))
         assertTrue(ca.knownTypes().all { it.endsWith("-cert-v01@openssh.com") })
     }
 

@@ -211,8 +211,9 @@ fun AddEditHostScreen(
     var generatingKey by remember { mutableStateOf(false) }
     var generateAlgorithm by rememberSaveable { mutableStateOf(GeneratedKeyAlgorithm.ED25519) }
 
-    // A config import creates credentials with no sealed secret, and this is the screen that fills
-    // one in. Assumed present until described, so an existing host never flashes the notice below.
+    // A credential can lack its sealed secret (a damaged or hand-edited database), and this is the
+    // screen that fills one in. Assumed present until described, so an existing host never flashes
+    // the notice below.
     var storedSecretPresent by rememberFormState(existing?.id) { true }
 
     LaunchedEffect(existing?.credentialId) {

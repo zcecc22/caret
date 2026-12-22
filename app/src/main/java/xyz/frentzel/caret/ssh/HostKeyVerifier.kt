@@ -141,7 +141,7 @@ open class TofuKnownHostsVerifier(
             return false
         }
         val applicable = snapshot.filter { it.appliesTo(key.type, host) }
-        if (applicable.any { it.trusts(key) }) return true
+        if (applicable.any { it.trusts(key, hostname) }) return true
         return if (applicable.isNotEmpty()) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
     }
 

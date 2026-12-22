@@ -52,7 +52,7 @@ open class CredentialVault(
     data class CredentialSummary(
         val type: CredentialType,
         val publicKeyText: String?,
-        /** False for a row that arrived through a config import - see [hasSealedSecret]. */
+        /** False for a row with no sealed secret (a damaged or hand-edited database) - see [hasSealedSecret]. */
         val hasStoredSecret: Boolean,
         val requireBiometric: Boolean,
         val certificate: String?,

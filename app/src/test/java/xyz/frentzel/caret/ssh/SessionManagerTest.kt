@@ -219,6 +219,43 @@ class SessionManagerTest {
         assertTrue(notices.isEmpty())
     }
 
+    /** Waits until no coroutine the manager launched is still running. */
+    private fun awaitManagerIdle(manager: SessionManager) {
+        val scope = SessionManager::class.java.getDeclaredField("managerScope")
+            .apply { isAccessible = true }.get(manager) as CoroutineScope
+        val job = scope.coroutineContext[kotlinx.coroutines.Job]!!
+        waitUntil(message = "manager coroutines never finished") { job.children.none { it.isActive } }
+    }
+
+    @Test
+    fun aStaleAttemptFailingLate_leavesTheAgentKeysAlone() {
+        val tempDir = createTempDir()
+        val manager = newManager(tempDir)
+        val connections = CopyOnWriteArrayList<FakeSshConnection>()
+        manager.connectionFactory = { _ ->
+            FakeSshConnection(
+                CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                FakeContext(tempDir),
+            ).also { connections += it }
+        }
+        val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        val id = manager.openSession(spec(), listOf(AgentKey(pair.private, pair.public, "laptop")))
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "timed out waiting for connect() #0") { connections.size > 0 && connections[0].connectStarted }
+
+        // Something newer takes over the entry (here a clean disconnect) while attempt #0 is still
+        // in flight; then #0 fails. Its failure is stale and must change nothing.
+        handleDisconnected(manager, id, clean = true)
+        connections[0].connectError = java.io.IOException("boom")
+        connections[0].connectGate.complete(Unit)
+        awaitManagerIdle(manager)
+        assertEquals(SessionStatus.DISCONNECTED, summaryOf(manager, id).status)
+
+        manager.reconnectNow(id)
+        waitUntil(message = "timed out waiting for connect() #1") { connections.size > 1 && connections[1].connectStarted }
+        assertEquals(1, connections[1].agentKeysSeen?.size)
+    }
+
     private class Forwarding(val manager: SessionManager, val id: Long, val connection: FakeSshConnection)
 
     private fun openForwarding(keys: List<AgentKey>, beforeConnected: (SessionManager, Long) -> Unit = { _, _ -> }): Forwarding {

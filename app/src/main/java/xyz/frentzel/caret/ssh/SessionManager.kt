@@ -365,10 +365,12 @@ class SessionManager(
             }
             recordUse(entry)
         } catch (e: Exception) {
-            entry.retryPointless = e.makesRetryPointless()
-            val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
-            if (droppedKeys) entry.agentKeys = emptyList()
+            // Only the current attempt speaks for the entry: a stale one failing late must not stop
+            // the reconnect loop that replaced it (retryPointless) or take its agent keys away.
             if (entry.generation.get() == myGeneration) {
+                entry.retryPointless = e.makesRetryPointless()
+                val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
+                if (droppedKeys) entry.agentKeys = emptyList()
                 entry.status = SessionStatus.FAILED
                 // On the error line the user is reading: a notice here can sit behind the keyboard.
                 entry.error = describeConnectFailure(e, entry.spec.authMethod) +

@@ -226,7 +226,9 @@ class SshPublicKey private constructor(blob: ByteArray, val type: String) {
 
 /**
  * An OpenSSH certificate (PROTOCOL.certkeys): the certified [key], who it is for, when it is valid,
- * and the CA key that signed it. The signature isn't checked here: the server does that.
+ * and the CA key that signed it. Parsing checks no signature. A host certificate is checked
+ * against its CA by `KnownHostsEntry.trusts`, using [signedData] and [signature]; a user
+ * certificate is the server's to check.
  */
 class SshCertificate private constructor(
     val type: String,
@@ -238,8 +240,19 @@ class SshCertificate private constructor(
     val validAfter: Long,
     val validBefore: Long,
     val signatureKey: SshPublicKey,
+    /** Everything the CA signed: the certificate up to, not including, its signature. */
+    val signedData: ByteArray,
+    /** The CA's signature, an SSH signature blob. */
+    val signature: ByteArray,
 ) {
     val isUserCertificate: Boolean get() = certType == USER
+
+    val isHostCertificate: Boolean get() = certType == HOST
+
+    /** Whether [epochSeconds] is inside the validity window; both bounds are unsigned 64-bit. */
+    fun isValidAt(epochSeconds: Long): Boolean =
+        java.lang.Long.compareUnsigned(validAfter, epochSeconds) <= 0 &&
+            java.lang.Long.compareUnsigned(epochSeconds, validBefore) < 0
 
     companion object {
         const val USER = 1
@@ -265,11 +278,12 @@ class SshCertificate private constructor(
             reader.string() // extensions
             reader.string() // reserved
             val signatureKey = SshPublicKey.fromBlob(reader.string())
-            reader.string() // signature
+            val signedData = blob.copyOfRange(0, blob.size - reader.remaining)
+            val signature = reader.string()
             reader.requireEnd()
             return SshCertificate(
                 type, SshPublicKey.fromBlob(inner.bytes()), serial, certType, keyId, principals,
-                validAfter, validBefore, signatureKey,
+                validAfter, validBefore, signatureKey, signedData, signature,
             )
         }
 

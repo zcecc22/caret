@@ -176,9 +176,14 @@ class TestSshServer : ExternalResource() {
         server.activeSessions.toList().forEach { it.close(true) }
     }
 
+    /**
+     * Shell #[index] once its `start` has run. The factory lists a shell when MINA creates it, before
+     * `start` records the environment and the first PTY size; returning then let tests read an empty
+     * [TestShell.sizes] or a missing `TERM` now and then.
+     */
     fun awaitShell(index: Int = 0, timeoutMs: Long = 5_000): TestShell {
-        waitFor(timeoutMs, "shell #$index never started") { shells.size > index }
-        return shells[index]
+        waitFor(timeoutMs, "shell #$index never created") { shells.size > index }
+        return shells[index].also { it.awaitStarted(timeoutMs) }
     }
 
     /**
@@ -266,6 +271,11 @@ class TestShell : Command {
 
     val isEnded: Boolean get() = ended.count == 0L
 
+    private val started = CountDownLatch(1)
+
+    fun awaitStarted(timeoutMs: Long = 5_000) =
+        check(started.await(timeoutMs, TimeUnit.MILLISECONDS)) { "the shell was created but never started" }
+
     override fun setInputStream(`in`: InputStream) {
         input = `in`
     }
@@ -285,6 +295,7 @@ class TestShell : Command {
         liveEnv = env
         sizes += size(env)
         env.addSignalListener({ _, _ -> sizes += size(env) }, Signal.WINCH)
+        started.countDown()
         thread(isDaemon = true, name = "test-shell") { pump() }
     }
 

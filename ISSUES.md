@@ -484,6 +484,7 @@ the live-server tests too.
 
 ## Proposed commits
 Committed as:
+- `test: wait for the test shell to start before reading its PTY size and environment`
 - `fix(ssh): check host certificates in Caret's code, ignore a stale attempt's failure` (T13.5, T13.6, T13.7)
 - `fix(input): send the keyboard's own paste as a bracketed, escape-stripped paste` (T13.2)
 - `fix(terminal): keep inline images away from the engine, report the real cell size, survive engine failures` (T13.1, T13.3, T13.4)
@@ -511,4 +512,10 @@ Committed as:
   (`testLogging.exceptionFormat = FULL`) and upload `app/build/reports/tests` and
   `app/build/test-results` from CI and the release when a run fails. MINA is test-only, so the app is
   not affected.
+- Stress run, 2026-12-22: the unit test suite 100 times in a row. 5 runs failed, all on MINA and all
+  one test-server race: `TestSshServer.awaitShell` returned a shell MINA had created but not yet
+  started, so `TERM` or the first PTY size could be missing (`LiveServerSessionTest`'s xterm PTY test
+  3x, `LiveServerSessionManagerTest`'s connect and resize tests 1x each). Fixed: `awaitShell` waits
+  for `start`; the two classes then passed 100 runs out of 100. No app bug showed up, and the exit
+  flake above did not recur.
 - `PRIVACY.md` has a generic contact; NOTICE names you as the copyright holder of the modifications.

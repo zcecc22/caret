@@ -77,7 +77,7 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
         held.countDown()
         awaitStatus(id, SessionStatus.CONNECTED)
         val shell = server.awaitShell()
-        waitFor(message = "size stayed ${shell.sizes}") { shell.sizes.last() == 100 to 30 }
+        waitFor(message = "size stayed ${shell.sizes}") { shell.sizes.lastOrNull() == 100 to 30 }
     }
 
     @Test

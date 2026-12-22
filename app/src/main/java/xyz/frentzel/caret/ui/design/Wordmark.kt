@@ -14,7 +14,7 @@ private const val WORDMARK_SPOKEN = "Caret"
 
 /**
  * `caret>_` in the chrome's mono face: the name, then the launcher icon's two shapes, a cyan
- * chevron and a yellow cursor. TalkBack gets "Caret", not the drawn string, which would announce
+ * chevron and a pink cursor. TalkBack gets "Caret", not the drawn string, which would announce
  * as "caret greater-than underscore".
  */
 @Composable

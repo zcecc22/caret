@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" width="112" height="112" alt="Caret logo: a cyan prompt chevron and a yellow cursor on dark teal">
+  <img src="docs/logo.svg" width="112" height="112" alt="Caret logo: a cyan prompt chevron and a pink cursor on dark teal">
 </p>
 
 <h1 align="center">Caret</h1>

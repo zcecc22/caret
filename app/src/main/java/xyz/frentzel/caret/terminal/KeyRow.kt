@@ -178,7 +178,7 @@ private fun KeyCell(
             text = key.label,
             style = MaterialTheme.typography.labelMedium,
             fontFamily = ChromeMonoFontFamily,
-            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             textDecoration = if (active) TextDecoration.Underline else null,
             maxLines = 1,
         )

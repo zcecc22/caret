@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><!-- The Caret mark: a prompt chevron (Selenized cyan) and an underscore cursor (Selenized
-     yellow), the same two shapes the wordmark ends in.
+     magenta), the same two shapes the wordmark ends in.
 
      Filled outlines rather than strokes, so the geometry is exact: the chevron is a 10-unit-wide
      polyline (35,37)-(52,54)-(35,71) with square ends and a mitred point; the cursor is a 20x7.5

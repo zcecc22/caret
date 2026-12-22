@@ -3,5 +3,5 @@
   <!-- The launcher icon (res/drawable/ic_launcher_foreground.xml) on its bg_0 ground, same paths. -->
   <rect x="18" y="18" width="72" height="72" rx="16" fill="#103C48"/>
   <path fill="#41C7B9" d="M27.93,37 L44.93,54 L27.93,71 L35,78.07 L59.07,54 L35,29.93 Z"/>
-  <path fill="#DBB32D" d="M58,64 L78,64 L78,71.5 L58,71.5 Z"/>
+  <path fill="#F275BE" d="M58,64 L78,64 L78,71.5 L58,71.5 Z"/>
 </svg>

@@ -103,7 +103,7 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   whether an activity is started (toast vs notification in `SessionAlerts`).
 - `ui/design/`: `CaretTheme`, `Selenized`, `Wordmark`, design tokens and shared components.
 - `res/drawable/ic_sym_*`: Material Symbols Outlined icons (Apache-2.0), tinted by `Icon`.
-- `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + yellow cursor on bg_0),
+- `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + magenta cursor on bg_0),
   filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical,
   and `docs/logo.svg` (the README logo) on the same paths.
 
@@ -118,7 +118,8 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 | fg_1 | `#cad8d9` | emphasis, cursor |
 | cyan | `#41c7b9` | primary (onPrimary = bg_0) |
 | blue | `#4695f7` | secondary |
-| yellow | `#dbb32d` | tertiary, warn |
+| yellow | `#dbb32d` | warn |
+| magenta | `#f275be` | tertiary, brand accent: wordmark and icon cursor, selected nav, latched modifiers (onTertiaryContainer = br magenta). Never status |
 | red | `#fa5750` | error, crit |
 | green | `#75b938` | ok |
 

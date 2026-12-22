@@ -265,8 +265,19 @@ only) and slf4j-api. Versions as of 2026-12-21.
   forwarded session, `ssh` onward (or `git commit -S`) with an sk key asks for a touch naming the
   host; with Caret in the background the request is refused.
 
+## Tier 9: Look
+
+### [x] T9.1 A pink caret and a magenta accent
+- Scope: the logo's cursor (launcher icon, `docs/logo.svg`, wordmark) becomes Selenized magenta,
+  and magenta becomes the theme's tertiary: the selected bottom-navigation tab and latched
+  CTRL/ALT in the key row. Status colours (green/yellow/red) and cyan `primary` stay.
+- Acceptance: the gate passes; no brand use of yellow is left.
+- Note: done as scoped. Device: the launcher icon (adaptive and themed), the wordmark, the selected
+  tab, and CTRL latched in the key row.
+
 ## Proposed commits
 Committed as:
+- `feat(ui): pink caret and a magenta accent for the wordmark, navigation and latched keys` (T9.1)
 - `feat(ssh): sign in with FIDO2 security keys over USB and NFC, load resident keys, forward them through the agent` (T8.1-T8.3, plus the CI flake fix in `TestSshServer.agentFor`)
 - `refactor: depend on the platform instead of Room, Hilt, biometric, icons and slf4j-android` (T7.1-T7.9)
 - `fix(ssh): close jump hosts on tab close and exit, stop retrying refused reconnects` (T6.1, T6.2)

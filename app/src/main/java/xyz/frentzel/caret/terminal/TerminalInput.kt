@@ -136,6 +136,25 @@ internal fun terminalInputDelta(original: String, result: String): InputDelta {
     return InputDelta(backspaces = backspaces, text = result.substring(prefix))
 }
 
+/**
+ * Whether text the IME delivered in one edit is a paste rather than typing: it holds a line break
+ * before its last character (several lines), or an ESC or C1 control anywhere. Such text goes
+ * through the engine's paste, which strips ESC and C1 and wraps it in bracketed-paste markers, so a
+ * pasted line doesn't run on arrival and can't carry escape sequences to the server. The keyboard's
+ * own paste (a clipboard chip, a long-press Paste) only ever arrives this way.
+ *
+ * A single trailing line break is still typing: some keyboards commit the word being composed and
+ * the Enter together, and bracketing that Enter would stop the command from running. So a one-line
+ * paste that ends in a newline is sent as typed, as it would be from a hardware keyboard.
+ */
+internal fun isPasteLike(text: String): Boolean {
+    if (text.any { it.code == 0x1B || it.code in 0x80..0x9F }) return true
+    val lastBreak = text.indexOfLast { it == '\n' || it == '\r' }
+    if (lastBreak < 0) return false
+    val body = text.substring(0, text.length - 1)
+    return lastBreak < text.length - 1 || body.any { it == '\n' || it == '\r' }
+}
+
 private object NoOpTextToolbar : TextToolbar {
     override val status: TextToolbarStatus = TextToolbarStatus.Hidden
 

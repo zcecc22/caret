@@ -62,6 +62,7 @@ import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SshConnection
 import xyz.frentzel.caret.ssh.TerminalSize
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
+import xyz.frentzel.caret.terminal.isPasteLike
 import xyz.frentzel.caret.terminal.openableUri
 import xyz.frentzel.caret.terminal.DEFAULT_TERMINAL_TEXT_SIZE_SP
 import xyz.frentzel.caret.terminal.FONT_SIZE_SP_RANGE
@@ -479,6 +480,15 @@ internal fun SessionTabBody(
     }
 
     fun sendText(text: String) {
+        // The keyboard's own paste arrives here as typed text; it gets the same treatment as the
+        // PASTE key: bracketed, with ESC and C1 stripped. A pending latch is spent on it, not applied.
+        val emulator = summary.connection.emulatorOrNull
+        if (emulator != null && isPasteLike(text)) {
+            ctrlLatched = false
+            altLatched = false
+            emulator.paste(text)
+            return
+        }
         // The latch is a one-shot modifier for the next keypress, not the next batch: a fast burst
         // can coalesce several characters into one delta, and only the first of those was actually
         // typed while the modifier was held.

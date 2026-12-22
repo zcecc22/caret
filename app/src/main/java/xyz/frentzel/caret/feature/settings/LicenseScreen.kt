@@ -101,9 +101,9 @@ fun LicenseScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 ) {
                     Text("Caret", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Caret is an experimental, largely AI-written fork of Shellwave " +
-                                "(github.com/LordOfPolls/Shellwave), copyright the Shellwave contributors, who " +
-                                "wrote most of its code. It is not affiliated with or endorsed by Shellwave. " +
+                        "Caret is a fork of Shellwave (github.com/LordOfPolls/Shellwave), copyright the " +
+                                "Shellwave contributors, whose work it builds on. It is not affiliated with or " +
+                                "endorsed by Shellwave. " +
                                 "It is free software: you can redistribute it and/or modify it under the " +
                                 "terms of the GNU General Public License version 3 (GPLv3) as published by the " +
                                 "Free Software Foundation. It is distributed WITHOUT ANY WARRANTY, without even " +

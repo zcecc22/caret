@@ -4,13 +4,15 @@ Copyright (C) 2026 Vincent Frentzel
 Caret is a modified version of Shellwave (https://github.com/LordOfPolls/Shellwave),
 Copyright (C) 2026 the Shellwave contributors, released under the same licence.
 Changes: forked and renamed in 2026; features removed (scripts and automation, SFTP,
-port forwarding, themes, billing), a Selenized Dark design system, a single key row and
-a fix for back-to-back biometric prompts. The git history records every change.
+port forwarding, themes, billing); FIDO2 security keys, OpenSSH certificates for every
+key type, and Caret's own SSH layer (keys, signatures, known_hosts, agent protocol) in
+front of the SSH library; Room, Hilt and androidx.biometric replaced by the platform;
+a Selenized Dark design system, a single key row and reliability fixes. The git
+history records every change.
 
-Caret is experimental. Its changes were written largely with an AI coding assistant
-(Claude Code) and have not been independently audited. All remaining Shellwave code
-is the work of the Shellwave contributors; Caret is not affiliated with or endorsed by
-the Shellwave project.
+Caret is developed with the help of an AI coding assistant. The Shellwave code it
+builds on is the work of the Shellwave contributors; Caret is not affiliated with or
+endorsed by the Shellwave project.
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3, as published by the

@@ -8,8 +8,10 @@
 server). **Never push to upstream Shellwave.**
 Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `LicenseScreen.kt`).
 
-The README, `NOTICE` and the licence screen say the fork is experimental, largely AI-written and
-not affiliated with Shellwave, and credit upstream for the code. Keep that wording, and keep
+The README, `NOTICE` and the licence screen credit Shellwave for the foundation and say Caret is
+not affiliated with it; the README and `NOTICE` also say, in one line, that Caret is developed with
+the help of an AI coding assistant (the user's call, 2026-12-22: stated plainly, not as a warning).
+The README lists what Caret improves; keep it and `NOTICE`'s change summary current, and keep
 `NOTICE`'s third-party list matching the real dependencies and bundled assets.
 
 ## Commit policy
@@ -35,6 +37,10 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   tested through the real `SecurityKeyGate` with `SoftwareAuthenticator` and `SecurityKeyScreen`
   (`app/src/test/.../ssh/fido/SecurityKeyTesting.kt`) in place of a YubiKey and the screen. Poll with
   `waitFor`, no fixed sleeps; client tests verify host keys with `TofuKnownHostsVerifier`.
+- The live tests and `KeyFormatsContractTest` run once per backend (`testing/EachBackend`): sshj,
+  which ships, and `ssh/mina/MinaBackend` (MINA's client, test sources only), which proves the port
+  fits a second library. New SSH behaviour goes into `ssh/port` and passes on both; a case one
+  backend can't do is `skipOn(name, reason)`, never a silent pass.
 - Database tests run on Robolectric (test-only). Every Robolectric class needs
   `@ConscryptMode(ConscryptMode.Mode.OFF)`: otherwise Robolectric installs Conscrypt JVM-wide, and
   the sshj tests that run after it in the same JVM fail on Conscrypt's Ed25519 keys.
@@ -67,22 +73,38 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
   2026-12-22), so a v0.1.x database is not supported. From the first release that has installs, a schema change bumps
   `VERSION`, adds an `onUpgrade` step and a test that upgrades a file from the version before.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
-  to Bouncy Castle, Bouncy Castle last, sshj on JCA order). Don't put Bouncy Castle back at position
-  1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
+  to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't
+  put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
   API level, sshj only encodes Ed25519 keys named "EdDSA"/"Ed25519" (Conscrypt's aren't), X25519 is
   platform-only from API 33, and sshj uses it directly for encrypted PEM (bcpkix), PuTTY v3 and
   ML-KEM. Switching to Apache MINA SSHD wouldn't change that (checked 2026-12-22).
+- The SSH library sits behind `ssh/port`: `net.schmizz`/`com.hierynomus` only in `ssh/sshj/`, and
+  `AppContainer.sshBackend` the one line that picks it; `org.apache.sshd` only in unit test sources
+  (enforced by `tools/check-invariants.sh`). OpenSSH formats (keys, certificates, signatures,
+  known_hosts, the agent protocol) are Caret's own code, not the library's.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 
 ## Layout (`app/src/main/java/xyz/frentzel/caret/`)
 - `AppContainer`: the hand-wired object graph (no DI framework), one per process, owned by
   `CaretApplication`; activities and services read `context.appContainer`.
-- `ssh/`: sshj connection, auth, ProxyJump (`ProxyChain`), agent forwarding, host-key verification,
-  `SignatureGate` (per-signature biometric confirm bridge), `SecurityKeys` (loading `sk-*` keys
-  with their signer).
+- `ssh/`: connection (`SshConnection`, `RemoteExec`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
+  agent forwarding (`AgentForwarding`: the agent protocol), host-key verification
+  (`TofuKnownHostsVerifier`), `SignatureGate` (per-signature biometric confirm bridge),
+  `SecurityKeys`. All on the port, none on the library.
+- `ssh/port/`: the SSH library's interface. `SshBackend` (`newClient`, `keyFormats`), `SshClient`
+  (connect, connectVia, password/public key/keyboard-interactive login, tunnel, shell with an
+  optional `AgentHandler`, exec), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
+  `DecodedKey`), and the neutral errors (`SshAuthFailed`, `SshHostKeyRejected`,
+  `KeyDecryptionFailed`, `UnsupportedKeyFormat`).
+- `ssh/sshj/`: the sshj backend, the only code that imports sshj. `SshjSigning` lets sshj sign
+  through Caret's signers (its algorithm choice kept, the key sent as Caret's exact blob).
+- `ssh/wire/`: the SSH wire codec, `SshPublicKey` (types, lines, fingerprints, JCA) and
+  `SshCertificate`. `ssh/knownhosts/`: known_hosts (hashed, plain, `@revoked`, `@cert-authority`).
+- `ssh/sign/`: `SshSigner` (public key, algorithms, full signature blob), `JcaSigner` (software and
+  Keystore keys), `CertificateSigner`, `verifySshSignature`.
 - `ssh/fido/`: FIDO2 security keys. `Authenticator` (the CTAP2 calls used; `YubiKitAuthenticator`
-  on a phone, `SoftwareAuthenticator` in tests), `FidoSigner` (sshj's `SecurityKeySigner`),
+  on a phone, `SoftwareAuthenticator` in tests), `FidoSigner` (an `SshSigner` for an `SkKey`),
   `SecurityKeyGate` (blocking bridge to the screen: connect, touch, PIN; never stores the PIN),
   `YubiKeyDiscovery` (USB/NFC, only while an operation waits), `ResidentKeyImport` and
   `OpenSshKeyWriter` (resident keys to OpenSSH key files). An sk key is a `PRIVATE_KEY` credential

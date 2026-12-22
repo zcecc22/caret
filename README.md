@@ -14,22 +14,21 @@
 
 <p align="center">A minimal SSH client for Android, in Selenized Dark.</p>
 
-> [!WARNING]
-> **Experimental, vibe-coded fork.** The changes in this fork were written largely by an AI
-> coding assistant (Claude Code) under human direction. They are checked by the build, unit tests
-> (including tests against a real SSH server) and lint, but they have not been audited line by
-> line, and much of it has not yet been tested on a real device. Releases are prereleases and come
-> with no support. Think twice before trusting it with keys or passwords that matter;
-> [Shellwave](https://github.com/LordOfPolls/Shellwave) is the maintained app.
-
 Caret is a fork of [Shellwave](https://github.com/LordOfPolls/Shellwave) by the Shellwave
-contributors. It keeps the SSH core and drops everything else: no scripts, widgets or tiles, no
-SFTP, no port forwarding, no themes. One palette, one key row, one terminal profile.
+contributors, cut down to an SSH client and rebuilt around it: no scripts, widgets or tiles, no
+SFTP, no port forwarding, no themes. One palette, one key row, one terminal profile, and security
+keys, certificates and agent forwarding done properly.
+
+> [!NOTE]
+> Caret is at version 0.x and its releases are prereleases. It is developed with the help of an AI
+> coding assistant and checked by the build, lint and a suite of end-to-end tests against real SSH
+> servers, but parts of it have not yet been tried on a phone (listed below).
 
 ## Features
 
 - Password, private key (imported or generated on device), hardware-backed Keystore keys and
-  keyboard-interactive auth.
+  keyboard-interactive auth. OpenSSH user certificates can be stored with any key, Ed25519
+  included.
 - FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
   PIN for `verify-required` ones. They can be forwarded through the agent too, a touch per signature.
@@ -75,7 +74,7 @@ the agent, the key asks for a touch on each signature, and the prompt names the 
 ## Install
 
 Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/releases). While
-the version starts with `0.`, each release is marked as a prerelease: read the warning above first.
+the version starts with `0.`, each release is marked as a prerelease.
 Requires Android 12 (API 31) or later.
 
 From v0.2.0, Caret stores its data in a new database layout and cannot read what v0.1.0 or v0.1.1
@@ -103,7 +102,10 @@ against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) serv
 type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. Security keys are
 tested the same way, with a software FIDO2 authenticator (`SoftwareAuthenticator`) in place of the
 YubiKey. If OpenSSH's `sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a
-real `sshd`, started as the current user on a random port; it is skipped otherwise. The database
+real `sshd`, started as the current user on a random port; it is skipped otherwise. These tests,
+and the key file tests, run twice: once on sshj, which the app ships, and once on MINA's SSH client,
+which exists only in the tests to prove that Caret's own SSH interface (`ssh/port`) fits a second
+library. Switching libraries would be a new backend and one line in `AppContainer`. The database
 tests run on the JVM through [Robolectric](https://robolectric.org/), which downloads an Android
 runtime jar on its first run. The Keystore, biometric and crypto-provider tests
 (`app/src/androidTest`) are instrumented and need a real device.
@@ -111,7 +113,9 @@ runtime jar on its first run. The Keystore, biometric and crypto-provider tests
 The app leans on the Android platform rather than libraries: the platform's SQLite, its
 `BiometricPrompt`, its crypto providers and Keystore, and a hand-wired object graph instead of a
 DI framework. Bouncy Castle is registered last, as the fallback for what the platform lacks
-(Ed25519, X25519 and chacha20-poly1305 for SSH). The runtime libraries are Jetpack Compose, sshj,
+(Ed25519, X25519 and chacha20-poly1305 for SSH). The OpenSSH formats (keys, certificates,
+signatures, known_hosts, the agent protocol) are Caret's own code; the SSH library does only the
+transport, logins, channels and key file decryption. The runtime libraries are Jetpack Compose, sshj,
 Bouncy Castle, kotlinx.coroutines, the SLF4J API and Yubico's yubikit (for security keys).
 
 For a local R8 check without the release key:
@@ -125,16 +129,13 @@ Releases are built and signed by GitHub Actions from a version tag: see
 
 ## Credits
 
-Almost all of the code in Caret is Shellwave's. The fork mostly removes things: the SSH stack,
-credential vault, host-key verification, agent forwarding, ProxyJump, session reconnects, the
-terminal view and most of the tests are the work of
-[LordOfPolls](https://github.com/LordOfPolls) and the
-[Shellwave contributors](https://github.com/LordOfPolls/Shellwave/graphs/contributors). If Caret
-is useful to you, the credit, and any support, belongs with them.
+Caret started from Shellwave by [LordOfPolls](https://github.com/LordOfPolls) and the
+[Shellwave contributors](https://github.com/LordOfPolls/Shellwave/graphs/contributors). Its
+foundation is theirs: the session and reconnect handling, the credential vault, host-key trust,
+ProxyJump and agent forwarding, the terminal view and the first tests. Thank you.
 
 Caret is not affiliated with or endorsed by the Shellwave project. Please report Caret's bugs
-[here](https://github.com/zcecc22/caret/issues), not upstream: they are most likely in the fork's
-changes.
+[here](https://github.com/zcecc22/caret/issues), not upstream.
 
 Caret also builds on:
 
@@ -146,21 +147,27 @@ Caret also builds on:
 - [Material Symbols](https://github.com/google/material-design-icons): the icons.
 - The fonts and libraries listed in [`NOTICE`](NOTICE), each under its own licence.
 
-### What the fork changed
+### What Caret improves on
 
-- Removed scripts and automation, widgets and tiles, SFTP and the remote editor, port forwarding,
-  the reachability probe, config import/export, the fold/split layout, themes, billing, and
-  upstream's store and release tooling (replaced by a tag-driven GitHub release).
-- Added the Selenized Dark design system, the single key row, one global terminal profile, a new
-  icon, serialised biometric prompts to fix failed signatures when two prompts are confirmed
-  quickly, and tests against a real SSH server.
-- Added FIDO2 security key support (USB and NFC, resident keys, PIN, agent forwarding) on Yubico's
-  yubikit-android.
-- Replaced libraries with the platform: Room with platform SQLite (and a new schema), Hilt with a
-  hand-wired container, androidx.biometric with the platform `BiometricPrompt`, Material Icons
-  with Material Symbols drawables, slf4j-android with an in-app binding. Platform crypto providers
-  now come first, ahead of Bouncy Castle.
-- Fixed bugs found along the way (see the git history).
+- **Security keys:** FIDO2 keys such as a YubiKey over USB and NFC, `ed25519-sk` and `ecdsa-sk`,
+  resident keys read off the key, PIN for `verify-required` keys, and forwarding through the agent
+  with a touch prompt that names the host asking.
+- **Certificates:** OpenSSH user certificates for every key type, Ed25519 included, sent exactly
+  as the CA signed them.
+- **Its own SSH layer:** keys, certificates, signatures, known_hosts and the agent protocol are
+  Caret's own code behind an interface (`ssh/port`); the SSH library (sshj) only carries the
+  connection, and every live test also runs on a second library (Apache MINA) to keep it that way.
+- **Platform first:** Room, Hilt, androidx.biometric, Material Icons and slf4j-android replaced by
+  the platform's SQLite (with an integrity-checked schema), a hand-wired container, the platform
+  `BiometricPrompt`, Material Symbols and an in-app log binding. Platform crypto providers come
+  first, Bouncy Castle only for what the platform lacks.
+- **Reliability:** biometric prompts serialised (two quick confirmations no longer fail a
+  signature), jump hosts closed when a tab closes, refused reconnects stop retrying, and
+  end-to-end tests against an in-JVM server and the real OpenSSH `sshd`.
+- **Design:** Selenized Dark throughout, a single key row, one terminal profile, a new icon.
+- **Removed:** scripts and automation, widgets and tiles, SFTP and the remote editor, port
+  forwarding, the reachability probe, config import/export, the fold/split layout, themes,
+  billing, and upstream's store and release tooling (replaced by a tag-driven GitHub release).
 
 ## Terminal engine
 

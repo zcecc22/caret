@@ -41,7 +41,7 @@ jobs:
           fi
 
       - name: Check invariants
-        run: tools/check-invariants.sh HEAD
+        run: tools/check-invariants.sh
 
       - name: Set up JDK
         uses: actions/setup-java@v5

@@ -166,6 +166,11 @@ android {
     }
 
     packaging {
+        // Termux's local-shell JNI. Only TerminalSession/JNI load it, and Caret uses neither: it
+        // drives the engine from an SSH channel.
+        jniLibs {
+            excludes += "**/libtermux.so"
+        }
         resources {
             excludes += setOf(
                 "META-INF/LICENSE.md",
@@ -178,7 +183,11 @@ android {
 }
 
 dependencies {
-    implementation(project(":terminal-core"))
+    // The release build of the engine, by classifier: see the JitPack note in settings.gradle.kts.
+    implementation(variantOf(libs.termux.terminal.emulator) {
+        classifier("release")
+        artifactType("aar")
+    })
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

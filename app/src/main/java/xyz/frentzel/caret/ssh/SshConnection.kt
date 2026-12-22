@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
+import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.core.prefs.BellMode
@@ -155,8 +156,27 @@ open class SshConnection(
     @Volatile
     private var cursorStyleOverride: Int? = null
 
+    // The TerminalSession-typed callbacks belong to Termux's local-shell session, which Caret
+    // never creates: the engine is driven from the SSH channel, and its output callbacks (bell,
+    // clipboard, title) arrive through TerminalOutput instead.
     private val sessionClient =
         object : TerminalSessionClient {
+            override fun onTextChanged(changedSession: TerminalSession) {}
+
+            override fun onTitleChanged(changedSession: TerminalSession) {}
+
+            override fun onSessionFinished(finishedSession: TerminalSession) {}
+
+            override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {}
+
+            override fun onPasteTextFromClipboard(session: TerminalSession?) {}
+
+            override fun onBell(session: TerminalSession) {}
+
+            override fun onColorsChanged(session: TerminalSession) {}
+
+            override fun setTerminalShellPid(session: TerminalSession, pid: Int) {}
+
             override fun onTerminalCursorStateChange(state: Boolean) {}
 
             override fun getTerminalCursorStyle(): Int? = cursorStyleOverride
@@ -180,6 +200,18 @@ open class SshConnection(
             override fun logVerbose(tag: String, message: String) {
                 Log.v(tag, message)
             }
+
+            override fun logStackTraceWithMessage(tag: String, message: String?, e: Exception?) {
+                Log.e(tag, message, e)
+            }
+
+            override fun logStackTrace(tag: String, e: Exception?) {
+                Log.e(tag, "", e)
+            }
+
+            override fun hasLogLevelDebug(): Boolean = false
+
+            override fun hasLogLevelVerbose(): Boolean = false
         }
 
     /**

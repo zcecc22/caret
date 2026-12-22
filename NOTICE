@@ -21,21 +21,20 @@ Free Software Foundation. See the LICENSE file for the full text.
 Third-party notices
 ====================
 
-Terminal engine (module :terminal-core)
-----------------------------------------
-The files under `terminal-core/src/main/java/com/termux/terminal/` are vendored,
-with minimal changes, from the Termux project:
+Terminal engine (dependency)
+----------------------------
+The terminal emulator engine (package `com.termux.terminal`) is the Termux project's
+`terminal-emulator` module, unmodified, built by JitPack from termux-app at a pinned commit:
 
     https://github.com/termux/termux-app
 
-  Upstream module: terminal-emulator
-  Upstream commit: 3df69d1da197dd9bd71a3bafd902dffd720576b4
+  Artifact:         com.github.termux.termux-app:terminal-emulator:e61a5bec9c
+  Upstream commit:  e61a5bec9cb0a4b69476c35d08381a3ab94c6c4d
   Upstream licence: GNU General Public License v3.0 only
 
-See `terminal-core/VENDORING.md` for the exact file list and the edits made to
-get the engine compiling without its original pty/JNI subprocess code, which
-this app does not use (Caret connects to a remote shell over SSH instead
-of driving a local pseudoterminal).
+Its local-shell JNI library (`libtermux.so`) is left out of the APK: Caret connects to a remote
+shell over SSH instead of driving a local pseudoterminal. Caret versions up to 0.5.0 carried a
+copy of twelve of these files instead, from commit 3df69d1da197dd9bd71a3bafd902dffd720576b4.
 
 Terminal renderer (module :app)
 ----------------------------------------
@@ -66,8 +65,8 @@ above:
     Upstream commit: 3df69d1da197dd9bd71a3bafd902dffd720576b4
     Upstream licence: GNU General Public License v3.0 only
 
-Unlike the renderer port above, `terminal-view` itself was never vendored into this repository
-(only `terminal-emulator` was - see `terminal-core/VENDORING.md`) - these two files are a port of
+Unlike the renderer port above, `terminal-view` itself was never part of this repository or its
+dependencies - these two files are a port of
 its design to Compose (a `Popup`-hosted handle in place of `TextSelectionHandleView`'s
 `PopupWindow`, and `TextSelectionCursorController.setInitialTextSelectionPosition`'s single-row,
 column-by-column word scan - not `TerminalBuffer.getWordAtLocation`'s cross-row text-joining,

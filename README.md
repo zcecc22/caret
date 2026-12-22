@@ -95,7 +95,7 @@ JDK 21 and an Android SDK with platform `android-37.2` and build-tools `37.0.0`.
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug
-tools/check-invariants.sh HEAD
+tools/check-invariants.sh
 ```
 
 The unit tests include end-to-end tests of the SSH client (`app/src/test/.../ssh/LiveServer*Test.kt`)
@@ -140,8 +140,8 @@ Caret is not affiliated with or endorsed by the Shellwave project. Please report
 
 Caret also builds on:
 
-- [Termux](https://github.com/termux/termux-app): the terminal emulator engine (vendored in
-  `:terminal-core`) and the renderer `TerminalRenderer.kt` is ported from.
+- [Termux](https://github.com/termux/termux-app): the terminal emulator engine (a dependency) and
+  the renderer `TerminalRenderer.kt` is ported from.
 - [Selenized](https://github.com/jan-warchol/selenized) by Jan Warchoł: the colour palette.
 - [sshj](https://github.com/hierynomus/sshj): the SSH protocol, with
   [Bouncy Castle](https://www.bouncycastle.org/) as the fallback crypto provider.
@@ -172,12 +172,13 @@ Caret also builds on:
 
 ## Terminal engine
 
-`:terminal-core` vendors twelve files from termux-app's `terminal-emulator` module, and
-`TerminalRenderer.kt` in `:app` is a Kotlin port of upstream's `TerminalRenderer.java`.
-[`terminal-core/VENDORING.md`](terminal-core/VENDORING.md) records the upstream commit, the file
-list and the edits made.
+The engine is termux-app's `terminal-emulator` module, unmodified, taken as a dependency that
+JitPack builds at a pinned commit (Termux no longer tags library releases). The build checks it
+against a SHA-256 in `gradle/verification-metadata.xml`, like every other dependency.
+`TerminalRenderer.kt` is a Kotlin port of upstream's `TerminalRenderer.java`. Images (Sixel,
+iTerm2 inline images) are parsed by the engine but not drawn yet.
 
 ## Licence
 
 GPLv3, see [`LICENSE`](LICENSE). Caret is a modified version of Shellwave; [`NOTICE`](NOTICE) has
-the attribution for Shellwave, the vendored Termux engine, the bundled fonts and the libraries.
+the attribution for Shellwave, the Termux engine, the bundled fonts and the libraries.

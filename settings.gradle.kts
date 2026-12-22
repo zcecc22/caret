@@ -16,6 +16,18 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Termux's terminal engine, built by JitPack from termux-app at a pinned commit (Termux no
+        // longer tags library releases). Nothing else may resolve from JitPack; checksums for it
+        // are in gradle/verification-metadata.xml.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.termux.termux-app") }
+            // JitPack's Gradle module file names a plain .aar it never stores (the files are
+            // -release.aar and -debug.aar), so read the POM and ask for the classifier instead.
+            metadataSources {
+                mavenPom()
+                artifact()
+            }
+        }
     }
 }
 
@@ -28,4 +40,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "Caret"
 include(":app")
-include(":terminal-core")

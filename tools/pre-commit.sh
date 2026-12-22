@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-tools/check-invariants.sh --cached
+tools/check-invariants.sh
 
 if command -v gitleaks >/dev/null; then
     gitleaks protect --staged --no-banner

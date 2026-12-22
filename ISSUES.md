@@ -401,8 +401,28 @@ the live-server tests too.
   changes need none, now in CLAUDE.md); a database that still has it keeps it unused. Device:
   connect to a host saved before this change, and edit and save it.
 
+## Tier 12: the terminal engine as a dependency
+
+### [x] T12.1 Terminal engine as a pinned Termux dependency
+- Scope: replace the vendored `terminal-core` (12 files from termux-app at `3df69d1`) with
+  `com.github.termux.termux-app:terminal-emulator:e61a5bec9c` from JitPack; JitPack limited to that
+  group; Gradle dependency verification (SHA-256) for every dependency; `libtermux.so` left out of
+  the APK; Caret adapted to the full `TerminalSessionClient`; image cells left blank by the renderer.
+- Acceptance: the gate and the release build pass; no vendored code; a wrong checksum fails the
+  build; engine behaviour that calls Android is tested on the JVM.
+- Note: done. Picks up upstream's fixes since August (line-wrap reset, control-argument limit, OSC
+  52 size, SysRq) and image parsing. JitPack's Gradle module file names a plain `.aar` it never
+  stores, so the repository reads the POM and the app asks for the `release` classifier. New
+  tests: `LiveServerTerminalTest` (OSC 52 from the remote reaches the clipboard, Robolectric) and
+  `TerminalImageCellTest` (an inline image becomes image cells; native graphics). The engine stubs
+  moved to `testing/TerminalFakes.kt`. `check-invariants.sh` takes no argument any more: its only
+  range-based rule was the vendored-copy one. Device: a session renders; typing, the key row,
+  resize, search and selection work; OSC 52 copy from tmux or vim reaches the clipboard; the bell
+  fires; an image (e.g. `imgcat`) leaves a blank area rather than coloured noise.
+
 ## Proposed commits
 Committed as:
+- `build(terminal): take Termux's terminal-emulator from JitPack at a pinned commit, drop the vendored copy` (T12.1)
 - `refactor: remove the tmux resilient session; leave session persistence to client and server` (T11.1)
 - `docs: credit Shellwave for the foundation, list what Caret improves, state AI assistance plainly`
 - `refactor(ssh): put the SSH library behind Caret's own port, with OpenSSH formats in Caret's code` (T10.1-T10.7)

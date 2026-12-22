@@ -208,6 +208,10 @@ class TerminalRenderer(textSize: Int, typeface: Typeface, lineHeightMultiplier: 
         textStyle: Long,
         reverseVideo: Boolean,
     ) {
+        // An image cell (Sixel, iTerm inline image) packs its image's number and tile position
+        // into the style's colour bits, so drawn as text it would paint arbitrary colours. Caret
+        // doesn't draw images yet: the cell stays the terminal's background.
+        if (isImageCell(textStyle)) return
         var mes = measuredWidth
         var foreColor = TextStyle.decodeForeColor(textStyle)
         val effect = TextStyle.decodeEffect(textStyle)
@@ -303,3 +307,6 @@ class TerminalRenderer(textSize: Int, typeface: Typeface, lineHeightMultiplier: 
         if (savedMatrix) canvas.restore()
     }
 }
+
+/** Whether a cell's style marks a tile of an image rather than text: see [TerminalRenderer]. */
+internal fun isImageCell(style: Long): Boolean = TextStyle.isTerminalBitmap(style)

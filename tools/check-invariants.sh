@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: check-invariants.sh <base-ref> | check-invariants.sh --cached
+# Usage: check-invariants.sh
 #
-# CI passes github.event.before / pull_request.base.sha; a missing, all-zero, or unreachable
-# base (new branch, force push) falls back to the merge-base with origin/main.
-if [[ "${1:-}" == "--cached" ]]; then
-    changed=$(git diff --cached --no-renames --name-only)
-else
-    base="${1:-}"
-    if [[ -z "$base" ]] || [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-        base=$(git merge-base origin/main HEAD)
-    fi
-    changed=$(git diff --no-renames --name-only "$base"...HEAD)
-fi
+# Every check scans the working tree, so it takes no arguments: run it from the repository root
+# (the gate, CI, the release workflow and the pre-commit hook all do).
 
-if grep -q '^terminal-core/src/' <<<"$changed"; then
-    echo "terminal-core/src/ is vendored Termux and must not be modified" >&2
+# JitPack builds artifacts from GitHub on request: only the Termux engine may come from it. Every
+# JitPack repository block in settings.gradle.kts must keep the group filter.
+jitpack=$(grep -c 'jitpack\.io' settings.gradle.kts || true)
+filtered=$(grep -A2 'jitpack\.io' settings.gradle.kts | grep -c 'includeGroup("com.github.termux.termux-app")' || true)
+if [[ "$jitpack" -ne "$filtered" ]]; then
+    echo "settings.gradle.kts: every jitpack.io repository needs includeGroup(\"com.github.termux.termux-app\")" >&2
     exit 1
 fi
 

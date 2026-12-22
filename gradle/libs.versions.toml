@@ -1,4 +1,7 @@
 [versions]
+# A termux-app commit, not a release: Termux stopped tagging its libraries (last: 0.118.3, May
+# 2025), and the engine fixes since then are only on master. Built by JitPack, checksum-verified.
+termux = "e61a5bec9c"
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
@@ -8,7 +11,6 @@ sshj = "0.50.0"
 slf4j = "2.0.20"
 yubikit = "3.4.0"
 androidxCore = "1.20.0"
-androidxAnnotation = "1.11.0"
 junit = "4.13.2"
 sshdCore = "2.21.0"
 robolectric = "4.18.1"
@@ -17,8 +19,8 @@ junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 
 [libraries]
+termux-terminal-emulator = { module = "com.github.termux.termux-app:terminal-emulator", version.ref = "termux" }
 androidx-core = { group = "androidx.core", name = "core", version.ref = "androidxCore" }
-androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }

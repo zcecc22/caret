@@ -24,9 +24,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - Single variant (no flavours). Gate, run after every change set:
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug \
-  && tools/check-invariants.sh HEAD \
-  && test -z "$(git status --porcelain terminal-core/src)"
+./gradlew assembleDebug testDebugUnitTest lintDebug && tools/check-invariants.sh
 ```
 
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
@@ -58,11 +56,21 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   file or print secret values. `docs/RELEASING.md` is the user-facing release guide.
 
 ## Invariants
-- `terminal-core/src/` is vendored Termux: do not modify (its `build.gradle.kts` is project glue).
+- The terminal engine is Termux's `terminal-emulator`, a dependency built by JitPack from termux-app
+  at a pinned commit (`termux` in `gradle/libs.versions.toml`; the user's call, 2026-12-22: no
+  vendored copy). JitPack may serve only `com.github.termux.termux-app` (the `includeGroup` filter
+  in `settings.gradle.kts`, enforced by `tools/check-invariants.sh`). Its `libtermux.so` (local
+  shell JNI) is excluded from the APK. Engine behaviour is tested on the JVM, Robolectric where the
+  engine calls Android (`android.util.Base64` for OSC 52, `BitmapFactory` for images).
+- Dependency verification is on (`gradle/verification-metadata.xml`, SHA-256). Any dependency
+  change regenerates it: `./gradlew --write-verification-metadata sha256 --no-configuration-cache
+  assembleDebug assembleRelease testDebugUnitTest lintDebug :app:compileDebugAndroidTestKotlin
+  -Pcaret.allowDebugSignedRelease=true`, then review the diff before keeping it.
 - Never delete the database or drop a table (`deleteDatabase`, `DROP TABLE`: destroys the vault), and
   never `PromiscuousVerifier` (accepts any host key). Both enforced by `tools/check-invariants.sh`.
 - Lint runs with `warningsAsErrors` and no baseline file: fix findings, don't baseline or suppress them.
-- Stable dependencies only (no alpha/beta/rc).
+- Stable dependencies only (no alpha/beta/rc). One exception: the Termux engine is a commit pin,
+  because Termux stopped tagging its libraries (last release 0.118.3, May 2025).
 - Colours come from `ui/design/Selenized.kt` via the theme. No `Color(0x...)` or
   `android.graphics.Color.X` elsewhere (enforced by `tools/check-invariants.sh`). XML that needs a
   colour before Compose draws (window background, launcher icon) uses `res/values/colors.xml`.

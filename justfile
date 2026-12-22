@@ -12,7 +12,7 @@ hooks:
 # Debug build, unit tests, lint and the invariant checks (the gate from CLAUDE.md)
 check:
     ./gradlew assembleDebug testDebugUnitTest lintDebug
-    tools/check-invariants.sh HEAD
+    tools/check-invariants.sh
     test -z "$(git status --porcelain terminal-core/src)"
 
 # Local R8 check, debug-signed. Never distribute the result.

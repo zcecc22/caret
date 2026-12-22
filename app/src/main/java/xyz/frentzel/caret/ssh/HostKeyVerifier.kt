@@ -6,22 +6,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import net.schmizz.sshj.common.Buffer
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts.KnownHostEntry
+import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
+import xyz.frentzel.caret.ssh.knownhosts.hostString
+import xyz.frentzel.caret.ssh.knownhosts.readKnownHosts
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.io.File
-import java.security.MessageDigest
 import java.security.PublicKey
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
-/** OpenSSH's shape. [net.schmizz.sshj.common.SecurityUtils.getFingerprint] is MD5. */
-fun sha256Fingerprint(key: PublicKey): String {
-    val blob = Buffer.PlainBuffer().putPublicKey(key).compactData
-    val digest = MessageDigest.getInstance("SHA-256").digest(blob)
-    return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest)
-}
+/** OpenSSH's `SHA256:` shape of a JCA key. */
+fun sha256Fingerprint(key: PublicKey): String = SshPublicKey.of(key).sha256Fingerprint
 
 /**
  * [sessionLabel] is what a multi-tab UI shows against this decision. Two sessions can prompt at
@@ -39,8 +36,8 @@ data class HostVerificationRequest(
 )
 
 /**
- * Bridges [TofuKnownHostsVerifier], which runs synchronously on sshj's transport thread inside
- * `SSHClient.connect()`'s KEX handling, to a Compose dialog on the main thread. [requestDecision]
+ * Bridges [TofuKnownHostsVerifier], which runs synchronously on the SSH backend's transport thread
+ * inside key exchange, to a Compose dialog on the main thread. [requestDecision]
  * blocks that thread until the UI decides or [cancel] fires for the same [attemptToken].
  *
  * [cancel] matters because the coroutine calling `ssh.connect()` waits on sshj's own 30s timeout,
@@ -122,39 +119,60 @@ private const val TAG = "TofuKnownHostsVerifier"
 /**
  * Unknown host raises a TOFU dialog; a matching host with a different key raises the hard-block
  * dialog through the same gate. Acceptance either way appends the entry, so the next connection
- * needs no prompt.
+ * needs no prompt. A key a `@revoked` line names is refused outright, never offered for replacement.
  *
  * The sole host key verifier in the app. There is no `PromiscuousVerifier` anywhere.
  */
 open class TofuKnownHostsVerifier(
-    file: File,
+    val file: File,
     private val gate: HostVerificationGate,
     private val sessionId: Long,
     private val sessionLabel: String
-) : OpenSSHKnownHosts(file) {
+) : HostKeyCheck {
 
-    override fun hostKeyUnverifiableAction(hostname: String, key: PublicKey): Boolean {
+    /** This attempt's snapshot of the file, read once and kept in step with what it writes. */
+    private val entries: MutableList<KnownHostsEntry> = synchronized(knownHostsLock) { readKnownHosts(file).toMutableList() }
+
+    override fun verify(hostname: String, port: Int, key: SshPublicKey): Boolean {
+        val host = hostString(hostname, port)
+        val snapshot = synchronized(entries) { entries.toList() }
+        if (snapshot.any { it.revokes(host, key) }) {
+            Log.w(TAG, "host key for $host is revoked by known_hosts")
+            return false
+        }
+        val applicable = snapshot.filter { it.appliesTo(key.type, host) }
+        if (applicable.any { it.trusts(key) }) return true
+        return if (applicable.isNotEmpty()) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
+    }
+
+    override fun knownKeyTypes(hostname: String, port: Int): List<String> {
+        val host = hostString(hostname, port)
+        return synchronized(entries) { entries.filter { it.matchesHost(host) }.flatMap { it.knownTypes() } }
+    }
+
+    /** [hostname] is the `known_hosts` host string, `[host]:port` for a port other than 22. */
+    protected open fun hostKeyUnverifiableAction(hostname: String, key: SshPublicKey): Boolean {
         val accepted = gate.requestDecision(
             this,
             sessionId,
             sessionLabel,
             hostname,
-            KeyType.fromKey(key).toString(),
-            sha256Fingerprint(key),
+            key.type,
+            key.sha256Fingerprint,
             isMismatch = false
         )
         if (accepted) persist(hostname, key, revokeSuperseded = false)
         return accepted
     }
 
-    override fun hostKeyChangedAction(hostname: String, key: PublicKey): Boolean {
+    protected open fun hostKeyChangedAction(hostname: String, key: SshPublicKey): Boolean {
         val accepted = gate.requestDecision(
             this,
             sessionId,
             sessionLabel,
             hostname,
-            KeyType.fromKey(key).toString(),
-            sha256Fingerprint(key),
+            key.type,
+            key.sha256Fingerprint,
             isMismatch = true
         )
         if (accepted) persist(hostname, key, revokeSuperseded = true)
@@ -162,48 +180,44 @@ open class TofuKnownHostsVerifier(
     }
 
     /**
-     * [revokeSuperseded] only on the changed-key path: sshj's `verify` accepts if ANY entry for the
-     * host matches, so appending without dropping the old one keeps trusting the key whose possible
+     * [revokeSuperseded] only on the changed-key path: [verify] accepts if ANY entry for the host
+     * matches, so appending without dropping the old one keeps trusting the key whose possible
      * compromise is why it rotated. TOFU has no prior entry to revoke.
      *
-     * Only the same [KeyType] is dropped - a mismatch only fires for the type that failed to verify,
+     * Only the same key type is dropped - a mismatch only fires for the type that failed to verify,
      * and SSH negotiates one algorithm per connection, so other types were never implicated.
      */
-    private fun persist(hostname: String, key: PublicKey, revokeSuperseded: Boolean) {
+    private fun persist(hostname: String, key: SshPublicKey, revokeSuperseded: Boolean) {
         runCatching {
             synchronized(knownHostsLock) {
-                if (revokeSuperseded) revokeLocked(hostname, KeyType.fromKey(key))
-                val entry = HostEntry(null, hostname, KeyType.fromKey(key), key)
-                // sshj's write(KnownHostEntry) only appends to the file, not to `entries` - without
-                // this, a rekey on this same connection would still see the host as unverifiable.
-                write(entry)
-                entries().add(entry)
+                if (revokeSuperseded) revokeLocked(hostname, key.type)
+                val entry = KnownHostsEntry.of(null, hostname, key)
+                file.appendText(entry.line + "\n")
+                // Also into this snapshot, or a rekey on this same connection would still see the
+                // host as unverifiable.
+                synchronized(entries) { entries.add(entry) }
             }
         }.onFailure { Log.w(TAG, "failed to persist known_hosts entry for $hostname", it) }
     }
 
     /**
-     * Re-reads entries from disk rather than this instance's own [entries]: that snapshot can
-     * be stale by now. `appliesTo(type, host)` alone also matches `@revoked`/`@cert-authority` rows,
-     * dropping which would re-trust a blacklisted key or break a CA - so only plain rows are kept.
-     * Also drops matches from `entries()` itself, or a rekey on this same connection would still
-     * accept the just-revoked key. Only [persist] calls this, already holding [knownHostsLock].
+     * Re-reads the file rather than this instance's snapshot: that can be stale by now. Only plain
+     * rows are dropped: removing a `@revoked` or `@cert-authority` row would re-trust a blacklisted
+     * key or break a CA. Also drops matches from the snapshot, or a rekey on this same connection
+     * would still accept the just-revoked key. Only [persist] calls this, already holding
+     * [knownHostsLock].
      */
-    private fun revokeLocked(hostname: String, type: KeyType) {
-        fun isStale(entry: KnownHostEntry) =
-            entry.appliesTo(type, hostname) &&
-                !entry.line.startsWith("@revoked ") &&
-                !entry.line.startsWith("@cert-authority ")
+    private fun revokeLocked(hostname: String, type: String) {
+        fun isStale(entry: KnownHostsEntry) = entry.isPlain && entry.appliesTo(type, hostname)
 
-        entries().removeAll(::isStale)
+        synchronized(entries) { entries.removeAll(::isStale) }
 
-        val current = OpenSSHKnownHosts(getFile()).entries()
+        val current = readKnownHosts(file)
         val stale = current.filter(::isStale)
         if (stale.isEmpty()) return
-        val toKeep = current - stale.toSet()
         rewriteKnownHostsFile(
-            getFile(),
-            toKeep,
+            file,
+            current - stale.toSet(),
             "Could not rewrite known_hosts to drop superseded entry for $hostname"
         )
     }
@@ -215,7 +229,7 @@ open class TofuKnownHostsVerifier(
 }
 
 /** Temp-file-then-rename, so a death mid-write leaves the old file or the new one, never half of both. */
-private fun rewriteKnownHostsFile(file: File, keep: List<KnownHostEntry>, failureMessage: String) {
+private fun rewriteKnownHostsFile(file: File, keep: List<KnownHostsEntry>, failureMessage: String) {
     val tmp = File.createTempFile("known_hosts", ".tmp", file.parentFile)
     tmp.bufferedWriter().use { w -> keep.forEach { w.write(it.line); w.newLine() } }
     if (!tmp.renameTo(file)) {
@@ -237,45 +251,28 @@ data class KnownHostRow(
     val marker: String?,
 )
 
-/**
- * [OpenSSHKnownHosts.HostEntry.getFingerprint] is MD5 in OpenSSH's own hex-pair shape, which
- * doesn't match the SHA-256/base64 grouping used everywhere else host keys are shown - so the key
- * is re-decoded from the line to get a [sha256Fingerprint] instead.
- */
+/** Every line with a key, as a row; comments and lines that don't parse aren't shown. */
 fun listKnownHosts(file: File): List<KnownHostRow> = synchronized(knownHostsLock) {
-    if (!file.exists()) return@synchronized emptyList()
-    OpenSSHKnownHosts(file).entries().mapNotNull { entry -> toRow(entry) }
-}
-
-private fun toRow(entry: KnownHostEntry): KnownHostRow? {
-    if (entry.type == KeyType.UNKNOWN) return null
-    val tokens = entry.line.trim().split(Regex("\\s+"))
-    val marker = tokens.firstOrNull()?.takeIf { it == "@revoked" || it == "@cert-authority" }
-    var i = if (marker != null) 1 else 0
-    val host = tokens.getOrNull(i++) ?: return null
-    i++ // key type token; entry.type already has this
-    val keyBlob = tokens.getOrNull(i) ?: return null
-    val key = runCatching {
-        Buffer.PlainBuffer(Base64.getDecoder().decode(keyBlob)).readPublicKey()
-    }.getOrNull() ?: return null
-    val hostDisplay = if (host.startsWith("|1|")) "hashed host" else host
-    return KnownHostRow(
-        line = entry.line,
-        hostDisplay = hostDisplay,
-        keyType = entry.type.toString(),
-        fingerprint = sha256Fingerprint(key),
-        marker = marker,
-    )
+    readKnownHosts(file).mapNotNull { entry ->
+        val key = entry.key ?: return@mapNotNull null
+        KnownHostRow(
+            line = entry.line,
+            hostDisplay = if (entry.isHashed) "hashed host" else entry.hostPatterns.orEmpty(),
+            keyType = key.type,
+            fingerprint = key.sha256Fingerprint,
+            marker = entry.marker?.takeIf { it == MARKER_REVOKED || it == MARKER_CERT_AUTHORITY },
+        )
+    }
 }
 
 /**
- * [line] is [KnownHostRow.line]: the exact text sshj would write back, so the match is exact.
- * Returns `false` when nothing matched - a stale row a concurrent edit already removed - so the
- * caller can tell that apart from a write failure without catching an exception for the no-op case.
+ * [line] is [KnownHostRow.line], verbatim, so the match is exact. Returns `false` when nothing
+ * matched - a stale row a concurrent edit already removed - so the caller can tell that apart from a
+ * write failure without catching an exception for the no-op case.
  */
 fun removeKnownHost(file: File, line: String): Boolean {
     synchronized(knownHostsLock) {
-        val current = OpenSSHKnownHosts(file).entries()
+        val current = readKnownHosts(file)
         val toKeep = current.filterNot { it.line == line }
         if (toKeep.size == current.size) return false
         rewriteKnownHostsFile(file, toKeep, "Could not rewrite known_hosts to remove entry")

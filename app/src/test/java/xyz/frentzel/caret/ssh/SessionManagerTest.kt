@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.testing.testBackend
 import android.content.Context
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
@@ -11,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -72,7 +73,7 @@ private class FakeSshConnection(
     scope: CoroutineScope,
     context: Context,
     onDisconnected: (Boolean) -> Unit = {},
-) : SshConnection(scope, context, onDisconnected) {
+) : SshConnection(scope, context, testBackend, onDisconnected) {
     val connectGate = CompletableDeferred<Unit>()
 
     @Volatile
@@ -98,7 +99,7 @@ private class FakeSshConnection(
         port: Int,
         username: String,
         authMethod: AuthMethod,
-        hostKeyVerifier: HostKeyVerifier,
+        hostKeyVerifier: HostKeyCheck,
         cols: Int,
         rows: Int,
         resilientSession: Boolean,
@@ -132,6 +133,7 @@ class SessionManagerTest {
             HostVerificationGate(),
             KeyboardInteractiveGate(),
             NoopSessionAlerts(context, notices),
+            testBackend,
         )
     }
 
@@ -504,7 +506,7 @@ class SessionManagerTest {
     fun closeSession_completesAPendingKeyboardInteractivePrompt() {
         val tempDir = createTempDir()
         val gate = KeyboardInteractiveGate()
-        val provider = gate.newProvider()
+        val provider = gate.newPrompter()
         val kiSpec = spec().copy(authMethod = AuthMethod.KeyboardInteractive(provider))
 
         val context = FakeContext(tempDir)
@@ -514,6 +516,7 @@ class SessionManagerTest {
             HostVerificationGate(),
             gate,
             NoopSessionAlerts(context),
+            testBackend,
         )
         manager.connectionFactory = { id ->
             FakeSshConnection(
@@ -529,8 +532,8 @@ class SessionManagerTest {
         var promptAnswered = false
         val promptThread = Thread {
             promptAnswered = runBlocking {
-                // getResponse() blocks on the same deferred closeSession() must complete.
-                provider.getResponse("password:", false)
+                // respond() blocks on the same deferred closeSession() must complete.
+                provider.respond("", "", "password:", false)
                 true
             }
         }

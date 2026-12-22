@@ -4,8 +4,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.userauth.keyprovider.KeyProvider
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -98,13 +99,8 @@ internal fun hardwareKeyLevel(alias: String): HardwareKeyLevel? {
     }
 }
 
-internal fun keyProviderFor(authMethod: AuthMethod.HardwareKey): KeyProvider {
+internal fun signerFor(authMethod: AuthMethod.HardwareKey): SshSigner {
     val entry = keyStore().getEntry(authMethod.alias, null) as? KeyStore.PrivateKeyEntry
         ?: error("The hardware key \"${authMethod.label}\" is missing from this phone's Keystore. Delete it and generate a new one.")
-    val publicKey = entry.certificate.publicKey
-    return object : KeyProvider {
-        override fun getPrivate(): PrivateKey = entry.privateKey
-        override fun getPublic(): PublicKey = publicKey
-        override fun getType(): KeyType = KeyType.ECDSA256
-    }
+    return JcaSigner(entry.privateKey, SshPublicKey.of(entry.certificate.publicKey))
 }

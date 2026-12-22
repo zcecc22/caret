@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh.fido
 
-import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
+import xyz.frentzel.caret.testing.testBackend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.frentzel.caret.ssh.loadSecurityKey
+import xyz.frentzel.caret.ssh.port.DecodedKey
 
 class ResidentKeyImportTest {
     private val authenticator = SoftwareAuthenticator()
@@ -32,9 +32,9 @@ class ResidentKeyImportTest {
         val alice = found.getValue("ssh:/$SK_ED25519")
         assertEquals(ed.publicKeyLine("alice"), alice.publicKeyLine)
         assertEquals(ec.publicKeyLine("ssh:work"), found.getValue("ssh:work/$SK_ECDSA").publicKeyLine)
-        val private = loadSecurityKey(alice.privateKeyText, null, null).private as SecurityKeyPrivateKey
-        assertEquals((SK_FLAG_USER_PRESENCE or SK_FLAG_RESIDENT).toByte(), private.flags)
-        assertEquals(ed.id.toList(), private.keyHandle.toList())
+        val key = (testBackend.keyFormats.decode(alice.privateKeyText, null) as DecodedKey.SecurityKey).key
+        assertEquals(SK_FLAG_USER_PRESENCE or SK_FLAG_RESIDENT, key.flags)
+        assertEquals(ed.id.toList(), key.keyHandle.toList())
         assertEquals(1, screen!!.prompts.count { it is SecurityKeyPrompt.Pin })
     }
 

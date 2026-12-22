@@ -1,8 +1,11 @@
 package xyz.frentzel.caret.ssh.fido
 
-import com.hierynomus.sshj.userauth.fido.SecurityKeySignatureData
-import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
-import com.hierynomus.sshj.userauth.fido.SecurityKeySigningRequest
+import xyz.frentzel.caret.ssh.sign.Der
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.sign.sha256
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.ssh.wire.SshWireReader
+import xyz.frentzel.caret.ssh.wire.SshWireWriter
 
 /** OpenSSH's `SSH_SK_USER_PRESENCE_REQD`: the key wants a touch. */
 internal const val SK_FLAG_USER_PRESENCE = 0x01
@@ -18,9 +21,32 @@ private const val AUTH_DATA_FLAGS_OFFSET = 32
 private const val AUTH_DATA_MIN_LENGTH = 37
 
 /**
- * Signs for an `sk-*` key on a FIDO2 security key, through [gate]. sshj hands over the key handle,
- * the application (`ssh:` by default) and the data; this sends the data's SHA-256, the client-data
- * hash, as CTAP expects, and returns what the key reported.
+ * An `sk-*` key as its file describes it: the public key (which names the application, `ssh:`
+ * unless `-O application=`), the handle the security key finds its credential by, and the flags
+ * (touch, PIN, resident).
+ */
+class SkKey(val publicKey: SshPublicKey, keyHandle: ByteArray, val flags: Int) {
+    init {
+        require(publicKey.isSecurityKey && !publicKey.isCertificate) { "not a security key: ${publicKey.type}" }
+    }
+
+    private val handle = keyHandle.copyOf()
+
+    val keyHandle: ByteArray get() = handle.copyOf()
+
+    val application: String
+        get() = SshWireReader(publicKey.blob).run {
+            utf8()
+            if (publicKey.type == SK_ECDSA) string()
+            string()
+            utf8()
+        }
+}
+
+/**
+ * Signs as an `sk-*` key on a FIDO2 security key, through [gate]: sends the data's SHA-256, the
+ * client-data hash, as CTAP expects, and builds the OpenSSH signature from what the key reports
+ * (signature, flags, counter).
  *
  * The PIN is asked for when the key file says verify-required, and also when the key turns out to
  * need one (see [wantsPin]). It's never kept: each signature asks again.
@@ -29,22 +55,31 @@ class FidoSigner(
     private val gate: SecurityKeyGate,
     private val label: String,
     private val owner: Any,
-) : SecurityKeySigner {
-    override fun sign(request: SecurityKeySigningRequest): SecurityKeySignatureData =
-        gate.withAuthenticator(owner, label) { authenticator -> sign(authenticator, request) }
+    private val key: SkKey,
+) : SshSigner {
+    override val publicKey: SshPublicKey get() = key.publicKey
 
-    private fun sign(authenticator: Authenticator, request: SecurityKeySigningRequest): SecurityKeySignatureData {
-        val flags = request.minFlags.toInt()
+    override val algorithms: List<String> = listOf(key.publicKey.type)
+
+    override fun sign(algorithm: String, data: ByteArray): ByteArray {
+        require(algorithm == key.publicKey.type) { "${key.publicKey.type} cannot sign $algorithm" }
+        val result = gate.withAuthenticator(owner, label) { authenticator -> sign(authenticator, sha256(data)) }
+        val signature = if (algorithm == SK_ECDSA) Der.toSshEcdsa(result.signature) else result.signature
+        return SshWireWriter().string(algorithm).string(signature).byte(result.flags).uint32(result.counter).bytes()
+    }
+
+    private fun sign(authenticator: Authenticator, clientDataHash: ByteArray): SkSignature {
+        val flags = key.flags
         val userPresence = flags and SK_FLAG_USER_PRESENCE != 0
         var pinToken: PinToken? =
-            if (flags and SK_FLAG_USER_VERIFICATION != 0) pinToken(authenticator, request.application) else null
+            if (flags and SK_FLAG_USER_VERIFICATION != 0) pinToken(authenticator) else null
         try {
             val assertion = try {
-                authenticator.assert(request, userPresence, pinToken)
+                authenticator.assert(clientDataHash, userPresence, pinToken)
             } catch (e: FidoException) {
                 if (pinToken != null || !wantsPin(e, flags, authenticator)) throw e
-                pinToken = pinToken(authenticator, request.application)
-                authenticator.assert(request, userPresence, pinToken)
+                pinToken = pinToken(authenticator)
+                authenticator.assert(clientDataHash, userPresence, pinToken)
             }
             return signatureData(assertion)
         } catch (e: FidoException) {
@@ -64,11 +99,11 @@ class FidoSigner(
         e.code == FidoException.PIN_REQUIRED ||
             (e.code == FidoException.NO_CREDENTIALS && flags and SK_FLAG_RESIDENT != 0 && authenticator.pinIsSet)
 
-    private fun Authenticator.assert(request: SecurityKeySigningRequest, userPresence: Boolean, pinToken: PinToken?) =
-        getAssertion(request.application, request.challenge, request.keyHandle, userPresence, pinToken)
+    private fun Authenticator.assert(clientDataHash: ByteArray, userPresence: Boolean, pinToken: PinToken?) =
+        getAssertion(key.application, clientDataHash, key.keyHandle, userPresence, pinToken)
 
-    private fun pinToken(authenticator: Authenticator, rpId: String): PinToken =
-        obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_GET_ASSERTION, rpId)
+    private fun pinToken(authenticator: Authenticator): PinToken =
+        obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_GET_ASSERTION, key.application)
 }
 
 /**
@@ -101,14 +136,17 @@ internal fun obtainPinToken(
     }
 }
 
-internal fun signatureData(assertion: Assertion): SecurityKeySignatureData {
+/** What the security key reported: its flags, its signature counter, and the signature (DER for ECDSA). */
+internal class SkSignature(val flags: Int, val counter: Long, val signature: ByteArray)
+
+internal fun signatureData(assertion: Assertion): SkSignature {
     val data = assertion.authenticatorData
     if (data.size < AUTH_DATA_MIN_LENGTH) {
         throw SecurityKeyFailed("The security key returned a malformed answer (${data.size} bytes of authenticator data).")
     }
     var counter = 0L
     for (i in AUTH_DATA_FLAGS_OFFSET + 1 until AUTH_DATA_MIN_LENGTH) counter = (counter shl 8) or (data[i].toLong() and 0xFF)
-    return SecurityKeySignatureData(data[AUTH_DATA_FLAGS_OFFSET], counter, assertion.signature)
+    return SkSignature(data[AUTH_DATA_FLAGS_OFFSET].toInt() and 0xFF, counter, assertion.signature)
 }
 
 /** A CTAP status, in words for the connection error line. */

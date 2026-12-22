@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +18,8 @@ import xyz.frentzel.caret.testing.waitFor
 import java.util.concurrent.CountDownLatch
 
 /** [SessionManager] with real [SshConnection]s: tabs, drops, reconnects and closes against a real server. */
-class LiveServerSessionManagerTest {
+@RunWith(Parameterized::class)
+class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val main = MainDispatcherRule()
 
@@ -30,7 +34,7 @@ class LiveServerSessionManagerTest {
     private val trust = HostKeyAnswerer(gate) { !it.isMismatch || acceptChangedKeys }
     private val manager by lazy {
         val context = FakeContext(dir.root)
-        SessionManager(context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context))
+        SessionManager(context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), backend)
             .apply { reconnectInitialDelayMs = 20 }
     }
 

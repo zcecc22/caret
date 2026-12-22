@@ -4,9 +4,10 @@ import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.connection.channel.direct.DirectConnection
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.ssh.port.SshClient
+import xyz.frentzel.caret.ssh.port.SshTunnel
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
 
 /** In dial order, farthest from the target first. A bastion authenticates like any other host. */
 data class ProxyHop(
@@ -18,8 +19,8 @@ data class ProxyHop(
 
 /** Not the final hop, which the caller owns. Empty when no jump is configured. */
 class ProxyChainResources internal constructor(
-    private val clients: List<SSHClient>,
-    private val channels: List<DirectConnection>
+    private val clients: List<SshClient>,
+    private val channels: List<SshTunnel>
 ) {
     /**
      * Deepest hop first, the reverse of build order: a link further out is still carrying traffic for
@@ -28,13 +29,13 @@ class ProxyChainResources internal constructor(
      */
     fun disconnect() {
         for (i in channels.indices.reversed()) runCatching { channels[i].close() }
-        for (i in clients.indices.reversed()) runCatching { clients[i].disconnect() }
+        for (i in clients.indices.reversed()) runCatching { clients[i].close() }
     }
 }
 
 /**
- * sshj's own `SSHClient.connectVia(DirectConnection)` over a hand-rolled relay: each hop opens a
- * `direct-tcpip` channel through the previous hop's authenticated client, and [finalSsh] connects
+ * [SshClient.connectVia] over a hand-rolled relay: each hop opens a `direct-tcpip` channel
+ * ([SshClient.openTunnel]) through the previous hop's authenticated client, and [finalSsh] connects
  * the same way, so a chained connection is indistinguishable from a direct one afterwards.
  *
  * One [hostKeyVerifier] covers every hop including the target, so a bastion gets no relaxed policy.
@@ -48,16 +49,17 @@ class ProxyChainResources internal constructor(
  * chain and close the hop still logging in, which it could not otherwise reach.
  */
 internal fun connectChainAndAuthenticate(
-    finalSsh: SSHClient,
+    backend: SshBackend,
+    finalSsh: SshClient,
     hops: List<ProxyHop>,
     targetHost: String,
     targetPort: Int,
     targetUsername: String,
     targetAuthMethod: AuthMethod,
-    hostKeyVerifier: HostKeyVerifier,
+    hostKeyVerifier: HostKeyCheck,
     signOwner: Any = Any(),
     checkOpen: () -> Unit = {},
-    onHopClient: (SSHClient) -> Unit = {},
+    onHopClient: (SshClient) -> Unit = {},
 ): ProxyChainResources {
     val targetSign = SignTarget(signOwner, "$targetUsername@$targetHost:$targetPort")
     if (hops.isEmpty()) {
@@ -69,18 +71,19 @@ internal fun connectChainAndAuthenticate(
             targetUsername,
             targetAuthMethod,
             hostKeyVerifier,
-            targetSign
+            targetSign,
+            backend.keyFormats,
         )
         return ProxyChainResources(emptyList(), emptyList())
     }
-    val clients = mutableListOf<SSHClient>()
-    val channels = mutableListOf<DirectConnection>()
-    // Agent forwarding is attached to finalSsh alone, by the caller. Each hop is its own SSHClient
+    val clients = mutableListOf<SshClient>()
+    val channels = mutableListOf<SshTunnel>()
+    // Agent forwarding is attached to finalSsh alone, by the caller. Each hop is its own client
     // with its own key exchange, so a jump host sees neither a forwarded channel nor a signature.
     try {
-        var previous: SSHClient? = null
+        var previous: SshClient? = null
         for (hop in hops) {
-            val client = newSshClient()
+            val client = backend.newClient()
             // Registered before it connects: a hop that gets as far as TCP or KEX and then fails
             // (refused host key, rejected auth) must be torn down with the rest, not left open.
             clients += client
@@ -96,10 +99,11 @@ internal fun connectChainAndAuthenticate(
                     hop.username,
                     hop.authMethod,
                     hostKeyVerifier,
-                    hopSign
+                    hopSign,
+                    backend.keyFormats,
                 )
             } else {
-                val channel = prev.newDirectConnection(hop.hostname, hop.port)
+                val channel = prev.openTunnel(hop.hostname, hop.port)
                 channels += channel
                 connectViaAndAuthenticate(
                     client,
@@ -107,13 +111,14 @@ internal fun connectChainAndAuthenticate(
                     hop.username,
                     hop.authMethod,
                     hostKeyVerifier,
-                    hopSign
+                    hopSign,
+                    backend.keyFormats,
                 )
             }
             previous = client
         }
         checkOpen()
-        val finalChannel = previous!!.newDirectConnection(targetHost, targetPort)
+        val finalChannel = previous!!.openTunnel(targetHost, targetPort)
         channels += finalChannel
         connectViaAndAuthenticate(
             finalSsh,
@@ -121,12 +126,13 @@ internal fun connectChainAndAuthenticate(
             targetUsername,
             targetAuthMethod,
             hostKeyVerifier,
-            targetSign
+            targetSign,
+            backend.keyFormats,
         )
         return ProxyChainResources(clients, channels)
     } catch (e: Exception) {
         for (i in channels.indices.reversed()) runCatching { channels[i].close() }
-        for (i in clients.indices.reversed()) runCatching { clients[i].disconnect() }
+        for (i in clients.indices.reversed()) runCatching { clients[i].close() }
         throw e
     }
 }

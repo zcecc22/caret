@@ -17,6 +17,8 @@ import xyz.frentzel.caret.ssh.RemoteExec
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.ssh.sshj.SshjBackend
 
 /**
  * The app's object graph, wired by hand: one instance of each, created on first use. Owned by
@@ -26,6 +28,9 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     private val database by lazy { CaretDatabase(appContext) }
+
+    /** The SSH library. Switching libraries is a new backend and this line. */
+    val sshBackend: SshBackend = SshjBackend
 
     val hostDao: HostDao get() = database.hostDao
     val groupDao: GroupDao get() = database.groupDao
@@ -43,10 +48,10 @@ class AppContainer(context: Context) {
     val credentialVault by lazy {
         CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate)
     }
-    val remoteExec by lazy { RemoteExec(appContext, hostVerificationGate, keyboardInteractiveGate) }
+    val remoteExec by lazy { RemoteExec(appContext, sshBackend, hostVerificationGate, keyboardInteractiveGate) }
     val keyEnrolment by lazy { KeyEnrolment(remoteExec) }
     val sessionManager by lazy {
-        SessionManager(appContext, hostDao, hostVerificationGate, keyboardInteractiveGate, sessionAlerts)
+        SessionManager(appContext, hostDao, hostVerificationGate, keyboardInteractiveGate, sessionAlerts, sshBackend)
     }
 }
 

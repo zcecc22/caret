@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.transport.TransportException
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
+import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +16,8 @@ import xyz.frentzel.caret.testing.verifierIn
 import java.io.File
 
 /** Trust on first use and the changed-key block, against a server whose host key the test controls. */
-class LiveServerHostKeyTest {
+@RunWith(Parameterized::class)
+class LiveServerHostKeyTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val server = TestSshServer()
 
@@ -26,17 +30,17 @@ class LiveServerHostKeyTest {
     /** Connects once with the user answering [decide]; returns what they were asked and whether it worked. */
     private fun attempt(decide: (HostVerificationRequest) -> Boolean): Pair<List<HostVerificationRequest>, Throwable?> {
         server.passwords["alice"] = "hunter2"
-        val ssh = newSshClient()
+        val ssh = backend.newClient()
         val verifier = verifierIn(dir.root, gate)
         return HostKeyAnswerer(gate, decide).use { answerer ->
             val error = runCatching {
                 connectAndAuthenticate(
                     ssh, "127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"),
-                    verifier, SignTarget(Any(), "test"),
+                    verifier, SignTarget(Any(), "test"), backend.keyFormats,
                 )
             }.exceptionOrNull()
             verifier.cancel()
-            runCatching { ssh.disconnect() }
+            runCatching { ssh.close() }
             answerer.seen.toList() to error
         }
     }
@@ -59,7 +63,7 @@ class LiveServerHostKeyTest {
     fun `refusing an unknown key fails the connection and trusts nothing`() {
         val (asked, error) = attempt { false }
         assertEquals(1, asked.size)
-        assertTrue("$error", error is TransportException)
+        assertTrue("$error", error is SshHostKeyRejected)
         assertFalse(knownHosts.exists() && knownHosts.readText().isNotBlank())
     }
 
@@ -73,7 +77,7 @@ class LiveServerHostKeyTest {
         assertEquals(1, asked.size)
         assertTrue(asked[0].isMismatch)
         assertEquals(sha256Fingerprint(server.hostKey.public), asked[0].fingerprint)
-        assertTrue("$error", error is TransportException)
+        assertTrue("$error", error is SshHostKeyRejected)
         assertEquals(oldLine, knownHosts.readText())
 
         val (askedAgain, errorAgain) = attempt { true }
@@ -87,12 +91,12 @@ class LiveServerHostKeyTest {
     fun `a closed attempt cancels its pending dialog as a refusal`() {
         server.passwords["alice"] = "hunter2"
         val verifier = verifierIn(dir.root, gate)
-        val ssh = newSshClient()
+        val ssh = backend.newClient()
         val worker = Thread {
             runCatching {
                 connectAndAuthenticate(
                     ssh, "127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"),
-                    verifier, SignTarget(Any(), "test"),
+                    verifier, SignTarget(Any(), "test"), backend.keyFormats,
                 )
             }
         }
@@ -103,6 +107,6 @@ class LiveServerHostKeyTest {
         assertFalse(worker.isAlive)
         assertFalse(ssh.isAuthenticated)
         assertTrue(gate.pending.value.isEmpty())
-        runCatching { ssh.disconnect() }
+        runCatching { ssh.close() }
     }
 }

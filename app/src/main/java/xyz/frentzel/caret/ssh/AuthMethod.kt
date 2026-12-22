@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.userauth.method.ChallengeResponseProvider
+import xyz.frentzel.caret.ssh.port.Prompter
 
 sealed class AuthMethod {
     data class Password(val password: String) : AuthMethod()
@@ -11,7 +11,7 @@ sealed class AuthMethod {
         /** The `-cert.pub` text alongside this key, if any - see `SshAuth.authenticate`. */
         val certificate: String? = null,
         val signApproval: SignApproval? = null,
-        /** Set for an `sk-*` key: its signatures come from the security key, see [loadSecurityKey]. */
+        /** Set for an `sk-*` key: its signatures come from the security key, see [xyz.frentzel.caret.ssh.fido.FidoSigner]. */
         val securityKey: SecurityKeyAccess? = null,
     ) : AuthMethod()
 
@@ -21,5 +21,5 @@ sealed class AuthMethod {
         val signApproval: SignApproval? = null,
     ) : AuthMethod()
 
-    data class KeyboardInteractive(val provider: ChallengeResponseProvider) : AuthMethod()
+    data class KeyboardInteractive(val prompter: Prompter) : AuthMethod()
 }

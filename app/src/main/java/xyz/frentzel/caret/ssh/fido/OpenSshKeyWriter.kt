@@ -1,11 +1,13 @@
 package xyz.frentzel.caret.ssh.fido
 
-import java.io.ByteArrayOutputStream
+import xyz.frentzel.caret.ssh.wire.SK_ECDSA_NISTP256
+import xyz.frentzel.caret.ssh.wire.SK_SSH_ED25519
+import xyz.frentzel.caret.ssh.wire.SshWireWriter
 import java.security.SecureRandom
 import java.util.Base64
 
-internal const val SK_ED25519 = "sk-ssh-ed25519@openssh.com"
-internal const val SK_ECDSA = "sk-ecdsa-sha2-nistp256@openssh.com"
+internal const val SK_ED25519 = SK_SSH_ED25519
+internal const val SK_ECDSA = SK_ECDSA_NISTP256
 private const val NISTP256 = "nistp256"
 
 private const val MAGIC = "openssh-key-v1\u0000"
@@ -24,12 +26,12 @@ internal class SkPublicKey(val type: String, val point: ByteArray, val applicati
     }
 
     /** The SSH wire encoding: what goes in `authorized_keys`, base64. */
-    fun blob(): ByteArray = SshWriter().apply { putKeyFields() }.bytes()
+    fun blob(): ByteArray = SshWireWriter().apply { putKeyFields() }.bytes()
 
     fun publicKeyLine(comment: String): String =
         "$type ${Base64.getEncoder().encodeToString(blob())}" + if (comment.isEmpty()) "" else " $comment"
 
-    fun SshWriter.putKeyFields() {
+    fun SshWireWriter.putKeyFields() {
         string(type)
         if (type == SK_ECDSA) string(NISTP256)
         string(point)
@@ -51,7 +53,7 @@ internal fun writeSkPrivateKey(
     random: SecureRandom = SecureRandom(),
 ): String {
     val check = random.nextInt()
-    val private = SshWriter().apply {
+    val private = SshWireWriter().apply {
         uint32(check)
         uint32(check)
         with(key) { putKeyFields() }
@@ -62,7 +64,7 @@ internal fun writeSkPrivateKey(
         var pad = 1
         while (size % NONE_BLOCK_SIZE != 0) byte(pad++)
     }.bytes()
-    val file = SshWriter().apply {
+    val file = SshWireWriter().apply {
         raw(MAGIC.toByteArray(Charsets.US_ASCII))
         string("none")
         string("none")
@@ -73,27 +75,4 @@ internal fun writeSkPrivateKey(
     }.bytes()
     val base64 = Base64.getEncoder().encodeToString(file).chunked(PEM_LINE)
     return (listOf(PEM_BEGIN) + base64 + PEM_END).joinToString("\n", postfix = "\n")
-}
-
-/** RFC 4251 encoding, enough for key files. */
-internal class SshWriter {
-    private val out = ByteArrayOutputStream()
-    val size: Int get() = out.size()
-
-    fun raw(bytes: ByteArray) = out.write(bytes)
-
-    fun byte(value: Int) = out.write(value and 0xFF)
-
-    fun uint32(value: Int) {
-        for (shift in intArrayOf(24, 16, 8, 0)) out.write(value ushr shift and 0xFF)
-    }
-
-    fun string(bytes: ByteArray) {
-        uint32(bytes.size)
-        out.write(bytes)
-    }
-
-    fun string(text: String) = string(text.toByteArray(Charsets.UTF_8))
-
-    fun bytes(): ByteArray = out.toByteArray()
 }

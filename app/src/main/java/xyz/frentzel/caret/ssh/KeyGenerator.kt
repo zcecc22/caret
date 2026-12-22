@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.common.Buffer
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.ssh.wire.SshWireWriter
 import xyz.frentzel.caret.core.crypto.CryptoProviders
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
@@ -158,32 +159,32 @@ private val ED25519_X509_PREFIX =
 
 private fun opensshV1PrivateKeyPem(keyPair: KeyPair, comment: String): String {
     val (seed, rawPublic) = ed25519RawKeyMaterial(keyPair)
-    val publicKeyBlob = Buffer.PlainBuffer().putPublicKey(keyPair.public).compactData
+    val publicKeyBlob = SshPublicKey.of(keyPair.public).blob
 
     val checkint = SecureRandom().nextInt()
     val privateSection =
-        Buffer.PlainBuffer()
-            .putUInt32FromInt(checkint)
-            .putUInt32FromInt(checkint)
-            .putString("ssh-ed25519")
-            .putString(rawPublic)
-            .putString(seed + rawPublic)
-            .putString(comment)
-    val unpaddedLength = privateSection.compactData.size
+        SshWireWriter()
+            .uint32(checkint)
+            .uint32(checkint)
+            .string("ssh-ed25519")
+            .string(rawPublic)
+            .string(seed + rawPublic)
+            .string(comment)
+    val unpaddedLength = privateSection.size
     val paddingLength =
         (OPENSSH_V1_CIPHER_BLOCK_SIZE - unpaddedLength % OPENSSH_V1_CIPHER_BLOCK_SIZE) % OPENSSH_V1_CIPHER_BLOCK_SIZE
-    for (padByte in 1..paddingLength) privateSection.putByte(padByte.toByte())
+    for (padByte in 1..paddingLength) privateSection.byte(padByte)
 
     val outer =
-        Buffer.PlainBuffer()
-            .putRawBytes(OPENSSH_V1_AUTH_MAGIC)
-            .putString("none")
-            .putString("none")
-            .putString(ByteArray(0))
-            .putUInt32FromInt(1)
-            .putString(publicKeyBlob)
-            .putString(privateSection.compactData)
+        SshWireWriter()
+            .raw(OPENSSH_V1_AUTH_MAGIC)
+            .string("none")
+            .string("none")
+            .string(ByteArray(0))
+            .uint32(1)
+            .string(publicKeyBlob)
+            .string(privateSection.bytes())
 
-    val body = Base64.getEncoder().encodeToString(outer.compactData).chunked(70).joinToString("\n")
+    val body = Base64.getEncoder().encodeToString(outer.bytes()).chunked(70).joinToString("\n")
     return "-----BEGIN OPENSSH PRIVATE KEY-----\n$body\n-----END OPENSSH PRIVATE KEY-----\n"
 }

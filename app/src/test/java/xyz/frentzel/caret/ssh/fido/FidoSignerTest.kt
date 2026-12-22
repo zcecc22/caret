@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh.fido
 
-import com.hierynomus.sshj.userauth.fido.SecurityKeySigningRequest
+import xyz.frentzel.caret.ssh.sign.verifySshSignature
+import xyz.frentzel.caret.ssh.wire.SshWireReader
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,11 +22,18 @@ class FidoSignerTest {
         screen = SecurityKeyScreen(gate, key, pins.toList())
     }
 
-    private fun request(credential: SoftwareAuthenticator.Credential, flags: Int = credential.defaultFlags()) =
-        SecurityKeySigningRequest.forData(credential.type, credential.rpId, credential.id, "data".toByteArray(), flags.toByte())
+    /** The parts of an OpenSSH sk signature blob. */
+    private class Signed(val flags: Int, val counter: Long, val signature: ByteArray, val verifies: Boolean)
 
-    private fun sign(credential: SoftwareAuthenticator.Credential, flags: Int = credential.defaultFlags()) =
-        FidoSigner(gate, "laptop key", this).sign(request(credential, flags))
+    private fun sign(credential: SoftwareAuthenticator.Credential, flags: Int = credential.defaultFlags()): Signed {
+        val key = credential.skKey(flags)
+        val data = "data".toByteArray()
+        val blob = FidoSigner(gate, "laptop key", this, key).sign(credential.type, data)
+        val reader = SshWireReader(blob)
+        assertEquals(credential.type, reader.utf8())
+        val signature = reader.string()
+        return Signed(reader.byte(), reader.uint32(), signature, verifySshSignature(key.publicKey, data, blob))
+    }
 
     private fun failure(block: () -> Unit): Throwable = runCatching(block).exceptionOrNull() ?: error("no failure")
 
@@ -35,19 +43,24 @@ class FidoSignerTest {
         val credential = authenticator.create(SK_ED25519)
         val first = sign(credential)
         val second = sign(credential)
-        assertEquals(0x01.toByte(), first.flags)
+        assertEquals(0x01, first.flags)
         assertEquals(1L, first.counter)
         assertEquals(2L, second.counter)
         assertEquals(64, first.signature.size)
+        assertTrue(first.verifies && second.verifies)
         assertTrue(screen!!.prompts.none { it is SecurityKeyPrompt.Pin })
         assertEquals("each operation closes its connection", 2, authenticator.closes.get())
     }
 
     @Test
-    fun `an ECDSA key returns the DER signature the key made`() {
+    fun `an ECDSA key's DER signature becomes SSH's two mpints, and verifies`() {
         serve()
         val data = sign(authenticator.create(SK_ECDSA))
-        assertEquals(0x30.toByte(), data.signature[0])
+        val reader = SshWireReader(data.signature)
+        reader.mpint()
+        reader.mpint()
+        reader.requireEnd()
+        assertTrue(data.verifies)
     }
 
     @Test
@@ -55,7 +68,7 @@ class FidoSignerTest {
         serve("000000", "123456")
         val credential = authenticator.create(SK_ED25519, uvRequired = true)
         val data = sign(credential)
-        assertEquals(0x05.toByte(), data.flags)
+        assertEquals(0x05, data.flags)
         val pins = screen!!.prompts.filterIsInstance<SecurityKeyPrompt.Pin>()
         assertEquals(listOf(8 to false, 7 to true), pins.map { it.retries to it.wrong })
     }
@@ -65,7 +78,7 @@ class FidoSignerTest {
         serve("123456")
         val credential = authenticator.create(SK_ED25519, resident = true, uvRequired = true)
         val data = sign(credential)
-        assertEquals(0x05.toByte(), data.flags)
+        assertEquals(0x05, data.flags)
         assertEquals(1, authenticator.assertions.get())
     }
 
@@ -112,7 +125,7 @@ class FidoSignerTest {
         val quick = SecurityKeyGate(200)
         val screen = SecurityKeyScreen(quick, authenticator = null)
         try {
-            val e = failure { FidoSigner(quick, "k", this).sign(request(authenticator.create(SK_ED25519))) }
+            val e = failure { authenticator.create(SK_ED25519).let { FidoSigner(quick, "k", this, it.skKey()).sign(it.type, byteArrayOf(1)) } }
             assertEquals(SecurityKeyRefusal.TIMED_OUT, (e as SecurityKeyRefused).reason)
         } finally {
             screen.close()

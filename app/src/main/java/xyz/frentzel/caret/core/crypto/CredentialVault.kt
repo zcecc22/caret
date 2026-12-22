@@ -233,7 +233,7 @@ open class CredentialVault(
             }
 
             CredentialType.KEYBOARD_INTERACTIVE -> AuthMethod.KeyboardInteractive(
-                keyboardInteractiveGate.newProvider()
+                keyboardInteractiveGate.newPrompter()
             )
 
             CredentialType.HARDWARE_KEY ->

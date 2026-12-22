@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.testing.testBackend
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.userauth.keyprovider.KeyFormat
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
@@ -43,21 +44,21 @@ class KeyImportPuttyTest {
     fun ppkV2_unencrypted_yieldsTheSamePublicKeyAsTheKeyItself() {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 2)
 
-        assertEquals(expectedPublicKeyLine, publicKeyLineOf(ppk, null))
+        assertEquals(expectedPublicKeyLine, testBackend.keyFormats.publicKeyLineOf(ppk, null))
     }
 
     @Test
     fun ppkV2_encrypted_isDecryptedByTheHistoricalSha1KeyDerivation() {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 2, passphrase = passphrase)
 
-        assertEquals(expectedPublicKeyLine, publicKeyLineOf(ppk, passphrase))
+        assertEquals(expectedPublicKeyLine, testBackend.keyFormats.publicKeyLineOf(ppk, passphrase))
     }
 
     @Test
     fun ppkV3_unencrypted_yieldsTheSamePublicKeyAsTheKeyItself() {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 3)
 
-        assertEquals(expectedPublicKeyLine, publicKeyLineOf(ppk, null))
+        assertEquals(expectedPublicKeyLine, testBackend.keyFormats.publicKeyLineOf(ppk, null))
     }
 
     /**
@@ -70,7 +71,7 @@ class KeyImportPuttyTest {
     fun ppkV3_encrypted_isDecryptedByArgon2() {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 3, passphrase = passphrase)
 
-        assertEquals(expectedPublicKeyLine, publicKeyLineOf(ppk, passphrase))
+        assertEquals(expectedPublicKeyLine, testBackend.keyFormats.publicKeyLineOf(ppk, passphrase))
     }
 
     /**
@@ -83,7 +84,7 @@ class KeyImportPuttyTest {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 3, passphrase = passphrase)
 
         val thrown =
-            assertThrows(Exception::class.java) { publicKeyLineOf(ppk, "not-the-passphrase") }
+            assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf(ppk, "not-the-passphrase") }
 
         assertEquals("Invalid passphrase", thrown.message)
     }
@@ -96,7 +97,7 @@ class KeyImportPuttyTest {
     fun ppkV3_encrypted_withNoPassphraseAtAll_stillSaysInvalidPassphrase() {
         val ppk = PuttyKeyFixtures.ppk(keyPair, version = 3, passphrase = passphrase)
 
-        val thrown = assertThrows(Exception::class.java) { publicKeyLineOf(ppk, null) }
+        val thrown = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf(ppk, null) }
 
         assertEquals("Invalid passphrase", thrown.message)
     }

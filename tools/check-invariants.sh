@@ -34,3 +34,14 @@ if grep -rnE 'Color\(0x|android\.graphics\.Color\.[A-Z]+\b' app/src/main/java \
     echo "colour literal above: take it from ui/design/Selenized.kt" >&2
     exit 1
 fi
+
+# The SSH library sits behind ssh/port: only its backend, ssh/sshj/, names it (AppContainer picks
+# the backend). MINA SSHD is a test-only server and second backend.
+if grep -rnE '\b(net\.schmizz|com\.hierynomus)\.' app/src/main/java | grep -v '/ssh/sshj/'; then
+    echo "sshj above, outside ssh/sshj/: go through ssh/port" >&2
+    exit 1
+fi
+if grep -rn 'org\.apache\.sshd\.' app/src/main app/src/androidTest; then
+    echo "MINA SSHD above, outside the unit test sources: it is test-only" >&2
+    exit 1
+fi

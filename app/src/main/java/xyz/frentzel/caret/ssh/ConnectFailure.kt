@@ -1,31 +1,23 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.common.DisconnectReason
-import net.schmizz.sshj.transport.TransportException
-import net.schmizz.sshj.userauth.UserAuthException
 import xyz.frentzel.caret.ssh.fido.SecurityKeyFailed
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefusal
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
+import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
-private const val SSHJ_EXHAUSTED_MESSAGE = "Exhausted available authentication methods"
-
 /**
- * sshj reports a plain wrong password as "Exhausted available authentication methods", which
- * describes its own loop over candidate methods and so reads like a missing algorithm or provider.
- * That sent one debugging session after an imaginary R8 regression while the server's log had the
- * same event as `Failed password`.
+ * The message a failed connection shows. A rejected login ([SshAuthFailed.rejected]) gets plain
+ * words: the library's own reads like a missing algorithm or provider (sshj: "Exhausted available
+ * authentication methods"), which once sent a debugging session after an imaginary R8 regression
+ * while the server's log said `Failed password`. It claims only that the server rejected the
+ * attempt, and names the username as a suspect because a wrong one fails identically.
  *
- * Matching a library's literal string is fragile across upgrades, but it is tolerable here because
- * of how it breaks: a reworded sshj release stops matching and the original message reaches the
- * user, which is where this started. The replacement claims only what sshj actually reports, that
- * the server rejected the attempt, and offers the username as a suspect because a wrong one fails
- * identically.
- *
- * Everything else passes through. sshj's other failures already name their cause, and friendlier
- * phrasing would cost the diagnosis.
+ * Everything else passes through: the library's other failures already name their cause, and
+ * friendlier phrasing would cost the diagnosis.
  */
 internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): String {
     e.causes().filterIsInstance<SecurityKeyRefused>().firstOrNull()?.let {
@@ -49,7 +41,7 @@ private fun Throwable.causes(): Sequence<Throwable> = generateSequence(this) { i
 
 private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
     when {
-        e is UserAuthException && e.message == SSHJ_EXHAUSTED_MESSAGE ->
+        e is SshAuthFailed && e.rejected ->
             when (authMethod) {
                 is AuthMethod.Password -> "Authentication failed - the server rejected that username or password."
                 is AuthMethod.PrivateKey -> "Authentication failed - the server rejected that username or key."
@@ -78,9 +70,6 @@ internal fun Throwable.makesRetryPointless(): Boolean {
     return when (signRefusal()) {
         SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
         SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false
-        null -> generateSequence(this) { it.cause }.any {
-            it is UserAuthException ||
-                (it is TransportException && it.disconnectReason == DisconnectReason.HOST_KEY_NOT_VERIFIABLE)
-        }
+        null -> causes().any { it is SshAuthFailed || it is SshHostKeyRejected }
     }
 }

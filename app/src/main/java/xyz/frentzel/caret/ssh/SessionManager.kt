@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.SshBackend
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
@@ -85,6 +86,7 @@ class SessionManager(
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val sessionAlerts: SessionAlerts,
+    private val backend: SshBackend,
 ) {
     // Not tied to any Activity/Composition lifecycle; a coroutine launched here must keep running
     // (a reconnect backoff, a reader loop) regardless of what the UI is doing.
@@ -255,7 +257,7 @@ class SessionManager(
         securityKeysOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
         (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
             keyboardInteractiveGate.cancel(
-                it.provider
+                it.prompter
             )
         }
         publish()
@@ -270,6 +272,7 @@ class SessionManager(
         SshConnection(
             managerScope,
             context,
+            backend,
             onDisconnected = { clean -> handleDisconnected(id, clean) },
             onAgentForwardingRefused = { handleAgentForwardingRefused(id) },
         )
@@ -312,7 +315,7 @@ class SessionManager(
         // KeyboardInteractiveGate.label's doc.
         (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
             keyboardInteractiveGate.label(
-                it.provider,
+                it.prompter,
                 entry.label
             )
         }
@@ -371,7 +374,7 @@ class SessionManager(
             // KeyboardInteractiveGate's class doc.
             (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
                 keyboardInteractiveGate.cancel(
-                    it.provider
+                    it.prompter
                 )
             }
         }

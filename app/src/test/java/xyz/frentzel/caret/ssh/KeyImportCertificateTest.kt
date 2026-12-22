@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
-import com.hierynomus.sshj.userauth.certificate.Certificate
+import xyz.frentzel.caret.testing.testBackend
+import xyz.frentzel.caret.ssh.sign.verifySshSignature
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,36 +24,40 @@ import java.util.Base64
 class KeyImportCertificateTest {
 
     @Test
-    fun `a key plus a certificate for it yields a KeyProvider whose public key is a Certificate`() {
+    fun `a certificate is matched to its key by the key it certifies`() {
         val subject = generateKeyPair(GeneratedKeyAlgorithm.ECDSA_P256)
-        val ca = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-        val caPublicKeyLine = opensshPublicKeyLine(ca.public)
-
-        val certificateText = signCertificate(subject.publicKeyLine, caPublicKeyLine, ca.private)
-
-        val keyProvider = loadKeysWithCertificate(subject.privateKeyPem, certificateText, null)
-
-        assertTrue(keyProvider.public is Certificate<*>)
-    }
-
-    @Test
-    fun `AuthMethod PrivateKey with a certificate reaches loadKeysWithCertificate via the keyProviderFor seam`() {
-        val subject = generateKeyPair(GeneratedKeyAlgorithm.ECDSA_P256)
+        val other = generateKeyPair(GeneratedKeyAlgorithm.ECDSA_P256)
         val ca = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val certificateText = signCertificate(subject.publicKeyLine, opensshPublicKeyLine(ca.public), ca.private)
 
-        val keyProvider = keyProviderFor(AuthMethod.PrivateKey(subject.privateKeyPem, null, certificateText))
+        assertTrue(certificateMatchesKey(certificateText, subject.publicKeyLine))
+        assertFalse(certificateMatchesKey(certificateText, other.publicKeyLine))
+        assertFalse(certificateMatchesKey(subject.publicKeyLine, subject.publicKeyLine))
+    }
 
-        assertTrue(keyProvider.public is Certificate<*>)
+    @Test
+    fun `AuthMethod PrivateKey with a certificate offers the certificate and signs with the key`() {
+        for (algorithm in listOf(GeneratedKeyAlgorithm.ECDSA_P256, GeneratedKeyAlgorithm.ED25519)) {
+            val subject = generateKeyPair(algorithm)
+            val ca = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+            val certificateText = signCertificate(subject.publicKeyLine, opensshPublicKeyLine(ca.public), ca.private)
+
+            val signer = testBackend.keyFormats.signerFor(AuthMethod.PrivateKey(subject.privateKeyPem, null, certificateText))
+
+            assertTrue(signer.publicKey.isCertificate)
+            val data = "session".toByteArray()
+            val blob = signer.sign(signer.algorithms.first(), data)
+            assertTrue(algorithm.name, verifySshSignature(signer.publicKey, data, blob))
+        }
     }
 
     @Test
     fun `AuthMethod PrivateKey with no certificate yields the bare key`() {
         val subject = generateKeyPair(GeneratedKeyAlgorithm.ECDSA_P256)
 
-        val keyProvider = keyProviderFor(AuthMethod.PrivateKey(subject.privateKeyPem, null, null))
+        val signer = testBackend.keyFormats.signerFor(AuthMethod.PrivateKey(subject.privateKeyPem, null, null))
 
-        assertTrue(keyProvider.public !is Certificate<*>)
+        assertFalse(signer.publicKey.isCertificate)
     }
 
     @Test
@@ -77,24 +82,25 @@ class KeyImportCertificateTest {
         return remaining
     }
 
-    /** Builds and signs an `ecdsa-sha2-nistp256-cert-v01@openssh.com` user certificate for [subjectPublicKeyLine]. */
+    /** Builds and signs a `<type>-cert-v01@openssh.com` user certificate for [subjectPublicKeyLine]. */
     internal fun signCertificate(
         subjectPublicKeyLine: String,
         caPublicKeyLine: String,
         caPrivateKey: java.security.PrivateKey,
+        principals: List<String> = emptyList(),
     ): String {
-        val certType = "ecdsa-sha2-nistp256-cert-v01@openssh.com"
+        val certType = subjectPublicKeyLine.substringBefore(' ') + "-cert-v01@openssh.com"
         val caBlob = Base64.getDecoder().decode(caPublicKeyLine.split(" ")[1])
 
         val toBeSigned =
             Buffer.PlainBuffer()
                 .putString(certType)
                 .putBytes(ByteArray(16)) // nonce
-                .putRawBytes(contentAfterTypeString(subjectPublicKeyLine)) // curve name + point, verbatim
+                .putRawBytes(contentAfterTypeString(subjectPublicKeyLine)) // the key's fields, verbatim
                 .putUInt64(1L) // serial
                 .putUInt32(1L) // SSH_CERT_TYPE_USER
                 .putString("caret-test-cert") // key id
-                .putBytes(ByteArray(0)) // valid principals: empty = any
+                .putBytes(principals.fold(Buffer.PlainBuffer()) { b, p -> b.putString(p) }.compactData) // valid principals: empty = any
                 .putUInt64(0L) // valid after
                 .putUInt64(Long.MAX_VALUE) // valid before
                 .putBytes(ByteArray(0)) // critical options

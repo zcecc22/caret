@@ -1,8 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts.HostEntry
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts.Marker
+import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,9 +20,9 @@ class HostKeyRevokeTest {
 
     private class TestVerifier(file: File, gate: HostVerificationGate) :
         TofuKnownHostsVerifier(file, gate, 1L, "test") {
-        fun changed(hostname: String, key: PublicKey) = hostKeyChangedAction(hostname, key)
+        fun changed(hostname: String, key: PublicKey) = hostKeyChangedAction(hostname, SshPublicKey.of(key))
 
-        fun unverifiable(hostname: String, key: PublicKey) = hostKeyUnverifiableAction(hostname, key)
+        fun unverifiable(hostname: String, key: PublicKey) = hostKeyUnverifiableAction(hostname, SshPublicKey.of(key))
     }
 
     private fun rsaKey(): PublicKey =
@@ -49,8 +50,8 @@ class HostKeyRevokeTest {
         val oldKeyA = ed25519Key()
         val keyB = rsaKey()
         file.writeText(
-            HostEntry(null, "hosta", KeyType.ED25519, oldKeyA).line + "\n" +
-                HostEntry(null, "hostb", KeyType.RSA, keyB).line + "\n"
+            knownHostsLine(null, "hosta", oldKeyA) + "\n" +
+                knownHostsLine(null, "hostb", keyB) + "\n"
         )
 
         val newKeyA = ed25519Key()
@@ -58,9 +59,9 @@ class HostKeyRevokeTest {
         acceptOnBackgroundThread(gate) { TestVerifier(file, gate).changed("hosta", newKeyA) }
 
         val lines = file.readLines()
-        val oldLineA = HostEntry(null, "hosta", KeyType.ED25519, oldKeyA).line
-        val newLineA = HostEntry(null, "hosta", KeyType.ED25519, newKeyA).line
-        val lineB = HostEntry(null, "hostb", KeyType.RSA, keyB).line
+        val oldLineA = knownHostsLine(null, "hosta", oldKeyA)
+        val newLineA = knownHostsLine(null, "hosta", newKeyA)
+        val lineB = knownHostsLine(null, "hostb", keyB)
         assertFalse("superseded hosta entry must be gone", lines.contains(oldLineA))
         assertTrue("newly accepted hosta entry must be present", lines.contains(newLineA))
         assertTrue("hostb's entry must survive untouched", lines.contains(lineB))
@@ -72,8 +73,8 @@ class HostKeyRevokeTest {
         val oldEd25519 = ed25519Key()
         val rsaForSameHost = rsaKey()
         file.writeText(
-            HostEntry(null, "hosta", KeyType.ED25519, oldEd25519).line + "\n" +
-                HostEntry(null, "hosta", KeyType.RSA, rsaForSameHost).line + "\n"
+            knownHostsLine(null, "hosta", oldEd25519) + "\n" +
+                knownHostsLine(null, "hosta", rsaForSameHost) + "\n"
         )
 
         val newEd25519 = ed25519Key()
@@ -81,7 +82,7 @@ class HostKeyRevokeTest {
         acceptOnBackgroundThread(gate) { TestVerifier(file, gate).changed("hosta", newEd25519) }
 
         val lines = file.readLines()
-        val rsaLine = HostEntry(null, "hosta", KeyType.RSA, rsaForSameHost).line
+        val rsaLine = knownHostsLine(null, "hosta", rsaForSameHost)
         assertTrue("other key type for the same host must survive", lines.contains(rsaLine))
     }
 
@@ -94,7 +95,7 @@ class HostKeyRevokeTest {
     fun `a revoke on one verifier does not clobber an append made through another`() {
         val file = File.createTempFile("known_hosts", "").apply { deleteOnExit() }
         val hostBOldKey = ed25519Key()
-        file.writeText(HostEntry(null, "hostb", KeyType.ED25519, hostBOldKey).line + "\n")
+        file.writeText(knownHostsLine(null, "hostb", hostBOldKey) + "\n")
 
         val gateA = HostVerificationGate()
         val verifierA = TestVerifier(file, gateA)
@@ -108,7 +109,7 @@ class HostKeyRevokeTest {
         acceptOnBackgroundThread(gateB) { verifierB.changed("hostb", hostBNewKey) }
 
         val lines = file.readLines()
-        val hostALine = HostEntry(null, "hosta", KeyType.ED25519, hostAKey).line
+        val hostALine = knownHostsLine(null, "hosta", hostAKey)
         assertTrue("append made through verifier A must survive verifier B's revoke", lines.contains(hostALine))
     }
 
@@ -117,8 +118,8 @@ class HostKeyRevokeTest {
         val file = File.createTempFile("known_hosts", "").apply { deleteOnExit() }
         val revokedKey = ed25519Key()
         val plainKey = ed25519Key()
-        val revokedLine = HostEntry(Marker.REVOKED, "hosta", KeyType.ED25519, revokedKey).line
-        val plainLine = HostEntry(null, "hosta", KeyType.ED25519, plainKey).line
+        val revokedLine = knownHostsLine(MARKER_REVOKED, "hosta", revokedKey)
+        val plainLine = knownHostsLine(null, "hosta", plainKey)
         file.writeText(revokedLine + "\n" + plainLine + "\n")
 
         val newKey = ed25519Key()
@@ -138,7 +139,7 @@ class HostKeyRevokeTest {
      */
     private fun verifyWithTimeout(verifier: TestVerifier, hostname: String, key: PublicKey): Boolean {
         var result: Boolean? = null
-        val thread = Thread { result = verifier.verify(hostname, 22, key) }.apply { isDaemon = true }
+        val thread = Thread { result = verifier.verify(hostname, 22, SshPublicKey.of(key)) }.apply { isDaemon = true }
         thread.start()
         thread.join(5_000)
         check(!thread.isAlive) { "verify() blocked on an unexpected host-key prompt" }
@@ -149,7 +150,7 @@ class HostKeyRevokeTest {
     fun `after an accepted key change the same verifier stops accepting the old key and accepts the new one`() {
         val file = File.createTempFile("known_hosts", "").apply { deleteOnExit() }
         val oldKey = ed25519Key()
-        file.writeText(HostEntry(null, "hosta", KeyType.ED25519, oldKey).line + "\n")
+        file.writeText(knownHostsLine(null, "hosta", oldKey) + "\n")
 
         val newKey = ed25519Key()
         val gate = HostVerificationGate()
@@ -164,7 +165,7 @@ class HostKeyRevokeTest {
         // Pre-fix the stale entry stayed in `entries()` and the old key kept verifying silently.
         var oldKeyAccepted = true
         acceptOnBackgroundThread(gate, accept = false) {
-            oldKeyAccepted = verifier.verify("hosta", 22, oldKey)
+            oldKeyAccepted = verifier.verify("hosta", 22, SshPublicKey.of(oldKey))
         }
         assertFalse("the old key must no longer verify silently", oldKeyAccepted)
     }
@@ -201,7 +202,7 @@ class HostKeyRevokeTest {
         assertTrue("an accepted unknown host must return true", result == true)
         assertTrue(
             "must write known_hosts once accepted",
-            file.readText().contains(HostEntry(null, "hosta", KeyType.ED25519, key).line),
+            file.readText().contains(knownHostsLine(null, "hosta", key)),
         )
     }
 
@@ -234,7 +235,7 @@ class HostKeyRevokeTest {
     fun `a changed key is never accepted without an explicit decision`() {
         val file = File.createTempFile("known_hosts", "").apply { deleteOnExit() }
         val oldKey = ed25519Key()
-        file.writeText(HostEntry(null, "hosta", KeyType.ED25519, oldKey).line + "\n")
+        file.writeText(knownHostsLine(null, "hosta", oldKey) + "\n")
         val newKey = ed25519Key()
         val gate = HostVerificationGate()
         val verifier = TestVerifier(file, gate)
@@ -251,11 +252,11 @@ class HostKeyRevokeTest {
         val lines = file.readLines()
         assertTrue(
             "the superseded key must survive - nothing was ever accepted",
-            lines.contains(HostEntry(null, "hosta", KeyType.ED25519, oldKey).line),
+            lines.contains(knownHostsLine(null, "hosta", oldKey)),
         )
         assertFalse(
             "the new key must never be written",
-            lines.contains(HostEntry(null, "hosta", KeyType.ED25519, newKey).line),
+            lines.contains(knownHostsLine(null, "hosta", newKey)),
         )
     }
 }

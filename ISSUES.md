@@ -275,8 +275,125 @@ only) and slf4j-api. Versions as of 2026-12-21.
 - Note: done as scoped. Device: the launcher icon (adaptive and themed), the wordmark, the selected
   tab, and CTRL latched in the key row.
 
+## Tier 10: Caret's own SSH layer (sshj behind a port, MINA proving the swap)
+
+Goal: switching the SSH library is a new backend plus one line in `AppContainer`. Format and policy
+(wire codec, public keys, certificates, known_hosts, agent protocol, signing) are Caret's own,
+library-free code; only the transport, auth exchange, channels and private key file decoding sit
+behind `ssh/port`. sshj lives only in `ssh/sshj/`; a MINA client backend in the test sources runs
+the live-server tests too.
+
+### [x] T10.1 `ssh/wire`: public keys, certificates, public key lines
+- Depends: none
+- Scope: `SshWire` (reader/writer), `SshPublicKey` (blob, type, `toJca`, line, fingerprint),
+  `SshCertificate` (minimal parse). Replace every `Buffer`/`KeyType` use outside sshj
+  (`KeyImport`, `KeyGenerator`, `HostKeyVerifier`, `HardwareKey`, `AgentForwarding`,
+  `AddEditHostScreen`, `OpenSshKeyWriter`).
+- Acceptance: the gate passes; public key lines and fingerprints are byte-identical to before for
+  every key type (tested against sshj's encoding and `ssh-keygen`).
+- Note: done. `SshWire` (RFC 4251, mpint zero as the empty string), `SshPublicKey` (rsa, ecdsa
+  p256/384/521, ed25519, both sk types, certificates of each; full layout check), `SshCertificate`.
+  Key generation, key import lines, fingerprints, the Keys screen and the certificate picker use
+  them; the picker now matches a certificate to its key by the key it certifies, so it no longer
+  needs sshj or the private key's certificate load. Keys sshj produced cross the line through
+  `ssh/sshj/SshjKeys.kt`. `HostKeyVerifier` (T10.2), `AgentForwarding` and `HardwareKey` (T10.3)
+  still use sshj types. `SshPublicKeyTest` checks the encoding against sshj's and `ssh-keygen -l`.
+
+### [x] T10.2 `ssh/knownhosts`: own known_hosts
+- Depends: T10.1
+- Scope: parse and write known_hosts (plain, `[host]:port`, hashed `|1|`, `@revoked`,
+  `@cert-authority` kept but unused) under `TofuKnownHostsVerifier`, `listKnownHosts`,
+  `removeKnownHost`.
+- Acceptance: the gate passes; `KnownHostsStoreTest` and `HostKeyRevokeTest` pass unchanged; a file
+  hashed by `ssh-keygen -H` matches.
+- Note: done. `ssh/knownhosts/KnownHosts.kt` ports sshj's rules one for one (lowercased host,
+  `[host]:port` off port 22, comma lists with `!`, `*`/`?`, hashed `|1|`, a revoked key refused
+  outright, CA lines trusting certificates they signed, unparseable lines kept verbatim);
+  `TofuKnownHostsVerifier` is now a `ssh/port/HostKeyCheck` and reaches sshj through
+  `ssh/sshj/SshjHostKeyVerifier`. The two tests changed only in how they write fixture lines and
+  pass keys (`SshPublicKey`); their assertions are unchanged. `KnownHostsTest` adds patterns, broken
+  lines, markers and a file hashed by `ssh-keygen -H`. Device: a known host, a new host (TOFU) and
+  a changed key behave as before.
+
+### [x] T10.3 `ssh/sign` and `ssh/agent`: Caret's signers
+- Depends: T10.1
+- Scope: `SshSigner` with `JcaSigner`, `KeystoreSigner`, `FidoSigner` (whole sk blob),
+  `CertificateSigner`; the biometric gate and security-key binding as decorators; the agent
+  protocol on `SshWire` and `SshSigner`. sshj consumes signers through `SshjSigning`.
+- Acceptance: the gate passes; agent and login signatures verify for every key type.
+- Note: done. `ssh/sign/SshSigner.kt`: `JcaSigner` (software and Keystore keys alike: a
+  provider-less `Signature` picks AndroidKeyStore at `initSign`, so `KeystoreCapableEcdsaSignature`
+  is gone), `CertificateSigner`, `verifySshSignature`; `FidoSigner` builds the whole sk signature
+  from an `SkKey`; the biometric gate wraps any signer. The agent speaks `SshWire` and signs through
+  signers. sshj gets them via `ssh/sshj/SshjSigning.kt`: its own algorithm choice is kept, the
+  signature it creates asks the signer, and the key goes on the wire as Caret's exact blob. That
+  fixed two certificate bugs: sshj re-encoded a certificate from its parsed fields (not what the CA
+  signed, so every server rejected it), and dropped the certificate of an ed25519 key; the warning
+  about the latter in the host editor is gone. New: `SshSignerTest` (every algorithm, verified by
+  sshj and by Caret), a certificate login per key type against MINA, and against the real `sshd`
+  with certificates `ssh-keygen -s` made. Key files are decoded through `ssh/port/KeyFormats`
+  (`SshjKeyFormats`), pulled forward from T10.5. Device: log in with a Keystore key, a key with a
+  certificate, and a YubiKey; agent signing.
+
+### [x] T10.4 `ssh/port` and `ssh/sshj`: the client port
+- Depends: T10.3
+- Scope: `SshBackend`, `SshClient`, `SshTunnel`, `SshShell`, `SshExec`, `HostKeyCheck`,
+  `AgentHandler`, `Prompter`, neutral errors; `SshjBackend`. `SshConnection`, `RemoteExec`,
+  `ProxyChain`, `SshAuth`, `SessionManager`, `KeyboardInteractiveGate`, `ConnectFailure` move onto
+  it; `AppContainer` owns the backend.
+- Acceptance: the gate passes; no sshj import outside `ssh/sshj/` except key file decoding.
+- Note: done. `ssh/port/SshBackend.kt`: `SshBackend`, `SshClient` (connect, connectVia, the three
+  logins, banner, tunnel, shell with an optional `AgentHandler`, exec), `SshShell`, `SshExec`,
+  `SshTunnel`, `Prompter`, and the neutral `SshAuthFailed(rejected)` / `SshHostKeyRejected`, which
+  `ConnectFailure` matches instead of sshj types and its "Exhausted..." string (now read only inside
+  the backend). `ssh/sshj/SshjBackend.kt` implements it; the agent channel classes moved to
+  `ssh/sshj/SshjAgent.kt`. `AuthMethod.KeyboardInteractive` holds a `Prompter`. `AppContainer.sshBackend`
+  is the one place the library is named; `SessionManager`, `SshConnection`, `RemoteExec` and
+  `ProxyChain` get it passed in. Tests use `testing/testBackend`. Device: connect, ProxyJump, agent
+  forwarding (accepted and refused), keyboard-interactive, resizing, a host key prompt.
+
+### [x] T10.5 `KeyFormats`: private key files behind the port
+- Depends: T10.4
+- Scope: `KeyFormats.decode` / `isEncrypted`, `SshjKeyFormats`; `KeyImport`, `SecurityKeys`,
+  `CredentialVault`, `KeyImportError`, `CryptoProviders` stop importing sshj.
+- Acceptance: the gate passes; no sshj import outside `ssh/sshj/`.
+- Note: done. Every decode takes the backend's `KeyFormats` explicitly: `keyFormats.publicKeyLineOf`,
+  `.signerFor`, `.agentKeyFrom`, `.resolveAgentKeys`; the key screens get it as a parameter, the
+  connection code from its backend. sshj's `SecurityUtils` setup moved from `CryptoProviders` to
+  `ssh/sshj/SshjConfig.kt` (once, before sshj's first use; tested in `SshjConfigTest`), and the
+  sshj fallback in `sha256Fingerprint` is gone. `isEncrypted` wasn't needed: nothing asks before
+  decoding, a wrong or missing passphrase is `KeyDecryptionFailed`. Outside `ssh/sshj/`, only
+  `AppContainer` names sshj (`SshjBackend`). Device: import a key (plain, encrypted, PuTTY), and
+  agent forwarding with a stored key.
+
+### [x] T10.6 MINA test backend
+- Depends: T10.5
+- Scope: `MinaBackend`, `MinaClient`, `MinaKeyFormats` in the test sources (`sshd-putty` test-only);
+  the live-server and key format tests run on both backends; any MINA gap is a named skip.
+- Acceptance: the gate passes with both backends.
+- Note: done. `app/src/test/.../ssh/mina/`: `MinaBackend` (MINA's client; it signs through an
+  `SshAgent` over Caret's signer, serves agent channels to the `AgentHandler`, reaches the next
+  hop through a loopback relay, and reports a stream that ends without the server's EOF as a lost
+  connection) and `MinaKeyFormats` (MINA's readers plus `sshd-putty`; sk key files read by hand,
+  as MINA has no reader for them). `testing/EachBackend` runs the 8 live test classes and the new
+  `KeyFormatsContractTest` once per backend: 498 unit tests, one skipped, the agent refusal on MINA
+  (its client sends `auth-agent-req` without want-reply, so it never hears a refusal).
+
+### [x] T10.7 Close-out
+- Depends: T10.6
+- Scope: the import invariant in `tools/check-invariants.sh`, CLAUDE.md, README test paragraph,
+  release-build size check.
+- Acceptance: the gate and the release build pass.
+- Note: done. `tools/check-invariants.sh` refuses sshj outside `app/src/main/.../ssh/sshj/` and
+  MINA outside the unit test sources. CLAUDE.md describes `ssh/port`, `sshj`, `wire`,
+  `knownhosts`, `sign` and the two-backend tests; the README's testing paragraph and features say
+  the same (certificates for any key, Ed25519 included). Release build passes R8; the APK is
+  10,900,972 bytes, 16 KB over v0.3.2.
+
 ## Proposed commits
 Committed as:
+- `docs: credit Shellwave for the foundation, list what Caret improves, state AI assistance plainly`
+- `refactor(ssh): put the SSH library behind Caret's own port, with OpenSSH formats in Caret's code` (T10.1-T10.7)
 - `feat(ui): pink caret and a magenta accent for the wordmark, navigation and latched keys` (T9.1)
 - `feat(ssh): sign in with FIDO2 security keys over USB and NFC, load resident keys, forward them through the agent` (T8.1-T8.3, plus the CI flake fix in `TestSshServer.agentFor`)
 - `refactor: depend on the platform instead of Room, Hilt, biometric, icons and slf4j-android` (T7.1-T7.9)
@@ -286,4 +403,3 @@ Committed as:
 
 ## Open follow-ups (for the user)
 - `PRIVACY.md` has a generic contact; NOTICE names you as the copyright holder of the modifications.
-- Ed25519 keys with a certificate are not supported by sshj (the host editor warns).

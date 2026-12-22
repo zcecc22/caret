@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.userauth.UserAuthException
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +17,7 @@ class ConnectFailureTest {
     @Test
     fun exhaustedMethods_isRewritten() {
         val message = describeConnectFailure(
-            UserAuthException("Exhausted available authentication methods"),
+            SshAuthFailed("Exhausted available authentication methods", null, rejected = true),
             password
         )
 
@@ -33,9 +33,10 @@ class ConnectFailureTest {
 
     @Test
     fun signatureRefusal_beatsExhaustedMethods() {
-        val exhausted = UserAuthException(
+        val exhausted = SshAuthFailed(
             "Exhausted available authentication methods",
-            UserAuthException("no", SignatureRefused(SignRefusal.DECLINED)),
+            java.io.IOException("no", SignatureRefused(SignRefusal.DECLINED)),
+            rejected = true,
         )
 
         assertEquals("You refused the signature.", describeConnectFailure(exhausted, key))
@@ -43,7 +44,7 @@ class ConnectFailureTest {
 
     @Test
     fun exhaustedMethods_namesTheCredentialUsed() {
-        val exhausted = UserAuthException("Exhausted available authentication methods")
+        val exhausted = SshAuthFailed("Exhausted available authentication methods", null, rejected = true)
 
         assertTrue(describeConnectFailure(exhausted, key).contains("username or key"))
         assertTrue(describeConnectFailure(exhausted, password).contains("username or password"))
@@ -53,7 +54,7 @@ class ConnectFailureTest {
     @Test
     fun exhaustedMethods_doesNotBlameThePasswordAlone() {
         val message = describeConnectFailure(
-            UserAuthException("Exhausted available authentication methods"),
+            SshAuthFailed("Exhausted available authentication methods", null, rejected = true),
             password
         )
 
@@ -62,7 +63,7 @@ class ConnectFailureTest {
 
     @Test
     fun otherAuthFailures_passThroughVerbatim() {
-        val specific = UserAuthException("Could not decrypt the private key - wrong passphrase?")
+        val specific = SshAuthFailed("Could not decrypt the private key - wrong passphrase?", null, rejected = false)
 
         assertEquals(
             "Could not decrypt the private key - wrong passphrase?",
@@ -72,8 +73,8 @@ class ConnectFailureTest {
 
     /** An sshj upgrade that rewords the message degrades to today's behaviour rather than to a wrong claim. */
     @Test
-    fun anUnrecognisedAuthMessage_isNotRewritten() {
-        val rephrased = UserAuthException("No more authentication methods available")
+    fun aFailureTheServerDidNotReject_isNotRewritten() {
+        val rephrased = SshAuthFailed("No more authentication methods available", null, rejected = false)
 
         assertEquals(
             "No more authentication methods available",

@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity() {
                             )
                             // A key that cannot be unsealed costs the forwarding, never the connection.
                             val agentKeys = try {
-                                resolveAgentKeys(approvedKeys, credentialVault, this@MainActivity)
+                                appContainer.sshBackend.keyFormats.resolveAgentKeys(approvedKeys, credentialVault, this@MainActivity)
                             } catch (e: CancellationException) {
                                 // The screen went away mid-prompt: abandon the connect instead of
                                 // opening it without the keys the user approved.
@@ -660,6 +660,7 @@ class MainActivity : ComponentActivity() {
                                             hostDao = hostDao,
                                             groupDao = groupDao,
                                             credentialVault = credentialVault,
+                                            keyFormats = appContainer.sshBackend.keyFormats,
                                             credentialDao = credentialDao,
                                             keyEnrolment = keyEnrolment,
                                             onDone = { popBack() },
@@ -719,6 +720,7 @@ class MainActivity : ComponentActivity() {
                                         KeysScreen(
                                             credentialDao = credentialDao,
                                             credentialVault = credentialVault,
+                                            keyFormats = appContainer.sshBackend.keyFormats,
                                             hostDao = hostDao,
                                             biometricGate = biometricGate,
                                             securityKeyGate = securityKeyGate,

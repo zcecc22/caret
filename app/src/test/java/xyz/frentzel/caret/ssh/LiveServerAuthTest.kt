@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.userauth.UserAuthException
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,7 +19,8 @@ import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
 
 /** Every [AuthMethod] against a real SSH server, through the same connect-and-authenticate path the app uses. */
-class LiveServerAuthTest {
+@RunWith(Parameterized::class)
+class LiveServerAuthTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val server = TestSshServer()
 
@@ -25,11 +29,11 @@ class LiveServerAuthTest {
 
     private val hostGate = HostVerificationGate()
     private val trust = HostKeyAnswerer(hostGate)
-    private val client = newSshClient()
+    private val client = backend.newClient()
 
     @After
     fun tearDown() {
-        runCatching { client.disconnect() }
+        runCatching { client.close() }
         trust.close()
     }
 
@@ -41,7 +45,7 @@ class LiveServerAuthTest {
             username,
             auth,
             verifierIn(dir.root, hostGate),
-            SignTarget(Any(), "test"),
+            SignTarget(Any(), "test"), backend.keyFormats,
         )
 
     @Test
@@ -55,7 +59,7 @@ class LiveServerAuthTest {
     fun `a wrong password is rejected with the friendly message`() {
         server.passwords["alice"] = "hunter2"
         val error = runCatching { connect("alice", AuthMethod.Password("wrong")) }.exceptionOrNull()
-        assertTrue("$error", error is UserAuthException)
+        assertTrue("$error", error is SshAuthFailed)
         assertEquals(
             "Authentication failed - the server rejected that username or password.",
             describeConnectFailure(error!!, AuthMethod.Password("wrong")),
@@ -67,7 +71,7 @@ class LiveServerAuthTest {
         val failures = GeneratedKeyAlgorithm.entries.mapNotNull { algorithm ->
             val key = generateKeyPair(algorithm, "test")
             server.authorize(key.publicKeyLine)
-            val ssh = newSshClient()
+            val ssh = backend.newClient()
             try {
                 connectAndAuthenticate(
                     ssh,
@@ -76,23 +80,51 @@ class LiveServerAuthTest {
                     "alice",
                     AuthMethod.PrivateKey(key.privateKeyPem, null),
                     verifierIn(dir.root, hostGate),
-                    SignTarget(Any(), "test"),
+                    SignTarget(Any(), "test"), backend.keyFormats,
                 )
                 null
             } catch (e: Exception) {
                 "$algorithm: $e"
             } finally {
-                ssh.disconnect()
+                ssh.close()
             }
         }
         assertEquals(emptyList<String>(), failures)
     }
 
     @Test
+    fun `a certificate signs in for each key type, the bare key not being authorized`() {
+        val ca = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        server.trustedUserCas += ca.public
+        val failures = GeneratedKeyAlgorithm.entries.mapNotNull { algorithm ->
+            val key = generateKeyPair(algorithm, "test")
+            val certificate = KeyImportCertificateTest().signCertificate(key.publicKeyLine, opensshPublicKeyLine(ca.public), ca.private, listOf("alice"))
+            val ssh = backend.newClient()
+            try {
+                connectAndAuthenticate(
+                    ssh,
+                    "127.0.0.1",
+                    server.port,
+                    "alice",
+                    AuthMethod.PrivateKey(key.privateKeyPem, null, certificate),
+                    verifierIn(dir.root, hostGate),
+                    SignTarget(Any(), "test"), backend.keyFormats,
+                )
+                null
+            } catch (e: Exception) {
+                "$algorithm: $e"
+            } finally {
+                ssh.close()
+            }
+        }
+        assertEquals(server.offeredKeys.map { it.javaClass.simpleName + " " + it.algorithm }.toString(), emptyList<String>(), failures)
+    }
+
+    @Test
     fun `a key the server does not know is rejected`() {
         val key = generateKeyPair(GeneratedKeyAlgorithm.ED25519, "test")
         val error = runCatching { connect("alice", AuthMethod.PrivateKey(key.privateKeyPem, null)) }.exceptionOrNull()
-        assertTrue("$error", error is UserAuthException)
+        assertTrue("$error", error is SshAuthFailed)
     }
 
     @Test
@@ -100,7 +132,7 @@ class LiveServerAuthTest {
         server.keyboardInteractive = listOf(KiRound(listOf(KiPrompt("Verification code: ", false, "123456"))))
         val kiGate = KeyboardInteractiveGate()
         KiAnswerer(kiGate, mapOf("Verification code: " to "123456")).use { answerer ->
-            connect("alice", AuthMethod.KeyboardInteractive(kiGate.newProvider()))
+            connect("alice", AuthMethod.KeyboardInteractive(kiGate.newPrompter()))
             assertTrue(client.isAuthenticated)
             assertEquals(1, answerer.seen.size)
         }
@@ -115,7 +147,7 @@ class LiveServerAuthTest {
         )
         val kiGate = KeyboardInteractiveGate()
         KiAnswerer(kiGate, mapOf("Password: " to "hunter2", "Verification code: " to "123456")).use {
-            connect("alice", AuthMethod.KeyboardInteractive(kiGate.newProvider()))
+            connect("alice", AuthMethod.KeyboardInteractive(kiGate.newPrompter()))
             assertTrue(client.isAuthenticated)
         }
     }
@@ -125,9 +157,9 @@ class LiveServerAuthTest {
         server.keyboardInteractive = listOf(KiRound(listOf(KiPrompt("Verification code: ", false, "123456"))))
         val kiGate = KeyboardInteractiveGate()
         KiAnswerer(kiGate, mapOf("Verification code: " to "000000")).use {
-            val auth = AuthMethod.KeyboardInteractive(kiGate.newProvider())
+            val auth = AuthMethod.KeyboardInteractive(kiGate.newPrompter())
             val error = runCatching { connect("alice", auth) }.exceptionOrNull()
-            assertTrue("$error", error is UserAuthException)
+            assertTrue("$error", error is SshAuthFailed)
             assertEquals(
                 "Authentication failed - the server rejected that response.",
                 describeConnectFailure(error!!, auth),
@@ -140,7 +172,7 @@ class LiveServerAuthTest {
         server.passwords["alice"] = "hunter2"
         server.setBanner("Authorised use only\n")
         connect("alice", AuthMethod.Password("hunter2"))
-        waitFor(message = "no banner") { client.userAuth.banner?.isNotEmpty() == true }
-        assertEquals("Authorised use only\r\n", bannerForTerminal(client.userAuth.banner))
+        waitFor(message = "no banner") { client.banner.isNotEmpty() }
+        assertEquals("Authorised use only\r\n", bannerForTerminal(client.banner))
     }
 }

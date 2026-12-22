@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.userauth.UserAuthException
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,7 +16,8 @@ import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
 
 /** ProxyJump chains through real servers: each hop authenticates for real and forwards `direct-tcpip`. */
-class LiveServerProxyJumpTest {
+@RunWith(Parameterized::class)
+class LiveServerProxyJumpTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val outer = TestSshServer()
 
@@ -28,11 +32,11 @@ class LiveServerProxyJumpTest {
 
     private val gate = HostVerificationGate()
     private val trust = HostKeyAnswerer(gate)
-    private val finalSsh = newSshClient()
+    private val finalSsh = backend.newClient()
 
     @After
     fun tearDown() {
-        runCatching { finalSsh.disconnect() }
+        runCatching { finalSsh.close() }
         trust.close()
     }
 
@@ -41,7 +45,7 @@ class LiveServerProxyJumpTest {
 
     private fun chain(hops: List<ProxyHop>, targetPassword: String = "pw-carol") =
         connectChainAndAuthenticate(
-            finalSsh, hops, "127.0.0.1", target.port, "carol",
+            backend, finalSsh, hops, "127.0.0.1", target.port, "carol",
             AuthMethod.Password(targetPassword), verifierIn(dir.root, gate),
         )
 
@@ -55,7 +59,7 @@ class LiveServerProxyJumpTest {
             setOf(outer.port, target.port).map { "[127.0.0.1]:$it" }.toSet(),
             trust.seen.map { it.hostname }.toSet(),
         )
-        finalSsh.disconnect()
+        finalSsh.close()
         resources.disconnect()
         waitFor(message = "jump session left open") { outer.openSessions == 0 && target.openSessions == 0 }
     }
@@ -69,7 +73,7 @@ class LiveServerProxyJumpTest {
         assertTrue(finalSsh.isAuthenticated)
         assertEquals(1, outer.openSessions)
         assertEquals(1, inner.openSessions)
-        finalSsh.disconnect()
+        finalSsh.close()
         resources.disconnect()
         waitFor(message = "hops left open") { outer.openSessions + inner.openSessions + target.openSessions == 0 }
     }
@@ -80,8 +84,8 @@ class LiveServerProxyJumpTest {
         inner.passwords["bob"] = "pw-bob"
         target.passwords["carol"] = "pw-carol"
         val error = runCatching { chain(listOf(hop(outer, "alice"), hop(inner, "bob")), "wrong") }.exceptionOrNull()
-        assertTrue("$error", error is UserAuthException)
-        finalSsh.disconnect()
+        assertTrue("$error", error is SshAuthFailed)
+        finalSsh.close()
         waitFor(message = "hops left open") { outer.openSessions + inner.openSessions + target.openSessions == 0 }
     }
 
@@ -90,7 +94,7 @@ class LiveServerProxyJumpTest {
         outer.passwords["alice"] = "other"
         target.passwords["carol"] = "pw-carol"
         val error = runCatching { chain(listOf(hop(outer, "alice"))) }.exceptionOrNull()
-        assertTrue("$error", error is UserAuthException)
+        assertTrue("$error", error is SshAuthFailed)
         assertEquals(0, target.passwordChecks.get())
         waitFor(message = "jump session left open") { outer.openSessions == 0 }
     }

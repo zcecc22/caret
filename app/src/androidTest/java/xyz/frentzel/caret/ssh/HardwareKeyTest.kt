@@ -4,7 +4,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.schmizz.sshj.common.Buffer
-import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.SignatureECDSA
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,21 +47,19 @@ class HardwareKeyTest {
     }
 
     @Test
-    fun keyProvider_signsAndVerifies() {
+    fun signer_signsAndVerifies() {
         createKey()
-        val provider = keyProviderFor(AuthMethod.HardwareKey(alias, "test"))
-        assertEquals(KeyType.ECDSA256, provider.type)
+        val signer = signerFor(AuthMethod.HardwareKey(alias, "test"))
+        assertEquals("ecdsa-sha2-nistp256", signer.publicKey.type)
         val message = "payload".toByteArray()
 
-        val signer = KeystoreCapableEcdsaSignature()
-        signer.initSign(provider.private)
-        signer.update(message)
-        val blob = Buffer.PlainBuffer().putString(signer.signatureName).putString(signer.encode(signer.sign())).compactData
+        val blob = signer.sign("ecdsa-sha2-nistp256", message)
 
         val verifier = SignatureECDSA("SHA256withECDSA", "ecdsa-sha2-nistp256")
-        verifier.initVerify(provider.public)
+        verifier.initVerify(Buffer.PlainBuffer(signer.publicKey.blob).readPublicKey())
         verifier.update(message)
         assertTrue(verifier.verify(blob))
+        assertTrue(xyz.frentzel.caret.ssh.sign.verifySshSignature(signer.publicKey, message, blob))
     }
 
     @Test
@@ -101,7 +98,7 @@ class HardwareKeyTest {
     @Test
     fun missingAlias_namesTheKey() {
         val thrown = assertThrows(IllegalStateException::class.java) {
-            keyProviderFor(AuthMethod.HardwareKey("ssh_hw_gone", "laptop key"))
+            signerFor(AuthMethod.HardwareKey("ssh_hw_gone", "laptop key"))
         }
         assertTrue(thrown.message, thrown.message!!.contains("\"laptop key\""))
         assertTrue(thrown.message, thrown.message!!.contains("generate a new one"))

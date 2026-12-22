@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.userauth.UserAuthException
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,7 +20,8 @@ import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.verifierIn
 
 /** `sk-*` keys against a real server, signed by a software authenticator through the app's gate and signer. */
-class LiveServerSecurityKeyTest {
+@RunWith(Parameterized::class)
+class LiveServerSecurityKeyTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val server = TestSshServer()
 
@@ -29,14 +33,14 @@ class LiveServerSecurityKeyTest {
 
     private val hostGate = HostVerificationGate()
     private val trust = HostKeyAnswerer(hostGate)
-    private val client = newSshClient()
+    private val client = backend.newClient()
     private val authenticator = SoftwareAuthenticator()
     private val gate = SecurityKeyGate(5_000)
     private var screen: SecurityKeyScreen? = null
 
     @After
     fun tearDown() {
-        runCatching { client.disconnect() }
+        runCatching { client.close() }
         trust.close()
         screen?.close()
     }
@@ -49,7 +53,7 @@ class LiveServerSecurityKeyTest {
         AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(gate, "yubikey"))
 
     private fun connect(auth: AuthMethod) =
-        connectAndAuthenticate(client, "127.0.0.1", server.port, "alice", auth, verifierIn(dir.root, hostGate), SignTarget(Any(), "test"))
+        connectAndAuthenticate(client, "127.0.0.1", server.port, "alice", auth, verifierIn(dir.root, hostGate), SignTarget(Any(), "test"), backend.keyFormats)
 
     @Test
     fun `an sk-ed25519 and an sk-ecdsa key both sign in`() {
@@ -57,12 +61,12 @@ class LiveServerSecurityKeyTest {
         for (type in listOf(SK_ED25519, SK_ECDSA)) {
             val credential = authenticator.create(type)
             server.authorize(credential.publicKeyLine())
-            val ssh = newSshClient()
+            val ssh = backend.newClient()
             try {
-                connectAndAuthenticate(ssh, "127.0.0.1", server.port, "alice", auth(credential), verifierIn(dir.root, hostGate), SignTarget(Any(), "t"))
+                connectAndAuthenticate(ssh, "127.0.0.1", server.port, "alice", auth(credential), verifierIn(dir.root, hostGate), SignTarget(Any(), "t"), backend.keyFormats)
                 assertTrue(type, ssh.isAuthenticated)
             } finally {
-                ssh.disconnect()
+                ssh.close()
             }
         }
     }
@@ -94,7 +98,7 @@ class LiveServerSecurityKeyTest {
         server.authorize(credential.publicKeyLine())
         val auth = auth(credential)
         val error = runCatching { connect(auth) }.exceptionOrNull()
-        assertTrue("$error", error is UserAuthException)
+        assertTrue("$error", error is SshAuthFailed)
         assertEquals("Signing in with the security key was cancelled.", describeConnectFailure(error!!, auth))
         assertTrue(error.makesRetryPointless())
     }
@@ -120,13 +124,14 @@ class LiveServerSecurityKeyTest {
         jump.authorize(jumpKey.publicKeyLine())
         server.authorize(targetKey.publicKeyLine())
         val resources = connectChainAndAuthenticate(
+            backend,
             client,
             listOf(ProxyHop("127.0.0.1", jump.port, "bob", auth(jumpKey))),
             "127.0.0.1", server.port, "alice", auth(targetKey), verifierIn(dir.root, hostGate),
         )
         assertTrue(client.isAuthenticated)
         assertEquals(2, authenticator.assertions.get())
-        client.disconnect()
+        client.close()
         resources.disconnect()
     }
 }

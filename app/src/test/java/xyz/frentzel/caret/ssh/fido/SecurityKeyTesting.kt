@@ -64,6 +64,9 @@ class SoftwareAuthenticator(
         /** The private key file, as ssh-keygen would write it for this credential. */
         fun keyFile(flags: Int = defaultFlags()): String = writeSkPrivateKey(publicKey(), flags, id, "test")
 
+        fun skKey(flags: Int = defaultFlags()): SkKey =
+            SkKey(checkNotNull(xyz.frentzel.caret.ssh.wire.SshPublicKey.fromLine(publicKeyLine())), id, flags)
+
         fun defaultFlags(): Int =
             SK_FLAG_USER_PRESENCE or
                 (if (uvRequired && !resident) SK_FLAG_USER_VERIFICATION else 0) or

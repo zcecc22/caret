@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.testing.testBackend
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class AgentKeyResolutionTest {
             ca.private,
         )
 
-        val key = agentKeyFrom(AuthMethod.PrivateKey(generated.privateKeyPem, null, certificate), "laptop")
+        val key = testBackend.keyFormats.agentKeyFrom(AuthMethod.PrivateKey(generated.privateKeyPem, null, certificate), "laptop")
 
         val expected = Buffer.PlainBuffer().putPublicKey(parsePublicKeyLine(generated.publicKeyLine)!!).compactData
         assertArrayEquals(expected, key.blob)

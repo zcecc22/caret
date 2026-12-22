@@ -1,8 +1,9 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts.HostEntry
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts.Marker
+import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,11 +27,11 @@ class KnownHostsStoreTest {
         val caKey = rsaKey()
         val hashedKey = rsaKey()
 
-        val hostALine = HostEntry(null, "hosta", KeyType.RSA, hostAKey).line
-        val hostBLine = HostEntry(null, "hostb", KeyType.RSA, hostBKey).line
-        val revokedLine = HostEntry(Marker.REVOKED, "hostc", KeyType.RSA, revokedKey).line
-        val caLine = HostEntry(Marker.CA_CERT, "hostd", KeyType.RSA, caKey).line
-        val hashedLine = HostEntry(null, "|1|c2FsdA==|aGFzaA==", KeyType.RSA, hashedKey).line
+        val hostALine = knownHostsLine(null, "hosta", hostAKey)
+        val hostBLine = knownHostsLine(null, "hostb", hostBKey)
+        val revokedLine = knownHostsLine(MARKER_REVOKED, "hostc", revokedKey)
+        val caLine = knownHostsLine(MARKER_CERT_AUTHORITY, "hostd", caKey)
+        val hashedLine = knownHostsLine(null, "|1|c2FsdA==|aGFzaA==", hashedKey)
         file.writeText("$hostALine\n$hostBLine\n$revokedLine\n$caLine\n$hashedLine\n")
 
         val rows = listKnownHosts(file)
@@ -54,3 +55,7 @@ class KnownHostsStoreTest {
         assertNull(listKnownHosts(file).firstOrNull { it.hostDisplay == "hosta" })
     }
 }
+
+/** A known_hosts line in OpenSSH's shape, for test fixtures. */
+internal fun knownHostsLine(marker: String?, host: String, key: PublicKey): String =
+    KnownHostsEntry.of(marker, host, SshPublicKey.of(key)).line

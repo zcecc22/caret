@@ -204,6 +204,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.sshd.core)
+    testImplementation(libs.sshd.putty)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.kotlinx.coroutines.bom))
     testImplementation(libs.kotlinx.coroutines.test)

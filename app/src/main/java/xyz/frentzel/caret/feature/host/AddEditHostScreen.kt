@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.host
 
+import xyz.frentzel.caret.ssh.port.KeyFormats
 import android.content.ClipData
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
@@ -71,13 +72,12 @@ import xyz.frentzel.caret.feature.settings.SettingsRadioGroup
 import xyz.frentzel.caret.feature.settings.SettingsRow
 import xyz.frentzel.caret.feature.settings.SettingsSectionHeader
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
-import com.hierynomus.sshj.userauth.certificate.Certificate
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.GeneratedKey
 import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
 import xyz.frentzel.caret.ssh.KeyEnrolment
 import xyz.frentzel.caret.ssh.generateKeyPair
-import xyz.frentzel.caret.ssh.loadKeysWithCertificate
+import xyz.frentzel.caret.ssh.certificateMatchesKey
 import xyz.frentzel.caret.ssh.parsesAsCertificate
 import xyz.frentzel.caret.ssh.publicKeyComment
 import xyz.frentzel.caret.ssh.publicKeyLineOf
@@ -127,6 +127,7 @@ fun AddEditHostScreen(
     existing: HostEntity?,
     hostDao: HostDao,
     credentialVault: CredentialVault,
+    keyFormats: KeyFormats,
     credentialDao: CredentialDao,
     keyEnrolment: KeyEnrolment,
     groupDao: GroupDao,
@@ -179,7 +180,7 @@ fun AddEditHostScreen(
     var importedKeyError by remember { mutableStateOf<String?>(null) }
 
     fun parseImportedKey() =
-        runCatching { publicKeyLineOf(importedPem, importedPassphrase.ifBlank { null }) }
+        runCatching { keyFormats.publicKeyLineOf(importedPem, importedPassphrase.ifBlank { null }) }
 
     fun showParsedKey(result: Result<String>) {
         parsedPublicKey = result.getOrNull()
@@ -293,16 +294,12 @@ fun AddEditHostScreen(
                 if (stale()) return@launch
 
                 when {
-                    // Load key and certificate together the way SshAuth will; sshj does not check
-                    // they match, only that the pair loads. The standalone parse fallback exists
-                    // because sshj drops a certificate on an ed25519 key (see loadKeysWithCertificate).
+                    // The certificate names the key it certifies, so it is checked against the
+                    // imported key's public half. A key that doesn't parse yet falls back to a
+                    // standalone parse, matched for real at connect time.
                     importedPem.isNotBlank() && authKind != AuthKind.STORED_KEY -> {
                         val matches = runCatching {
-                            loadKeysWithCertificate(
-                                importedPem,
-                                text,
-                                importedPassphrase.ifBlank { null },
-                            ).public is Certificate<*>
+                            certificateMatchesKey(text, keyFormats.publicKeyLineOf(importedPem, importedPassphrase.ifBlank { null }))
                         }.getOrDefault(false)
                         if (matches || parsesAsCertificate(text)) {
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
@@ -311,10 +308,9 @@ fun AddEditHostScreen(
                         }
                     }
 
-                    // Editing, key unchanged: decrypt the stored PEM to validate against it. Either a
-                    // biometric-gated key that can't be unsealed right now, or the ed25519 key-match
-                    // limitation above, falls back to a standalone parse - the certificate/key match
-                    // is then only checked for real at connect time.
+                    // Editing, key unchanged: decrypt the stored PEM to validate against it. A
+                    // biometric-gated key that can't be unsealed right now falls back to a standalone
+                    // parse - the certificate/key match is then only checked for real at connect time.
                     keepExistingCredential || (authKind == AuthKind.STORED_KEY && storedKeyId != null) -> {
                         val keyId = (if (pickedFor == AuthKind.STORED_KEY) pickedKeyId else existing?.credentialId)
                             ?: return@launch
@@ -323,11 +319,7 @@ fun AddEditHostScreen(
                                 .getOrNull() as? AuthMethod.PrivateKey
                         if (stale()) return@launch
                         val matches = authMethod != null && runCatching {
-                            loadKeysWithCertificate(
-                                authMethod.privateKeyPem,
-                                text,
-                                authMethod.passphrase,
-                            ).public is Certificate<*>
+                            certificateMatchesKey(text, keyFormats.publicKeyLineOf(authMethod.privateKeyPem, authMethod.passphrase))
                         }.getOrDefault(false)
                         if (matches) {
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
@@ -377,15 +369,6 @@ fun AddEditHostScreen(
         }
         if (importedCertificate != null) {
             Text("Certificate loaded - offered instead of the bare key.", style = MaterialTheme.typography.bodySmall)
-            // sshj 0.40.0 can't attach a certificate to an ed25519 openssh-key-v1 PEM
-            // loaded from a string - see KeyImport.loadKeysWithCertificate's KDoc.
-            if (publicKeyLine?.startsWith("ssh-ed25519 ") == true) {
-                Text(
-                    "ed25519 keys can't carry a certificate in this app yet (a known sshj limitation) - it will be ignored.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 

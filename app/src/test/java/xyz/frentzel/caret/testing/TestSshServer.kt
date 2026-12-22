@@ -71,6 +71,12 @@ class TestSshServer : ExternalResource() {
     val passwords = java.util.concurrent.ConcurrentHashMap<String, String>()
     val authorizedKeys = CopyOnWriteArrayList<PublicKey>()
 
+    /** CA keys whose user certificates sign in, as `TrustedUserCAKeys` would list them. */
+    val trustedUserCas = CopyOnWriteArrayList<PublicKey>()
+
+    /** Every key a client offered, as the server parsed it. */
+    val offeredKeys = CopyOnWriteArrayList<PublicKey>()
+
     @Volatile
     var keyboardInteractive: List<KiRound>? = null
 
@@ -120,7 +126,14 @@ class TestSshServer : ExternalResource() {
                 passwords[user] == password
             }
             // By value: sshj and MINA load keys through different JCA providers, whose encodings differ.
-            setPublickeyAuthenticator { _, key, _ -> authorizedKeys.any { KeyUtils.compareKeys(it, key) } }
+            setPublickeyAuthenticator { _, key, _ ->
+                offeredKeys += key
+                if (key is org.apache.sshd.common.config.keys.OpenSshCertificate) {
+                    trustedUserCas.any { KeyUtils.compareKeys(it, key.caPubKey) }
+                } else {
+                    authorizedKeys.any { KeyUtils.compareKeys(it, key) }
+                }
+            }
             agentFactory = ProxyAgentFactory()
             forwardingFilter = ForwardingFilter.asForwardingFilter(
                 AgentForwardingFilter { _, _ -> allowAgent },

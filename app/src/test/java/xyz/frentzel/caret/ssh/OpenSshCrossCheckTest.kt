@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +23,8 @@ import xyz.frentzel.caret.testing.waitFor
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The client against real OpenSSH `sshd`: key login, exec, an interactive PTY and a jump host. */
-class OpenSshCrossCheckTest {
+@RunWith(Parameterized::class)
+class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val main = MainDispatcherRule()
 
@@ -46,7 +50,7 @@ class OpenSshCrossCheckTest {
     }
 
     private fun exec(command: String, hops: List<ProxyHop> = emptyList()) = runBlocking {
-        RemoteExec(FakeContext(dir.root), gate, KeyboardInteractiveGate())
+        RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate())
             .runCapture("test", "127.0.0.1", sshd.port, sshd.user, auth, command, hops)
     }
 
@@ -54,6 +58,22 @@ class OpenSshCrossCheckTest {
     fun `a generated key signs in and a command runs`() {
         sshd.authorize(key.publicKeyLine)
         assertEquals(CaptureResult("hi\n", "", false, false, 0, null), exec("echo hi"))
+    }
+
+    @Test
+    fun `certificates ssh-keygen made sign in for each key type, the bare key not being authorized`() {
+        val failures = GeneratedKeyAlgorithm.entries.mapNotNull { algorithm ->
+            val subject = generateKeyPair(algorithm, "test")
+            val certificate = sshd.signUserCertificate(subject.publicKeyLine, algorithm.name.lowercase())
+            val result = runBlocking {
+                RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate()).runCapture(
+                    "test", "127.0.0.1", sshd.port, sshd.user,
+                    AuthMethod.PrivateKey(subject.privateKeyPem, null, certificate), "echo hi", emptyList(),
+                )
+            }
+            if (result == CaptureResult("hi\n", "", false, false, 0, null)) null else "$algorithm: $result"
+        }
+        assertEquals(emptyList<String>(), failures)
     }
 
     @Test
@@ -69,7 +89,7 @@ class OpenSshCrossCheckTest {
                 sshd.authorize(credential.publicKeyLine())
                 val skAuth = AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey"))
                 val result = runBlocking {
-                    RemoteExec(FakeContext(dir.root), gate, KeyboardInteractiveGate())
+                    RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate())
                         .runCapture("test", "127.0.0.1", sshd.port, sshd.user, skAuth, "echo hi", emptyList())
                 }
                 assertEquals(credential.type, CaptureResult("hi\n", "", false, false, 0, null), result)
@@ -98,7 +118,7 @@ class OpenSshCrossCheckTest {
     fun `an interactive PTY session echoes input and ends cleanly on EOF`() = runBlocking {
         sshd.authorize(key.publicKeyLine)
         val ends = CopyOnWriteArrayList<Boolean>()
-        val connection = SshConnection(scope, FakeContext(dir.root), { ends += it })
+        val connection = SshConnection(scope, FakeContext(dir.root), backend, { ends += it })
         try {
             connection.connect(
                 "127.0.0.1", sshd.port, sshd.user, auth, verifierIn(dir.root, gate), cols = 80, rows = 24,

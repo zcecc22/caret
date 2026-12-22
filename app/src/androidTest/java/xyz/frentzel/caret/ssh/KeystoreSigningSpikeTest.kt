@@ -17,7 +17,7 @@ import java.security.spec.ECGenParameterSpec
 class KeystoreSigningSpikeTest {
 
     @Test
-    fun keystoreKey_signsThroughReplacementSignature_withBouncyCastleFirst() {
+    fun keystoreKey_signsThroughJcaSigner_withBouncyCastleFirst() {
         Security.removeProvider("BC")
         Security.insertProviderAt(org.bouncycastle.jce.provider.BouncyCastleProvider(), 1)
         val alias = "spike_${System.nanoTime()}"
@@ -39,11 +39,8 @@ class KeystoreSigningSpikeTest {
                 SignatureECDSA("SHA256withECDSA", "ecdsa-sha2-nistp256").apply { initSign(privateKey); update(message); sign() }
             }
 
-            val signer = KeystoreCapableEcdsaSignature()
-            signer.initSign(privateKey)
-            signer.update(message)
-            val blob = net.schmizz.sshj.common.Buffer.PlainBuffer()
-                .putString(signer.signatureName).putString(signer.encode(signer.sign())).compactData
+            val blob = xyz.frentzel.caret.ssh.sign.JcaSigner(privateKey, xyz.frentzel.caret.ssh.wire.SshPublicKey.of(publicKey))
+                .sign("ecdsa-sha2-nistp256", message)
 
             val verifier = SignatureECDSA("SHA256withECDSA", "ecdsa-sha2-nistp256")
             verifier.initVerify(publicKey)

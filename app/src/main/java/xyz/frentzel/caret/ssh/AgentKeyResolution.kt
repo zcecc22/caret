@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.KeyFormats
+import xyz.frentzel.caret.ssh.port.DecodedKey
 import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
@@ -10,21 +12,22 @@ import xyz.frentzel.caret.core.db.entities.credentialLabel
  * agent matches blobs by exact bytes and refuses `*-cert-v01@openssh.com`, so a certificate-form
  * public key would be advertised and then never signable.
  */
-internal fun agentKeyFrom(auth: AuthMethod, label: String): AgentKey {
-    val provider = when (auth) {
-        is AuthMethod.PrivateKey -> keyProviderFor(auth.copy(certificate = null))
-        is AuthMethod.HardwareKey -> keyProviderFor(auth)
+internal fun KeyFormats.agentKeyFrom(auth: AuthMethod, label: String): AgentKey =
+    when (auth) {
+        is AuthMethod.PrivateKey -> {
+            val decoded = decode(auth.privateKeyPem, auth.passphrase)
+            AgentKey(
+                signerOf(decoded, auth, owner = null), label, auth.signApproval, auth.securityKey,
+                (decoded as? DecodedKey.SecurityKey)?.key,
+            )
+        }
+        is AuthMethod.HardwareKey -> AgentKey(signerFor(auth), label, auth.signApproval)
         is AuthMethod.Password, is AuthMethod.KeyboardInteractive ->
             error("Only key credentials can be offered to an agent")
     }
-    return AgentKey(
-        provider.private, provider.public, label, auth.signApprovalOrNull(),
-        (auth as? AuthMethod.PrivateKey)?.securityKey,
-    )
-}
 
 /** Needs the Activity, since unsealing may prompt; this is why keys cannot be resolved inside [SshConnection]. */
-internal suspend fun resolveAgentKeys(
+internal suspend fun KeyFormats.resolveAgentKeys(
     keys: List<CredentialEntity>,
     credentialVault: CredentialVault,
     activity: ComponentActivity,

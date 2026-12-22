@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.testing.testBackend
 import xyz.frentzel.caret.ssh.PuttyKeyFixtures
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ class KeyImportErrorTest {
     fun `a wrong passphrase says what to do and keeps sshj's wording`() {
         val ppk = PuttyKeyFixtures.ppk(PuttyKeyFixtures.rsaKeyPair(), version = 2, passphrase = "right")
 
-        val failure = assertThrows(Exception::class.java) { publicKeyLineOf(ppk, "wrong") }
+        val failure = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf(ppk, "wrong") }
 
         val message = keyImportErrorMessage(failure)
         assertTrue(message, message.startsWith("Wrong passphrase"))
@@ -22,7 +23,7 @@ class KeyImportErrorTest {
 
     @Test
     fun `text that is not a key file says so`() {
-        val failure = assertThrows(Exception::class.java) { publicKeyLineOf("hello", null) }
+        val failure = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf("hello", null) }
 
         val message = keyImportErrorMessage(failure)
         assertTrue(message, message.startsWith("That isn't a private key file"))

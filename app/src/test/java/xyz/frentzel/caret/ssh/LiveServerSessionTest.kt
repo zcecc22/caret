@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +32,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
 /** One interactive [SshConnection] (PTY, shell, emulator, agent) against a real SSH server. */
-class LiveServerSessionTest {
+@RunWith(Parameterized::class)
+class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val main = MainDispatcherRule()
 
@@ -48,7 +52,7 @@ class LiveServerSessionTest {
     private val disconnects = CopyOnWriteArrayList<Boolean>()
     private val refusals = CopyOnWriteArrayList<Unit>()
     private val connection by lazy {
-        SshConnection(scope, FakeContext(dir.root), { disconnects += it }, { refusals += Unit })
+        SshConnection(scope, FakeContext(dir.root), backend, { disconnects += it }, { refusals += Unit })
     }
 
     @After
@@ -198,7 +202,7 @@ class LiveServerSessionTest {
                 authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ECDSA),
             )
             val keys = credentials.mapIndexed { i, credential ->
-                agentKeyFrom(
+                backend.keyFormats.agentKeyFrom(
                     AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey $i")),
                     "yubikey $i",
                 )
@@ -210,16 +214,9 @@ class LiveServerSessionTest {
             val data = "challenge".encodeToByteArray()
             credentials.forEachIndexed { i, credential ->
                 val signed = agent.sign(null, identities[i].key, credential.type, data)
-                val algorithm = if (credential.type == xyz.frentzel.caret.ssh.fido.SK_ED25519) {
-                    com.hierynomus.sshj.key.KeyAlgorithms.SkSSHEd25519()
-                } else {
-                    com.hierynomus.sshj.key.KeyAlgorithms.SkECDSANistp256()
-                }
-                val verifier = algorithm.create().newSignature()
-                verifier.initVerify(parsePublicKeyLine(credential.publicKeyLine()))
-                verifier.update(data)
                 val blob = net.schmizz.sshj.common.Buffer.PlainBuffer().putString(credential.type).putRawBytes(signed.value).compactData
-                assertTrue(credential.type, verifier.verify(blob))
+                val publicKey = xyz.frentzel.caret.ssh.wire.SshPublicKey.fromLine(credential.publicKeyLine())!!
+                assertTrue(credential.type, xyz.frentzel.caret.ssh.sign.verifySshSignature(publicKey, data, blob))
             }
             assertEquals(2, authenticator.assertions.get())
             assertEquals(
@@ -236,7 +233,7 @@ class LiveServerSessionTest {
         val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
         val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)
         val credential = authenticator.create(xyz.frentzel.caret.ssh.fido.SK_ED25519)
-        val key = agentKeyFrom(
+        val key = backend.keyFormats.agentKeyFrom(
             AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey")),
             "yubikey",
         )
@@ -251,6 +248,7 @@ class LiveServerSessionTest {
 
     @Test
     fun `a server that refuses agent forwarding still connects, and says so once`() = runBlocking {
+        skipOn("mina", "MINA's client sends auth-agent-req without want-reply, so it never hears the refusal")
         server.allowAgent = false
         val keyPair = newEcKeyPair()
         connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))

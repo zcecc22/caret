@@ -8,14 +8,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.ssh.port.SshClient
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** A command emitting 100 MB must not be buffered whole. */
@@ -46,6 +46,7 @@ data class CaptureResult(
  */
 class RemoteExec(
     private val context: Context,
+    private val backend: SshBackend,
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
 ) {
@@ -80,7 +81,7 @@ class RemoteExec(
         )
         (authMethod as? AuthMethod.KeyboardInteractive)?.let {
             keyboardInteractiveGate.label(
-                it.provider,
+                it.prompter,
                 runLabel
             )
         }
@@ -90,7 +91,7 @@ class RemoteExec(
             // Every caller must do this once the attempt ends, whether or not a prompt was ever
             // raised; see HostVerificationGate/KeyboardInteractiveGate's class docs.
             knownHosts.cancel()
-            (authMethod as? AuthMethod.KeyboardInteractive)?.let { keyboardInteractiveGate.cancel(it.provider) }
+            (authMethod as? AuthMethod.KeyboardInteractive)?.let { keyboardInteractiveGate.cancel(it.prompter) }
         }
     }
 
@@ -100,15 +101,15 @@ class RemoteExec(
         username: String,
         authMethod: AuthMethod,
         command: String,
-        hostKeyVerifier: HostKeyVerifier,
+        hostKeyVerifier: HostKeyCheck,
         hops: List<ProxyHop> = emptyList(),
     ): CaptureResult =
         withContext(Dispatchers.IO) {
-            val ssh = newSshClient()
+            val ssh = backend.newClient()
             var chainResources: ProxyChainResources = ProxyChainResources(emptyList(), emptyList())
             // Every jump-host client as soon as it exists: a hop that hangs in key exchange or login
             // has to be closed by the watchdog too, or the run waits out sshj's own timeout.
-            val hopClients = ConcurrentHashMap.newKeySet<SSHClient>()
+            val hopClients = ConcurrentHashMap.newKeySet<SshClient>()
             val deadlineMs = timeoutMs
             val timedOut = AtomicBoolean(false)
             try {
@@ -118,12 +119,13 @@ class RemoteExec(
                     val watchdog = launch {
                         delay(deadlineMs)
                         timedOut.set(true)
-                        runCatching { ssh.disconnect() }
-                        hopClients.forEach { runCatching { it.disconnect() } }
+                        runCatching { ssh.close() }
+                        hopClients.forEach { runCatching { it.close() } }
                     }
                     try {
                         // hops is empty for the common no-jump case, where this is a plain connect.
                         chainResources = connectChainAndAuthenticate(
+                            backend,
                             ssh,
                             hops,
                             hostname,
@@ -150,7 +152,7 @@ class RemoteExec(
                         error = "Timed out after ${deadlineMs / 1000}s"
                     )
                 } else {
-                    // describeConnectFailure rewrites sshj's misleading auth wording.
+                    // describeConnectFailure rewrites the library's bare auth wording.
                     CaptureResult(
                         "",
                         "",
@@ -161,7 +163,7 @@ class RemoteExec(
                     )
                 }
             } finally {
-                runCatching { ssh.disconnect() }
+                runCatching { ssh.close() }
                 // After ssh itself, per ProxyChainResources.disconnect's doc; no-op with no hops.
                 runCatching { chainResources.disconnect() }
             }
@@ -175,30 +177,29 @@ class RemoteExec(
  * otherwise), the exit status is only readable after `join`, and the channel is closed on every
  * path. No timeout of its own: [RemoteExec] owns that.
  */
-internal suspend fun execAndCollect(ssh: SSHClient, command: String): CaptureResult =
+internal suspend fun execAndCollect(ssh: SshClient, command: String): CaptureResult =
     coroutineScope {
-        // Must stay the plain call: the forwarding session subclass here would extend agent
-        // forwarding into the headless runner.
-        val session = ssh.startSession()
+        // exec never forwards the agent, so the headless runner can't extend it to a command.
+        val cmd = ssh.exec(command)
         try {
-            val cmd = session.exec(command)
-            val stdoutDeferred = async { readCapped(cmd.inputStream, CAPTURE_STREAM_CAP_BYTES) }
-            val stderrDeferred = async { readCapped(cmd.errorStream, CAPTURE_STREAM_CAP_BYTES) }
+            val stdoutDeferred = async { readCapped(cmd.input, CAPTURE_STREAM_CAP_BYTES) }
+            val stderrDeferred = async { readCapped(cmd.errorInput, CAPTURE_STREAM_CAP_BYTES) }
             val (stdout, stdoutTruncated) = stdoutDeferred.await()
             val (stderr, stderrTruncated) = stderrDeferred.await()
-            runCatching { cmd.join(10, TimeUnit.SECONDS) }
             CaptureResult(
                 stdout,
                 stderr,
                 stdoutTruncated,
                 stderrTruncated,
-                cmd.exitStatus,
+                cmd.exitStatus(EXIT_STATUS_WAIT_MS),
                 error = null
             )
         } finally {
-            runCatching { session.close() }
+            runCatching { cmd.close() }
         }
     }
+
+private const val EXIT_STATUS_WAIT_MS = 10_000L
 
 /**
  * Reads [stream] to EOF, keeping at most [capBytes] of it. Once the cap is hit, further bytes are

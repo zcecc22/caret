@@ -40,7 +40,7 @@ class AgentForwardingTest {
     private fun signRequest(blob: ByteArray, flags: Long, data: ByteArray = "payload".toByteArray()) =
         Buffer.PlainBuffer().putByte(13).putString(blob).putString(data).putUInt32(flags).compactData
 
-    private fun answer(request: ByteArray) = answerAgentRequest(request, keys, config)
+    private fun answer(request: ByteArray) = answerAgentRequest(request, keys)
 
     private fun assertSigns(key: AgentKey, flags: Long, expectedFormat: String) {
         val data = "payload".toByteArray()
@@ -49,9 +49,10 @@ class AgentForwardingTest {
         val sigBlob = response.readStringAsBytes()
         val format = Buffer.PlainBuffer(sigBlob).readString()
         val verifier = Factory.Named.Util.create(config.keyAlgorithms, format).newSignature()
-        verifier.initVerify(key.publicKey)
+        verifier.initVerify(Buffer.PlainBuffer(key.blob).readPublicKey())
         verifier.update(data)
         assertEquals(expectedFormat to true, format to verifier.verify(sigBlob))
+        assertTrue(xyz.frentzel.caret.ssh.sign.verifySshSignature(key.signer.publicKey, data, sigBlob))
     }
 
     private fun header(length: Int) = ByteBuffer.allocate(4).putInt(length).array()
@@ -92,12 +93,12 @@ class AgentForwardingTest {
     @Test
     fun serveLoopAnswersFailureAndStopsOnHostileLength() {
         val out = ByteArrayOutputStream()
-        serveAgent(ByteArrayInputStream(byteArrayOf(0x7f, -1, -1, -1)), out, keys, config)
+        serveAgent(ByteArrayInputStream(byteArrayOf(0x7f, -1, -1, -1)), out, keys)
         assertArrayEquals(byteArrayOf(0, 0, 0, 1, 5), out.toByteArray())
     }
 
     private fun signWith(request: ByteArray, confirm: (AgentKey) -> SignRefusal?) =
-        answerAgentRequest(request, keys, config, confirm)
+        answerAgentRequest(request, keys, confirm)
 
     @Test
     fun refusedSignRequestIsFailureWithNoSignature() {
@@ -133,7 +134,7 @@ class AgentForwardingTest {
         writeAgentFrame(frames, byteArrayOf(17))
         writeAgentFrame(frames, byteArrayOf(11))
         val out = ByteArrayOutputStream()
-        serveAgent(ByteArrayInputStream(frames.toByteArray()), out, keys, config)
+        serveAgent(ByteArrayInputStream(frames.toByteArray()), out, keys)
         assertEquals(12, out.toByteArray()[4 + 1 + 4].toInt())
     }
 

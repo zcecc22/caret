@@ -9,17 +9,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.userauth.keyprovider.KeyProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.io.IOException
 import java.security.KeyPairGenerator
-import java.security.PrivateKey
-import java.security.PublicKey
 
 class SignatureGateTest {
     private val prompt = SignPrompt("t", "s")
@@ -139,37 +138,37 @@ class SignatureGateTest {
         serving.cancelAndJoin()
     }
 
-    private class FakeProvider : KeyProvider {
+    private class FakeSigner : SshSigner {
         private val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-        var privateCalls = 0
-        var publicCalls = 0
-        override fun getPrivate(): PrivateKey { privateCalls++; return pair.private }
-        override fun getPublic(): PublicKey { publicCalls++; return pair.public }
-        override fun getType(): KeyType = KeyType.ED25519
+        private val inner = JcaSigner(pair.private, SshPublicKey.of(pair.public))
+        var signCalls = 0
+        override val publicKey: SshPublicKey get() = inner.publicKey
+        override val algorithms: List<String> get() = inner.algorithms
+        override fun sign(algorithm: String, data: ByteArray): ByteArray { signCalls++; return inner.sign(algorithm, data) }
     }
 
     @Test
-    fun gatedProviderOnlyConsultsOnGetPrivate() {
-        val inner = FakeProvider()
+    fun gatedSignerOnlyConsultsOnSign() {
+        val inner = FakeSigner()
         var asked = 0
-        val gated = gatedKeyProvider(inner) { asked++; null }
+        val gated = gatedSigner(inner) { asked++; null }
 
-        gated.public
-        gated.type
+        gated.publicKey
+        gated.algorithms
         assertEquals(0, asked)
-        gated.private
-        gated.private
+        gated.sign("ssh-ed25519", byteArrayOf(1))
+        gated.sign("ssh-ed25519", byteArrayOf(2))
         assertEquals(2, asked)
-        assertEquals(2, inner.privateCalls)
+        assertEquals(2, inner.signCalls)
     }
 
     @Test
-    fun gatedProviderRefusalIsAnIoExceptionAndSkipsTheKey() {
-        val inner = FakeProvider()
-        val gated = gatedKeyProvider(inner) { SignRefusal.DECLINED }
+    fun gatedSignerRefusalIsAnIoExceptionAndSkipsTheKey() {
+        val inner = FakeSigner()
+        val gated = gatedSigner(inner) { SignRefusal.DECLINED }
 
-        val thrown = assertThrows(SignatureRefused::class.java) { gated.private }
+        val thrown = assertThrows(SignatureRefused::class.java) { gated.sign("ssh-ed25519", byteArrayOf(1)) }
         assertTrue(thrown is IOException)
-        assertEquals(0, inner.privateCalls)
+        assertEquals(0, inner.signCalls)
     }
 }

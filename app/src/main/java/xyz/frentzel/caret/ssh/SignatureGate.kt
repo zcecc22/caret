@@ -7,9 +7,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import net.schmizz.sshj.userauth.keyprovider.KeyProvider
+import xyz.frentzel.caret.ssh.sign.SshSigner
 import java.io.IOException
-import java.security.PrivateKey
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -106,20 +105,20 @@ class SignatureGate internal constructor(private val timeoutMs: Long) {
     }
 }
 
-/** Only [KeyProvider.getPrivate] asks: sshj's PK_OK probe calls `getPublic`, and `getPrivate` once per signed request. */
-internal fun gatedKeyProvider(provider: KeyProvider, confirm: () -> SignRefusal?): KeyProvider =
-    object : KeyProvider by provider {
-        override fun getPrivate(): PrivateKey {
+/** Asks before every signature: once per login attempt, once per agent request. */
+internal fun gatedSigner(signer: SshSigner, confirm: () -> SignRefusal?): SshSigner =
+    object : SshSigner by signer {
+        override fun sign(algorithm: String, data: ByteArray): ByteArray {
             confirm()?.let { throw SignatureRefused(it) }
-            return provider.private
+            return signer.sign(algorithm, data)
         }
     }
 
-internal fun KeyProvider.gatedBy(approval: SignApproval?, target: SignTarget): KeyProvider =
+internal fun SshSigner.gatedBy(approval: SignApproval?, target: SignTarget): SshSigner =
     if (approval == null) {
         this
     } else {
-        gatedKeyProvider(this) {
+        gatedSigner(this) {
             approval.gate.confirm(target.owner, SignPrompt("Sign in with ${approval.keyLabel}?", target.subtitle))
         }
     }

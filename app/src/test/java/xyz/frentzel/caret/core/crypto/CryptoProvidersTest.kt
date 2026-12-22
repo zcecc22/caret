@@ -2,11 +2,9 @@ package xyz.frentzel.caret.core.crypto
 
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.common.SecurityUtils
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import java.security.KeyFactory
@@ -40,12 +38,6 @@ class CryptoProvidersTest {
         val before = Security.getProviders().map { it.name }
         CryptoProviders.install()
         assertEquals(before, Security.getProviders().map { it.name })
-    }
-
-    @Test
-    fun sshjLooksProvidersUpInJcaOrder() {
-        assertNull(SecurityUtils.getSecurityProvider())
-        assertEquals(CryptoProviders.PINNED_NAME, SecurityUtils.getSignature("Ed25519").provider.name)
     }
 
     @Test

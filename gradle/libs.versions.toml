@@ -40,6 +40,8 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test" }
 # Test-only: an in-JVM SSH server the client is tested against (app/src/test/.../testing).
 sshd-core = { group = "org.apache.sshd", name = "sshd-core", version.ref = "sshdCore" }
+# Test-only: PuTTY key files for the MINA test backend (app/src/test/.../ssh/mina).
+sshd-putty = { group = "org.apache.sshd", name = "sshd-putty", version.ref = "sshdCore" }
 # Test-only: real android.database.sqlite on the JVM, for the database tests (core/db).
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.core.crypto
 
-import net.schmizz.sshj.common.SecurityUtils
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.security.Provider
 import java.security.Security
@@ -16,13 +15,14 @@ import java.security.Security
  *   Android versions serve them from Conscrypt too, but sshj only encodes an Ed25519 key whose
  *   algorithm name is "EdDSA" or "Ed25519", which Conscrypt's keys are not, and a key exchange must
  *   not mix one provider's keys with another's agreement.
- * - sshj is told to look providers up in that order instead of naming "BC" for everything.
+ * - The SSH backend looks providers up in that order instead of naming "BC" for everything
+ *   (sshj: `ssh/sshj/SshjConfig.kt`).
  *
  * BouncyCastle stays a library either way: sshj calls it directly for encrypted PEM keys
  * (bcpkix), PuTTY v3's Argon2 and ML-KEM.
  *
- * Idempotent. Called from `CaretApplication.onCreate` and before any key is generated or any sshj
- * config is built, so the JVM tests get the same order.
+ * Idempotent. Called from `CaretApplication.onCreate` and before any key is generated or any SSH
+ * client is built, so the JVM tests get the same order.
  */
 object CryptoProviders {
     /** The algorithms [PinnedBouncyCastle] takes from BouncyCastle, by engine type. */
@@ -50,10 +50,6 @@ object CryptoProviders {
         Security.removeProvider(bouncyCastle.name)
         Security.addProvider(bouncyCastle)
         Security.insertProviderAt(PinnedBouncyCastle(bouncyCastle), 1)
-
-        // Order matters: setSecurityProvider(null) resets the register flag.
-        SecurityUtils.setSecurityProvider(null)
-        SecurityUtils.setRegisterBouncyCastle(false)
     }
 
     /** Re-publishes a few of BouncyCastle's services under its own name, ahead of the platform. */

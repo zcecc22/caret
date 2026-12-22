@@ -25,11 +25,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.connection.ConnectionException
-import net.schmizz.sshj.connection.channel.direct.Parameters
-import net.schmizz.sshj.connection.channel.direct.Session
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import xyz.frentzel.caret.ssh.port.AgentHandler
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.PtySpec
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.ssh.port.SshClient
+import xyz.frentzel.caret.ssh.port.SshShell
+import xyz.frentzel.caret.ssh.port.SshStreams
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -64,7 +66,7 @@ internal const val RESILIENT_SESSION_BOOTSTRAP =
             "echo '[caret] tmux not found on this host - staying in a plain shell.'"
 
 /**
- * One SSH connection driving one [TerminalEmulator]. Owns the sshj session and shell plus the
+ * One SSH connection driving one [TerminalEmulator]. Owns the client and its shell plus the
  * reader coroutine feeding shell output into the emulator; several coexist under [SessionManager].
  * Host key verification is mandatory: see [connect].
  *
@@ -75,19 +77,19 @@ internal const val RESILIENT_SESSION_BOOTSTRAP =
  *
  * [onDisconnected] fires once from the reader coroutine when the shell's input stream ends:
  * `clean = true` for a normal EOF, `clean = false` for an `IOException`, covering network loss and
- * sshj's keepalive giving up. It is suppressed when [disconnect] came first.
+ * the keepalive giving up. It is suppressed when [disconnect] came first.
  */
 open class SshConnection(
     private val scope: CoroutineScope,
     private val context: Context,
+    private val backend: SshBackend,
     private val onDisconnected: (clean: Boolean) -> Unit = {},
     private val onAgentForwardingRefused: () -> Unit = {},
 ) : TerminalOutput() {
 
-    private val ssh = newSshClient()
-    private var session: Session? = null
+    private val ssh = backend.newClient()
     @Volatile
-    private var shell: Session.Shell? = null
+    private var shell: SshShell? = null
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
@@ -96,11 +98,11 @@ open class SshConnection(
     @Volatile
     private var agentHost = ""
     @Volatile
-    private var agentOpener: AgentChannelOpener? = null
+    private var agentActive = false
     private val agentJobs = ConcurrentHashMap.newKeySet<Job>()
-    private val agentChannels = ConcurrentHashMap.newKeySet<AgentChannel>()
+    private val agentChannels = ConcurrentHashMap.newKeySet<SshStreams>()
 
-    // Every intermediate SSHClient/DirectConnection connect() built to reach `ssh` through, empty
+    // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
     // intermediates are still carrying its traffic until that point.
     @Volatile
@@ -108,7 +110,7 @@ open class SshConnection(
 
     // Jump-host clients while the chain is still being dialled, before chainResources exists. A
     // disconnect() in that window closes them, which is the only way to stop a hop mid-login.
-    private val diallingHops = ConcurrentHashMap.newKeySet<SSHClient>()
+    private val diallingHops = ConcurrentHashMap.newKeySet<SshClient>()
 
     // write()'s dispatch target (see write() below) - a per-connection single-worker view of
     // Dispatchers.IO over a shared one, so ordering is only guaranteed within this connection's own
@@ -208,9 +210,8 @@ open class SshConnection(
      * settings UI to be caught visibly at all.
      *
      * A resilient session gets [RESILIENT_SESSION_BOOTSTRAP] written to the shell's stdin rather than
-     * run as a different exec target, which keeps [shell] a Session.Shell with `changeWindowDimensions`
-     * - [Session.Command] has no such method. It also puts the line in the scrollback as though typed,
-     * so the fallback to a plain shell is visible.
+     * run as a different exec target, which keeps [shell] a PTY shell that can be resized. It also
+     * puts the line in the scrollback as though typed, so the fallback to a plain shell is visible.
      *
      * [agentKeys] are forwarded to the server only if it accepts the request; a refusal connects
      * without them. The list is copied on entry because the serve loops read it off the UI thread.
@@ -223,7 +224,7 @@ open class SshConnection(
         port: Int,
         username: String,
         authMethod: AuthMethod,
-        hostKeyVerifier: HostKeyVerifier,
+        hostKeyVerifier: HostKeyCheck,
         cols: Int,
         rows: Int,
         resilientSession: Boolean = false,
@@ -239,6 +240,7 @@ open class SshConnection(
             // below (PTY, shell, reader loop) is interactive-only.
             chainResources = try {
                 connectChainAndAuthenticate(
+                    backend,
                     ssh,
                     hops,
                     host,
@@ -264,16 +266,8 @@ open class SshConnection(
                 // A disconnect() that ran while the chain was dialling may have missed the client
                 // that finished afterwards; chainResources is set by now, so this teardown reaches it.
                 ensureOpen()
-                val newSession: Session =
-                    if (agentKeys.isEmpty()) {
-                        ssh.startSession()
-                    } else {
-                        AgentForwardingSession(ssh.connection, ssh.remoteCharset).also { it.open() }
-                    }
-                session = newSession
-                newSession.allocatePTY("xterm-256color", cols, rows, 0, 0, emptyMap())
-                if (newSession is AgentForwardingSession) offerAgent(newSession, agentKeys.toList(), host)
-                val newShell = newSession.startShell()
+                val agent = if (agentKeys.isEmpty()) null else agentHandlerFor(agentKeys.toList(), host)
+                val newShell = ssh.openShell(PtySpec("xterm-256color", cols, rows), agent)
                 shell = newShell
                 ensureOpen()
 
@@ -293,19 +287,19 @@ open class SshConnection(
                     // The engine has no blink timer: this only sets whether the cursor should blink.
                     // SessionsScreen drives the on/off schedule.
                     emulator.setCursorBlinkingEnabled(cursorBlink)
-                    val banner = bannerForTerminal(ssh.userAuth.banner).toByteArray(Charsets.UTF_8)
+                    val banner = bannerForTerminal(ssh.banner).toByteArray(Charsets.UTF_8)
                     emulator.append(banner, banner.size)
                 }
 
                 if (resilientSession) {
                     val bootstrap = (RESILIENT_SESSION_BOOTSTRAP + "\n").toByteArray(Charsets.UTF_8)
-                    newShell.outputStream.write(bootstrap)
-                    newShell.outputStream.flush()
+                    newShell.output.write(bootstrap)
+                    newShell.output.flush()
                 }
 
                 readerJob = scope.launch(Dispatchers.IO) {
                     val buffer = ByteArray(READ_BUFFER_SIZE)
-                    val input = newShell.inputStream
+                    val input = newShell.input
                     try {
                         while (isActive) {
                             val read = input.read(buffer)
@@ -339,44 +333,38 @@ open class SshConnection(
         }
     }
 
-    // The opener is attached before the request so a channel the server opens straight after
-    // accepting cannot arrive unhandled. `closing` is rechecked after attaching because a
-    // disconnect() that ran before agentOpener was set had nothing to forget.
-    private fun offerAgent(forwarding: AgentForwardingSession, keys: List<AgentKey>, host: String) {
+    // Set up before the shell opens: the backend may hand over a channel the moment the server
+    // accepts the request. A disconnect() racing this is caught by connect()'s ensureOpen().
+    private fun agentHandlerFor(keys: List<AgentKey>, host: String): AgentHandler {
         agentKeys = keys.map { it.boundTo(this, host) }
         agentHost = host
-        val opener = AgentChannelOpener(ssh.connection, ::serveAgentChannel)
-        agentOpener = opener
-        ssh.connection.attach(opener)
-        if (closing.get()) {
-            endAgentForwarding()
-            throw IOException("Connection closed while connecting")
-        }
-        try {
-            forwarding.requestAgentForwarding()
-        } catch (e: ConnectionException) {
-            Log.i(LOG_TAG, "agent forwarding refused: ${e.message}")
-            endAgentForwarding()
-            onAgentForwardingRefused()
+        agentActive = true
+        return object : AgentHandler {
+            override fun open(channel: SshStreams) = serveAgentChannel(channel)
+
+            override fun refused() {
+                endAgentForwarding()
+                onAgentForwardingRefused()
+            }
         }
     }
 
-    // Throwing makes AgentChannelOpener send an open failure, which is how a channel arriving after
+    // Throwing makes the backend send an open failure, which is how a channel arriving after
     // teardown is turned away.
-    private fun serveAgentChannel(channel: AgentChannel) {
+    private fun serveAgentChannel(channel: SshStreams) {
         agentChannels.add(channel)
-        if (agentOpener == null || closing.get()) {
+        if (!agentActive || closing.get()) {
             agentChannels.remove(channel)
             throw IOException("agent forwarding has ended")
         }
         val keys = agentKeys
         // ponytail: no read timeout, so a channel the server opens and never writes to holds one IO
-        // thread until disconnect; MAX_AGENT_CHANNELS bounds that. sshj's channelReadTimeoutMs is
-        // per SSHClient and would time out the idle shell too, so the upgrade is a per-channel
-        // watchdog that closes the channel.
+        // thread until disconnect; the backend's cap on agent channels bounds that. A read timeout
+        // per client would time out the idle shell too, so the upgrade is a per-channel watchdog
+        // that closes the channel.
         val job = scope.launch(Dispatchers.IO) {
             try {
-                serveAgent(channel.inputStream, channel.outputStream, keys, ssh.transport.config, ::confirmAgentSignature)
+                serveAgent(channel.input, channel.output, keys, ::confirmAgentSignature)
             } finally {
                 agentChannels.remove(channel)
                 // After teardown, endAgentForwarding() has already queued this channel's close.
@@ -406,11 +394,10 @@ open class SshConnection(
     // path the transport stays up, so the serve loops are ended here rather than by its teardown.
     // Closing the input stream is a local EOF that frees the read at once; channel.close() alone
     // waits for the peer's reply, which a hostile server can withhold. If the server then sends more
-    // on that channel, sshj fails the transport: harmless at teardown, and on the refusal path only a
+    // on that channel, the library may fail the transport: harmless at teardown, and on the refusal path only a
     // server that opened a channel before refusing can trigger it, ending its own session.
     private fun endAgentForwarding() {
-        agentOpener?.let { runCatching { ssh.connection.forget(it) } }
-        agentOpener = null
+        agentActive = false
         val gate = agentKeys.firstNotNullOfOrNull { it.signApproval }?.gate
         val securityKeyGate = agentKeys.firstNotNullOfOrNull { it.securityKey }?.gate
         agentKeys = emptyList()
@@ -418,7 +405,7 @@ open class SshConnection(
         securityKeyGate?.cancel(this)
         agentJobs.forEach { it.cancel() }
         agentChannels.toList().also { agentChannels.clear() }.forEach { channel ->
-            runCatching { channel.inputStream.close() }
+            runCatching { channel.input.close() }
             scope.launch(Dispatchers.IO) { runCatching { channel.close() } }
         }
     }
@@ -434,7 +421,7 @@ open class SshConnection(
     override fun write(data: ByteArray, offset: Int, count: Int) {
         val copy = data.copyOfRange(offset, offset + count)
         scope.launch(writeDispatcher) {
-            val out = shell?.outputStream ?: run {
+            val out = shell?.output ?: run {
                 Log.w(LOG_TAG, "write dropped: shell not open (${copy.size} bytes)")
                 return@launch
             }
@@ -522,20 +509,19 @@ open class SshConnection(
         // resize() throws below 2x2, and a fold transition can transiently measure a near-zero
         // pane.
         if (cols < 2 || rows < 2) return
-        // emulator.resize() mutates TerminalBuffer and must stay on Main. changeWindowDimensions()
+        // emulator.resize() mutates TerminalBuffer and must stay on Main. The shell's resize
         // is a blocking socket write and must not be, or it throws NetworkOnMainThreadException.
         withContext(Dispatchers.Main) {
             emulator.resize(cols, rows, cellWidthPixels, cellHeightPixels)
         }
-        // TerminalEmulator wants per-cell pixel size for CSI window-report replies; sshj wants the
-        // total, which servers generally ignore in favour of cols/rows. Matching allocatePTY's 0,
-        // 0.
+        // TerminalEmulator wants the cell size in pixels for CSI window reports; servers go by cols
+        // and rows, so the shell gets only those.
         try {
             withContext(Dispatchers.IO) {
-                shell?.changeWindowDimensions(cols, rows, 0, 0)
+                shell?.resize(cols, rows)
             }
         } catch (e: IOException) {
-            Log.w(LOG_TAG, "changeWindowDimensions failed: ${e.message}")
+            Log.w(LOG_TAG, "resize failed: ${e.message}")
         }
     }
 
@@ -545,7 +531,7 @@ open class SshConnection(
      *
      * Callers reach this from a Compose onClick on the main thread and must not block, and the teardown
      * is blocking socket I/O, so the work goes to `Dispatchers.IO` like [write]'s. Without that,
-     * `ssh.disconnect()` throws `NetworkOnMainThreadException`, [runCatching] swallows it, and the
+     * `ssh.close()` throws `NetworkOnMainThreadException`, [runCatching] swallows it, and the
      * socket is never closed: the app drops the session from its UI while the server keeps the TCP
      * connection and its shell alive indefinitely.
      */
@@ -554,7 +540,7 @@ open class SshConnection(
         readerJob?.cancel()
         endAgentForwarding()
         // Eager, for a prompt "Stop logging"-on-close; the reader loop's own `finally` closes it
-        // too (idempotent) for the case a blocked read doesn't unblock until ssh.disconnect() below
+        // too (idempotent) for the case a blocked read doesn't unblock until ssh.close() below
         // actually tears down the socket.
         closeLogging()
         scope.launch(Dispatchers.IO) { releaseTransport() }
@@ -571,11 +557,10 @@ open class SshConnection(
         val s = shell
         shell = null
         runCatching { s?.close() }
-        runCatching { session?.close() }
-        runCatching { ssh.disconnect() }
+        runCatching { ssh.close() }
         // After `ssh` itself, per ProxyChainResources.disconnect's ordering. A no-op with no hops.
         runCatching { chainResources.disconnect() }
-        diallingHops.toList().forEach { runCatching { it.disconnect() } }
+        diallingHops.toList().forEach { runCatching { it.close() } }
     }
 
 }

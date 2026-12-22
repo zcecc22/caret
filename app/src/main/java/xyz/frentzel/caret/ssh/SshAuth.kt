@@ -1,112 +1,95 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.connection.channel.direct.DirectConnection
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
-import net.schmizz.sshj.userauth.keyprovider.KeyProvider
-import net.schmizz.sshj.userauth.method.AuthKeyboardInteractive
-import net.schmizz.sshj.userauth.password.PasswordUtils
 import xyz.frentzel.caret.ssh.fido.FidoSigner
+import xyz.frentzel.caret.ssh.port.DecodedKey
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.KeyFormats
+import xyz.frentzel.caret.ssh.port.SshClient
+import xyz.frentzel.caret.ssh.port.SshTunnel
+import xyz.frentzel.caret.ssh.sign.CertificateSigner
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
- * `sshj`'s own keepalive (`keepalive@openssh.com` global requests). 5 missed replies (sshj's own
- * default) x this interval is how long a silently-dead TCP connection takes to surface as an
- * [java.io.IOException] - see `SshConnection`'s class doc for where that matters for an interactive
- * shell. A [RemoteExec] command is short-lived enough that this mostly never fires, but it costs
- * nothing to set the same way.
- */
-internal const val KEEPALIVE_INTERVAL_SECONDS = 15
-
-// sshj's 30s default bounds the KEX wait the host key dialog blocks inside. Comparing a
-// fingerprint against the server and typing OVERRIDE on a phone keyboard takes longer than that.
-// Only affects a server that completes TCP but never finishes KEX; socket connect is separate.
-private const val KEX_TIMEOUT_MS = 180_000
-
-/**
- * Connect and authenticate one [SSHClient] - the half of "open an SSH connection" that has nothing
- * to do with what happens afterwards (a PTY + shell for SshConnection, a headless `exec` for
- * [RemoteExec]). Both callers share every line of connect-and-auth logic,
- * including host key verification and every [AuthMethod] branch; only what runs after this differs.
+ * Connect and authenticate one [SshClient]: the half of "open an SSH connection" that has nothing
+ * to do with what happens afterwards (a PTY and shell for SshConnection, a headless `exec` for
+ * [RemoteExec]). Both callers share every line of it, host key verification and every [AuthMethod]
+ * branch included.
  *
- * Callers run this on [kotlinx.coroutines.Dispatchers.IO] themselves (sshj's `connect`/`auth*`
- * calls block); this function does no dispatching of its own.
- *
- * [hostKeyVerifier] is mandatory, same as `SshConnection.connect`: there is no accept-all fallback
- * anywhere in this codebase.
+ * Blocking; callers run it on [kotlinx.coroutines.Dispatchers.IO]. [hostKeyVerifier] is mandatory,
+ * as in `SshConnection.connect`: there is no accept-all fallback anywhere in this codebase.
  */
 internal fun connectAndAuthenticate(
-    ssh: SSHClient,
+    ssh: SshClient,
     host: String,
     port: Int,
     username: String,
     authMethod: AuthMethod,
-    hostKeyVerifier: HostKeyVerifier,
+    hostKeyVerifier: HostKeyCheck,
     signTarget: SignTarget,
+    keyFormats: KeyFormats,
 ) {
-    ssh.addHostKeyVerifier(hostKeyVerifier)
-    // Must be set before connect(); sshj starts the keepalive thread right after KEX, inside
-    // connect() itself, only if the interval is already non-zero at that point.
-    ssh.connection.keepAlive.keepAliveInterval = KEEPALIVE_INTERVAL_SECONDS
-    ssh.transport.timeoutMs = KEX_TIMEOUT_MS
-    ssh.connect(host, port)
-    authenticate(ssh, username, authMethod, signTarget)
+    ssh.connect(host, port, hostKeyVerifier)
+    authenticate(ssh, username, authMethod, signTarget, keyFormats)
 }
 
 /**
- * [connectAndAuthenticate]'s twin for a hop reached through an already-open ProxyJump tunnel.
- * [hostKeyVerifier] applies the same policy as a direct connection, never relaxed for a hop, and
- * the [AuthMethod] branches are shared via [authenticate] so the two paths cannot drift.
+ * [connectAndAuthenticate]'s twin for a hop reached through an open ProxyJump [tunnel]. The host
+ * key policy is the same as a direct connection's, never relaxed for a hop.
  */
 internal fun connectViaAndAuthenticate(
-    ssh: SSHClient,
-    directConnection: DirectConnection,
+    ssh: SshClient,
+    tunnel: SshTunnel,
     username: String,
     authMethod: AuthMethod,
-    hostKeyVerifier: HostKeyVerifier,
+    hostKeyVerifier: HostKeyCheck,
     signTarget: SignTarget,
+    keyFormats: KeyFormats,
 ) {
-    ssh.addHostKeyVerifier(hostKeyVerifier)
-    ssh.connection.keepAlive.keepAliveInterval = KEEPALIVE_INTERVAL_SECONDS
-    ssh.transport.timeoutMs = KEX_TIMEOUT_MS
-    ssh.connectVia(directConnection)
-    authenticate(ssh, username, authMethod, signTarget)
+    ssh.connectVia(tunnel, hostKeyVerifier)
+    authenticate(ssh, username, authMethod, signTarget, keyFormats)
 }
 
 /** Shared by [connectAndAuthenticate] and [connectViaAndAuthenticate] so the two cannot drift. */
-private fun authenticate(ssh: SSHClient, username: String, authMethod: AuthMethod, signTarget: SignTarget) {
+private fun authenticate(
+    ssh: SshClient,
+    username: String,
+    authMethod: AuthMethod,
+    signTarget: SignTarget,
+    keyFormats: KeyFormats,
+) {
     when (authMethod) {
         is AuthMethod.Password -> ssh.authPassword(username, authMethod.password)
-        // Gated here and not in keyProviderFor: agentKeyFrom reads the private key eagerly at resolve time.
+        // Gated here and not in signerFor: the agent's keys are gated per request instead.
         is AuthMethod.PrivateKey ->
-            ssh.authPublickey(username, keyProviderFor(authMethod, signTarget).gatedBy(authMethod.signApproval, signTarget))
+            ssh.authPublicKey(username, keyFormats.signerFor(authMethod, signTarget).gatedBy(authMethod.signApproval, signTarget))
         is AuthMethod.HardwareKey ->
-            ssh.authPublickey(username, keyProviderFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
-        // An earlier build failed here with a NullPointerException inside sshj's
-        // `UserAuthImpl.handle`. With sshj 0.50 it passes LiveServerAuthTest against a real server
-        // (one prompt, several rounds, OpenSSH PAM's empty final round, a wrong answer); a run
-        // against OpenSSH with PAM on a device has not been done yet.
-        is AuthMethod.KeyboardInteractive -> ssh.auth(
-            username,
-            AuthKeyboardInteractive(authMethod.provider)
-        )
+            ssh.authPublicKey(username, signerFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
+        is AuthMethod.KeyboardInteractive -> ssh.authKeyboardInteractive(username, authMethod.prompter)
     }
 }
 
 /**
- * The seam [authenticate]'s `PrivateKey` branch uses - a security key gets its signer (owned by
- * [signTarget], so closing the session cancels a waiting prompt), a certificate goes through
- * [loadKeysWithCertificate], otherwise the bare key.
+ * The seam [authenticate]'s `PrivateKey` branch uses: the key file decoded, a security key given its
+ * signer (owned by [signTarget], so closing the session cancels a waiting prompt), and a certificate,
+ * if there is one, offered in place of the bare key.
  */
-internal fun keyProviderFor(authMethod: AuthMethod.PrivateKey, signTarget: SignTarget? = null): KeyProvider {
-    val securityKey = authMethod.securityKey
-    if (securityKey != null) {
-        val owner = signTarget?.owner ?: securityKey
-        return loadSecurityKey(authMethod.privateKeyPem, authMethod.passphrase, FidoSigner(securityKey.gate, securityKey.label, owner))
-    }
-    val certificate = authMethod.certificate
-    if (certificate != null) {
-        return loadKeysWithCertificate(authMethod.privateKeyPem, certificate, authMethod.passphrase)
-    }
-    val passwordFinder = authMethod.passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) }
-    return newSshClient().loadKeys(authMethod.privateKeyPem, null, passwordFinder)
+internal fun KeyFormats.signerFor(authMethod: AuthMethod.PrivateKey, signTarget: SignTarget? = null): SshSigner {
+    val base = signerOf(decode(authMethod.privateKeyPem, authMethod.passphrase), authMethod, signTarget?.owner)
+    val certificate = authMethod.certificate ?: return base
+    val certificateKey = SshPublicKey.fromLine(certificate)?.takeIf { it.isCertificate }
+        ?: throw IllegalArgumentException("The certificate stored with this key isn't an OpenSSH certificate.")
+    return CertificateSigner(base, certificateKey)
 }
+
+/** The bare key's signer, for login and for the agent. */
+internal fun signerOf(decoded: DecodedKey, authMethod: AuthMethod.PrivateKey, owner: Any?): SshSigner =
+    when (decoded) {
+        is DecodedKey.Software -> JcaSigner(decoded.privateKey, decoded.publicKey)
+        is DecodedKey.SecurityKey -> {
+            val access = authMethod.securityKey
+                ?: throw IllegalStateException("This key is on a security key, but no security key prompt is set up for it.")
+            FidoSigner(access.gate, access.label, owner ?: access, decoded.key)
+        }
+    }

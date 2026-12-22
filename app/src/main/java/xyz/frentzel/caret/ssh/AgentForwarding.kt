@@ -1,37 +1,26 @@
 package xyz.frentzel.caret.ssh
 
 import android.util.Log
-import net.schmizz.sshj.Config
-import net.schmizz.sshj.common.Buffer
-import net.schmizz.sshj.common.Factory
-import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
-import net.schmizz.sshj.common.KeyType
 import xyz.frentzel.caret.ssh.fido.FidoSigner
-import net.schmizz.sshj.common.SSHPacket
-import net.schmizz.sshj.connection.Connection
-import net.schmizz.sshj.connection.channel.OpenFailException
-import net.schmizz.sshj.connection.channel.direct.SessionChannel
-import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
-import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
+import xyz.frentzel.caret.ssh.fido.SkKey
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.sign.RSA_SHA2_256
+import xyz.frentzel.caret.ssh.sign.RSA_SHA2_512
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SSH_RSA
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.ssh.wire.SshWireReader
+import xyz.frentzel.caret.ssh.wire.SshWireWriter
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
-import java.nio.charset.Charset
 import java.security.PrivateKey
 import java.security.PublicKey
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 private const val LOG_TAG = "AgentForwarding"
-private const val AGENT_CHANNEL_TYPE = "auth-agent@openssh.com"
-private const val AGENT_REQUEST = "auth-agent-req@openssh.com"
-private const val MAX_AGENT_CHANNELS = 4
-
-/** Sentinel for "the open packet never yielded a recipient", so no open failure can be addressed. */
-private const val NO_RECIPIENT = -1
 
 internal const val MAX_AGENT_FRAME_BYTES = 32 * 1024
 
@@ -41,36 +30,40 @@ private const val IDENTITIES_ANSWER: Byte = 12
 private const val SIGN_REQUEST: Byte = 13
 private const val SIGN_RESPONSE: Byte = 14
 
-private const val RSA_SHA2_256 = 2L
-private const val RSA_SHA2_512 = 4L
+private const val RSA_SHA2_256_FLAG = 2L
+private const val RSA_SHA2_512_FLAG = 4L
 
 /** A fresh array each time: a shared one would be process-wide mutable state handed to callers. */
 private fun failurePayload() = byteArrayOf(FAILURE)
 
-/** Holds parsed key objects only, so no PEM outlives the resolve step. */
+/**
+ * One key the forwarded agent offers. Holds a signer, never a PEM, so no key file outlives the
+ * resolve step. [skKey] is set for a key on a security key, so [boundTo] can give it a signer per
+ * connection.
+ */
 internal class AgentKey(
-    val privateKey: PrivateKey,
-    val publicKey: PublicKey,
+    val signer: SshSigner,
     val label: String,
     val signApproval: SignApproval? = null,
-    /** Set for a key on a security key: [privateKey] is then a `SecurityKeyPrivateKey`, signed by touch. */
     val securityKey: SecurityKeyAccess? = null,
+    private val skKey: SkKey? = null,
 ) {
-    val blob: ByteArray = Buffer.PlainBuffer().putPublicKey(publicKey).compactData
-    val keyType: KeyType = KeyType.fromKey(publicKey)
+    /** A software key, as tests and callers with a JCA pair build it. */
+    constructor(privateKey: PrivateKey, publicKey: PublicKey, label: String, signApproval: SignApproval? = null) :
+        this(JcaSigner(privateKey, SshPublicKey.of(publicKey)), label, signApproval)
+
+    val blob: ByteArray get() = signer.publicKey.blob
+    val keyType: String get() = signer.publicKey.type
 
     /**
      * This key as offered on one connection: a security key gets a signer owned by [owner], so
      * ending forwarding cancels a waiting touch, and whose prompt names [host], the side asking.
-     * sshj's sk signature then encodes the reply as the agent protocol wants it (signature, flags,
-     * counter). Other keys are returned as they are.
+     * Other keys are returned as they are.
      */
     fun boundTo(owner: Any, host: String): AgentKey {
         val access = securityKey ?: return this
-        val key = privateKey as? SecurityKeyPrivateKey ?: return this
-        val signer = FidoSigner(access.gate, "$label, for the agent on $host", owner)
-        val rebound = SecurityKeyPrivateKey(key.keyTypeName, key.publicKey, key.flags, key.keyHandle, signer)
-        return AgentKey(rebound, publicKey, label, signApproval, access)
+        val key = skKey ?: return this
+        return AgentKey(FidoSigner(access.gate, "$label, for the agent on $host", owner, key), label, signApproval, access, key)
     }
 }
 
@@ -78,13 +71,12 @@ internal class AgentKey(
 internal fun answerAgentRequest(
     request: ByteArray,
     keys: List<AgentKey>,
-    config: Config,
     confirm: (AgentKey) -> SignRefusal? = { null },
 ): ByteArray =
     try {
         when (request.firstOrNull()) {
             REQUEST_IDENTITIES -> identitiesAnswer(keys)
-            SIGN_REQUEST -> signResponse(request, keys, config, confirm)
+            SIGN_REQUEST -> signResponse(request, keys, confirm)
             else -> failurePayload()
         }
     } catch (e: Exception) {
@@ -93,53 +85,40 @@ internal fun answerAgentRequest(
     }
 
 private fun identitiesAnswer(keys: List<AgentKey>): ByteArray {
-    val out = Buffer.PlainBuffer().putByte(IDENTITIES_ANSWER).putUInt32(keys.size.toLong())
-    keys.forEach { out.putString(it.blob).putString(it.label) }
-    return out.compactData
+    val out = SshWireWriter().byte(IDENTITIES_ANSWER.toInt()).uint32(keys.size)
+    keys.forEach { out.string(it.blob).string(it.label) }
+    return out.bytes()
 }
 
 private fun signResponse(
     request: ByteArray,
     keys: List<AgentKey>,
-    config: Config,
     confirm: (AgentKey) -> SignRefusal?,
 ): ByteArray {
-    val buf = Buffer.PlainBuffer(request)
-    buf.readByte()
-    val requestedBlob = buf.readStringAsBytes()
+    val reader = SshWireReader(request)
+    reader.byte()
+    val requestedBlob = reader.string()
     // Deliberately any payload, not just userauth requests: remote git commit signing needs it.
     // Restricting it would break that; the per-signature confirmation is the guard instead.
-    val data = buf.readStringAsBytes()
-    val flags = buf.readUInt32()
+    val data = reader.string()
+    val flags = reader.uint32()
 
     val key = keys.firstOrNull { it.blob.contentEquals(requestedBlob) } ?: return failurePayload()
     val algorithm = signatureAlgorithm(key, flags) ?: return failurePayload()
-    val keyAlgorithm = Factory.Named.Util.create(config.keyAlgorithms, algorithm) ?: return failurePayload()
-    if (keyAlgorithm.keyFormat != key.keyType) return failurePayload()
+    if (algorithm !in key.signer.algorithms) return failurePayload()
 
     if (confirm(key) != null) return failurePayload()
 
-    val signature = keyAlgorithm.newSignature()
-    signature.initSign(key.privateKey)
-    signature.update(data)
-    val encoded = signature.encode(signature.sign())
-    // Both branches already yield the length-prefixed `string sigBlob`; wrapping it again would double it.
-    val sigBlob =
-        if (signature.isSignaturePreEncoded()) {
-            Buffer.PlainBuffer().putString(encoded).compactData
-        } else {
-            Buffer.PlainBuffer().putSignature(signature.signatureName, encoded).compactData
-        }
-    return byteArrayOf(SIGN_RESPONSE) + sigBlob
+    return SshWireWriter().byte(SIGN_RESPONSE.toInt()).string(key.signer.sign(algorithm, data)).bytes()
 }
 
 /** Plain SHA-1 `ssh-rsa` is refused: a server asking for it is steering us to a weaker hash. */
 private fun signatureAlgorithm(key: AgentKey, flags: Long): String? {
-    if ((flags and (RSA_SHA2_256 or RSA_SHA2_512).inv()) != 0L) return null
-    if (key.keyType != KeyType.RSA) return if (flags == 0L) key.keyType.toString() else null
+    if ((flags and (RSA_SHA2_256_FLAG or RSA_SHA2_512_FLAG).inv()) != 0L) return null
+    if (key.keyType != SSH_RSA) return if (flags == 0L) key.keyType else null
     return when (flags) {
-        RSA_SHA2_256 -> "rsa-sha2-256"
-        RSA_SHA2_512 -> "rsa-sha2-512"
+        RSA_SHA2_256_FLAG -> RSA_SHA2_256
+        RSA_SHA2_512_FLAG -> RSA_SHA2_512
         else -> null
     }
 }
@@ -171,88 +150,15 @@ internal fun serveAgent(
     input: InputStream,
     output: OutputStream,
     keys: List<AgentKey>,
-    config: Config,
     confirm: (AgentKey) -> SignRefusal? = { null },
 ) {
     try {
         while (true) {
             val request = readAgentFrame(input) ?: return
-            writeAgentFrame(output, answerAgentRequest(request, keys, config, confirm))
+            writeAgentFrame(output, answerAgentRequest(request, keys, confirm))
         }
     } catch (e: Exception) {
         if (e !is EOFException) Log.d(LOG_TAG, "agent channel ended: ${e.javaClass.simpleName}")
         runCatching { writeAgentFrame(output, failurePayload()) }
-    }
-}
-
-/** `open()` -> `allocatePTY` -> [requestAgentForwarding] -> `startShell()`; a later request trips `checkReuse`. */
-internal class AgentForwardingSession(connection: Connection, remoteCharset: Charset) :
-    SessionChannel(connection, remoteCharset) {
-    /**
-     * Throws when the server refuses, which `AllowAgentForwarding no` does routinely. The caller
-     * must catch and carry on without forwarding - letting this escape would turn the per-host
-     * toggle into "this host no longer connects".
-     */
-    fun requestAgentForwarding() {
-        sendChannelRequest(AGENT_REQUEST, true, null).await(conn.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
-    }
-}
-
-internal class AgentChannel(
-    connection: Connection,
-    recipient: Int,
-    remoteWindow: Long,
-    remoteMaxPacket: Long,
-    private val onFinished: (AgentChannel) -> Unit,
-) : AbstractForwardedChannel(connection, AGENT_CHANNEL_TYPE, recipient, remoteWindow, remoteMaxPacket, "", 0) {
-    override fun finishOff() {
-        onFinished(this)
-        super.finishOff()
-    }
-}
-
-/**
- * [handleOpen] runs on sshj's single transport reader thread, so it only parses, counts and hands
- * off. [handOff] must return promptly and must not block.
- *
- * The open message for this type carries no type-specific data, so unlike `X11Forwarder` nothing
- * is read after the three standard fields; reading more would kill the transport.
- */
-internal class AgentChannelOpener(
-    private val connection: Connection,
-    private val handOff: (AgentChannel) -> Unit,
-) : ForwardedChannelOpener {
-    private val live = ConcurrentHashMap.newKeySet<AgentChannel>()
-
-    override fun getChannelType(): String = AGENT_CHANNEL_TYPE
-
-    override fun handleOpen(buf: SSHPacket) {
-        var recipient = NO_RECIPIENT
-        var channel: AgentChannel? = null
-        runCatching {
-            recipient = buf.readUInt32AsInt()
-            val window = buf.readUInt32()
-            val maxPacket = buf.readUInt32()
-            val opened = AgentChannel(connection, recipient, window, maxPacket) { live.remove(it) }
-            channel = opened
-            if (live.size >= MAX_AGENT_CHANNELS) {
-                opened.reject(OpenFailException.Reason.RESOURCE_SHORTAGE, "")
-            } else {
-                live.add(opened)
-                // Hand off before confirming, and keep it that way: `confirm()` is what attaches the
-                // channel, so a throw after it would strand an attached channel nobody serves. An
-                // open failure sent after a confirmation is the worse protocol violation.
-                handOff(opened)
-                opened.confirm()
-            }
-        }.onFailure {
-            Log.d(LOG_TAG, "agent channel open failed: ${it.javaClass.simpleName}")
-            channel?.let(live::remove)
-            if (recipient != NO_RECIPIENT) {
-                runCatching {
-                    connection.sendOpenFailure(recipient, OpenFailException.Reason.CONNECT_FAILED, "")
-                }
-            }
-        }
     }
 }

@@ -90,6 +90,22 @@ class OpenSshServer : ExternalResource() {
         File(dir, "authorized_keys").appendText(publicKeyLine.trim() + "\n")
     }
 
+    /**
+     * A user certificate for [publicKeyLine], made by `ssh-keygen -s` with a fresh CA that
+     * `authorized_keys` trusts (`cert-authority`), valid for [user] forever.
+     */
+    fun signUserCertificate(publicKeyLine: String, name: String): String {
+        val ca = File(dir, "ca_$name")
+        if (!ca.exists()) {
+            run(SSH_KEYGEN, "-q", "-t", "ed25519", "-N", "", "-C", "caret-test-ca", "-f", ca.path)
+            authorize("cert-authority " + File("${ca.path}.pub").readText().trim())
+        }
+        val key = File(dir, "user_$name.pub")
+        key.writeText(publicKeyLine.trim() + "\n")
+        run(SSH_KEYGEN, "-q", "-s", ca.path, "-I", "caret-test-$name", "-n", user, key.path)
+        return File(dir, "user_$name-cert.pub").readText().trim()
+    }
+
     /** `ssh-keygen -l`: OpenSSH's own fingerprint of its host key. */
     fun hostKeyFingerprint(): String =
         run(SSH_KEYGEN, "-l", "-E", "sha256", "-f", File(dir, "host_key.pub").path).split(" ")[1]

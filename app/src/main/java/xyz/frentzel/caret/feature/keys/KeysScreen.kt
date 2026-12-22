@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import android.content.ClipData
@@ -83,13 +84,12 @@ import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.HardwareKeyResult
 import xyz.frentzel.caret.ssh.generateHardwareKey
 import xyz.frentzel.caret.ssh.generateKeyPair
-import xyz.frentzel.caret.ssh.parsePublicKeyLine
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import xyz.frentzel.caret.ssh.readKeyText
 import xyz.frentzel.caret.ssh.fido.ResidentKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
-import xyz.frentzel.caret.ssh.sha256Fingerprint
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 import xyz.frentzel.caret.ui.design.LocalReadableInset
@@ -112,6 +112,7 @@ fun KeysScreen(
     credentialDao: CredentialDao,
     credentialVault: CredentialVault,
     hostDao: HostDao,
+    keyFormats: KeyFormats,
     biometricGate: BiometricGate,
     securityKeyGate: SecurityKeyGate,
     modifier: Modifier = Modifier,
@@ -327,7 +328,7 @@ fun KeysScreen(
             onDismiss = { importing = false },
             onConfirm = { label, pem, passphrase, _, requireBiometric, _ ->
                 runCatching {
-                    val publicKeyLine = withContext(Dispatchers.Default) { publicKeyLineOf(pem, passphrase, label) }
+                    val publicKeyLine = withContext(Dispatchers.Default) { keyFormats.publicKeyLineOf(pem, passphrase, label) }
                     credentialVault.storePrivateKey(
                         pem,
                         passphrase,
@@ -520,8 +521,7 @@ private fun KeyCard(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val publicKey = remember(key.publicKeyText) { key.publicKeyText?.let(::parsePublicKeyLine) }
-    val fingerprint = remember(publicKey) { publicKey?.let(::sha256Fingerprint) }
+    val fingerprint = remember(key.publicKeyText) { key.publicKeyText?.let(SshPublicKey::fromLine)?.sha256Fingerprint }
     val name = credentialLabel(key)
     val description = keyDescription(key, hardwareLevels = hardwareLevels)
     Card {

@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh.fido
 
-import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
+import xyz.frentzel.caret.testing.testBackend
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import xyz.frentzel.caret.ssh.loadSecurityKey
+import xyz.frentzel.caret.ssh.port.DecodedKey
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import java.io.File
 import java.nio.file.Files
@@ -26,12 +26,12 @@ class OpenSshKeyWriterTest {
         for (type in listOf(SK_ED25519, SK_ECDSA)) {
             val credential = authenticator.create(type, rpId = "ssh:work")
             val file = credential.keyFile(SK_FLAG_USER_PRESENCE or SK_FLAG_RESIDENT)
-            val private = loadSecurityKey(file, null, null).private as SecurityKeyPrivateKey
-            assertEquals(type, private.keyTypeName)
-            assertEquals("ssh:work", private.application)
-            assertEquals((SK_FLAG_USER_PRESENCE or SK_FLAG_RESIDENT).toByte(), private.flags)
-            assertEquals(credential.id.toList(), private.keyHandle.toList())
-            assertEquals(identity(credential.publicKeyLine()), identity(publicKeyLineOf(file, null)))
+            val key = (testBackend.keyFormats.decode(file, null) as DecodedKey.SecurityKey).key
+            assertEquals(type, key.publicKey.type)
+            assertEquals("ssh:work", key.application)
+            assertEquals(SK_FLAG_USER_PRESENCE or SK_FLAG_RESIDENT, key.flags)
+            assertEquals(credential.id.toList(), key.keyHandle.toList())
+            assertEquals(identity(credential.publicKeyLine()), identity(testBackend.keyFormats.publicKeyLineOf(file, null)))
         }
     }
 

@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -20,7 +23,8 @@ import java.io.File
  * [RemoteExec] and [KeyEnrolment] against a real server whose `exec` runs `/bin/sh` in a scratch
  * home, so enrolment edits a real `authorized_keys`.
  */
-class LiveServerRemoteExecTest {
+@RunWith(Parameterized::class)
+class LiveServerRemoteExecTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
     val server = TestSshServer()
 
@@ -35,7 +39,7 @@ class LiveServerRemoteExecTest {
 
     private val gate = HostVerificationGate()
     private val trust = HostKeyAnswerer(gate)
-    private val exec by lazy { RemoteExec(FakeContext(dir.root), gate, KeyboardInteractiveGate()) }
+    private val exec by lazy { RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate()) }
     private val password = AuthMethod.Password("hunter2")
     private val authorizedKeys get() = File(server.home, ".ssh/authorized_keys")
 

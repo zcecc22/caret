@@ -197,11 +197,19 @@ class SecurityKeyScreen(
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val pinQueue = ConcurrentLinkedQueue(pins)
+    /**
+     * The prompts seen, for PIN asks (each one waits for an answer, so none is missed). A short-lived
+     * Connect or Touch can come and go before the collector looks: use [connectLabels] for labels.
+     */
     val prompts = CopyOnWriteArrayList<SecurityKeyPrompt>()
+
+    /** The prompt label each time a key was asked for, read as the gate asks, so never missed. */
+    val connectLabels = CopyOnWriteArrayList<String>()
 
     init {
         scope.launch {
             gate.serve {
+                gate.prompt.value?.let { connectLabels += it.label }
                 authenticator ?: kotlinx.coroutines.awaitCancellation()
             }
         }

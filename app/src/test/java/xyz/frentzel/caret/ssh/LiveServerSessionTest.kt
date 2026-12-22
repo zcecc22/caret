@@ -222,9 +222,9 @@ class LiveServerSessionTest {
                 assertTrue(credential.type, verifier.verify(blob))
             }
             assertEquals(2, authenticator.assertions.get())
-            assertTrue(
-                "${screen.prompts}",
-                screen.prompts.any { it.label == "yubikey 0, for the agent on 127.0.0.1" },
+            assertEquals(
+                listOf("yubikey 0, for the agent on 127.0.0.1", "yubikey 1, for the agent on 127.0.0.1"),
+                screen.connectLabels.toList(),
             )
         } finally {
             screen.close()

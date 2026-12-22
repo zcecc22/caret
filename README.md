@@ -98,6 +98,16 @@ JDK 21 and an Android SDK with platform `android-37.2` and build-tools `37.0.0`.
 tools/check-invariants.sh
 ```
 
+The build checks every dependency against the SHA-256 in `gradle/verification-metadata.xml`.
+After changing a dependency, regenerate that file from an empty Gradle home, so nothing already
+cached locally is skipped:
+
+```sh
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --no-daemon --no-configuration-cache \
+  --write-verification-metadata sha256 assembleDebug assembleRelease testDebugUnitTest lintDebug \
+  :app:compileDebugAndroidTestKotlin -Pcaret.allowDebugSignedRelease=true
+```
+
 The unit tests include end-to-end tests of the SSH client (`app/src/test/.../ssh/LiveServer*Test.kt`)
 against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) server: every login
 type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. Security keys are
@@ -106,9 +116,10 @@ YubiKey. If OpenSSH's `sshd` is installed, `OpenSshCrossCheckTest` also runs the
 real `sshd`, started as the current user on a random port; it is skipped otherwise. These tests,
 and the key file tests, run twice: once on sshj, which the app ships, and once on MINA's SSH client,
 which exists only in the tests to prove that Caret's own SSH interface (`ssh/port`) fits a second
-library. Switching libraries would be a new backend and one line in `AppContainer`. The database
-tests run on the JVM through [Robolectric](https://robolectric.org/), which downloads an Android
-runtime jar on its first run. The Keystore, biometric and crypto-provider tests
+library. Switching libraries would be a new backend and one line in `AppContainer`. The terminal
+engine runs in the JVM tests too: input, selection, search, an OSC 52 copy from a live server
+reaching the clipboard, and inline images. The database and clipboard tests run on the JVM through
+[Robolectric](https://robolectric.org/), which downloads an Android runtime jar on its first run. The Keystore, biometric and crypto-provider tests
 (`app/src/androidTest`) are instrumented and need a real device.
 
 The app leans on the Android platform rather than libraries: the platform's SQLite, its
@@ -165,9 +176,13 @@ Caret also builds on:
 - **Reliability:** biometric prompts serialised (two quick confirmations no longer fail a
   signature), jump hosts closed when a tab closes, refused reconnects stop retrying, and
   end-to-end tests against an in-JVM server and the real OpenSSH `sshd`.
+- **Terminal engine and build:** Termux's current engine taken unmodified as a pinned
+  dependency instead of a frozen copy, and every dependency checked against a SHA-256 at build
+  time.
 - **Design:** Selenized Dark throughout, a single key row, one terminal profile, a new icon.
 - **Removed:** scripts and automation, widgets and tiles, SFTP and the remote editor, port
-  forwarding, the reachability probe, config import/export, the fold/split layout, themes,
+  forwarding, the reachability probe, config import/export, the fold/split layout, themes, the
+tmux-backed resilient session (run tmux or screen on the server instead),
   billing, and upstream's store and release tooling (replaced by a tag-driven GitHub release).
 
 ## Terminal engine

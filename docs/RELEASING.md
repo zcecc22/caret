@@ -13,7 +13,11 @@ git push github v0.2.0
 
 1. Checks that the tag is `vMAJOR.MINOR.PATCH`. A `0.x` version is published as a prerelease.
 2. Runs the invariant check, the unit tests (with OpenSSH installed, so the real-`sshd`
-   cross-check runs too) and lint.
+   cross-check runs too) and lint. Every dependency is checked against
+   `gradle/verification-metadata.xml` on the way; a missing or wrong checksum stops the release
+   before anything is built. If a release fails there after a dependency change, regenerate that
+   file from an empty Gradle home (see the README's "Building") and tag the fix as the next patch
+   version.
 3. Builds the release APK with `-Pcaret.versionName=0.2.0`. The versionCode comes from the tag:
    `major*1000000 + minor*1000 + patch`. Nothing in the repository holds a version; local builds
    are `0.1.0-dev`.

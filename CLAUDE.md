@@ -63,9 +63,12 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   shell JNI) is excluded from the APK. Engine behaviour is tested on the JVM, Robolectric where the
   engine calls Android (`android.util.Base64` for OSC 52, `BitmapFactory` for images).
 - Dependency verification is on (`gradle/verification-metadata.xml`, SHA-256). Any dependency
-  change regenerates it: `./gradlew --write-verification-metadata sha256 --no-configuration-cache
+  change regenerates it from an empty Gradle home, or metadata already cached locally (BOMs,
+  parent POMs) goes unrecorded and a fresh CI runner fails: `GRADLE_USER_HOME=$(mktemp -d)
+  ./gradlew --no-daemon --write-verification-metadata sha256 --no-configuration-cache
   assembleDebug assembleRelease testDebugUnitTest lintDebug :app:compileDebugAndroidTestKotlin
-  -Pcaret.allowDebugSignedRelease=true`, then review the diff before keeping it.
+  -Pcaret.allowDebugSignedRelease=true`. Review the diff, then build once more from another empty
+  Gradle home to confirm.
 - Never delete the database or drop a table (`deleteDatabase`, `DROP TABLE`: destroys the vault), and
   never `PromiscuousVerifier` (accepts any host key). Both enforced by `tools/check-invariants.sh`.
 - Lint runs with `warningsAsErrors` and no baseline file: fix findings, don't baseline or suppress them.

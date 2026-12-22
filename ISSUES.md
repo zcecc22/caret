@@ -419,9 +419,13 @@ the live-server tests too.
   range-based rule was the vendored-copy one. Device: a session renders; typing, the key row,
   resize, search and selection work; OSC 52 copy from tmux or vim reaches the clipboard; the bell
   fires; an image (e.g. `imgcat`) leaves a blank area rather than coloured noise.
+- Follow-up: v0.6.0's CI and release failed on six BOM/parent-POM checksums missing from
+  `verification-metadata.xml`, which had been generated from a warm Gradle cache. Regenerated
+  from an empty Gradle home and confirmed with a second one; CLAUDE.md now says to do that.
 
 ## Proposed commits
 Committed as:
+- `fix(build): record the BOM and parent-POM checksums a fresh Gradle cache downloads` (T12.1 follow-up)
 - `build(terminal): take Termux's terminal-emulator from JitPack at a pinned commit, drop the vendored copy` (T12.1)
 - `refactor: remove the tmux resilient session; leave session persistence to client and server` (T11.1)
 - `docs: credit Shellwave for the foundation, list what Caret improves, state AI assistance plainly`

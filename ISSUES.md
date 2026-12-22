@@ -500,4 +500,15 @@ Committed as:
 - `docs: add the logo, build badges and release guide, trim ISSUES.md` (T6.4 docs, Tier 7)
 
 ## Open follow-ups (for the user)
+- Flaky test, MINA only: `LiveServerSessionManagerTest > exit ends the tab as disconnected and closes
+  the connection [mina]` failed once in the v0.6.2 release run (2026-12-22) at the `awaitStatus` in
+  line 59, then passed on rerun, 8 times locally, and 30 times under CPU load. An exit test on the
+  same path (`LiveServerSessionTest > exit on the server reports a clean end`) failed once before
+  (run 50909031386). The cause is unknown: CI printed only `AssertionError`, without the message
+  naming the status the tab was stuck in, and kept no test report. MINA's server sends EOF before
+  CLOSE and its client handles them in order, so `EofChecked` in `ssh/mina/MinaBackend.kt` should
+  see a clean end. To catch it next time: have Gradle print full test exceptions
+  (`testLogging.exceptionFormat = FULL`) and upload `app/build/reports/tests` and
+  `app/build/test-results` from CI and the release when a run fails. MINA is test-only, so the app is
+  not affected.
 - `PRIVACY.md` has a generic contact; NOTICE names you as the copyright holder of the modifications.

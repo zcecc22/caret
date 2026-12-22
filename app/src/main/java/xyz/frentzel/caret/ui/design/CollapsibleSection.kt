@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ui.design
 
+import androidx.compose.material3.Surface
+import androidx.compose.animation.animateContentSize
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
@@ -38,37 +40,47 @@ fun CollapsibleSection(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .clickable(
-                        onClickLabel = if (expanded) "Collapse" else "Expand",
-                        role = Role.Button,
-                    ) { expanded = !expanded }
-                    .semantics {
-                        contentDescription = title
-                        stateDescription = if (expanded) "expanded" else "collapsed"
-                    }
-                    .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Icon(
-                painter = painterResource(if (expanded) R.drawable.ic_sym_expand_less else R.drawable.ic_sym_expand_more),
-                contentDescription = null,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-        if (expanded) {
-            Column(
-                modifier = Modifier.padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+    // A grouped card: the title row is its header, the content opens inside it.
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        // Explicit: bg_1 is also surfaceVariant, so the default would be dim_0.
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clickable(
+                            onClickLabel = if (expanded) "Collapse" else "Expand",
+                            role = Role.Button,
+                        ) { expanded = !expanded }
+                        .semantics {
+                            contentDescription = title
+                            stateDescription = if (expanded) "expanded" else "collapsed"
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                content()
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    painter = painterResource(if (expanded) R.drawable.ic_sym_expand_less else R.drawable.ic_sym_expand_more),
+                    contentDescription = null,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+            if (expanded) {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    content()
+                }
             }
         }
     }

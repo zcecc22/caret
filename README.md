@@ -24,6 +24,17 @@ keys, certificates and agent forwarding done properly.
 > coding assistant and checked by the build, lint and a suite of end-to-end tests against real SSH
 > servers, but parts of it have not yet been tried on a phone (listed below).
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: search, open sessions with a live preview of each screen, and servers as tiles in groups">
+  <img src="docs/screenshots/host-editor.png" width="200" alt="The host editor for a new server">
+  <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
+  <img src="docs/screenshots/settings-terminal.png" width="200" alt="Terminal settings: a live preview, font, size, line height and cursor">
+</p>
+
+Sample servers and keys; the session previews are real output from Caret's test SSH server.
+
 ## Features
 
 - Password, private key (imported or generated on device), hardware-backed Keystore keys and
@@ -42,6 +53,8 @@ keys, certificates and agent forwarding done properly.
 - Dropped connections reconnect on their own, and stop retrying when the server refuses the login
   or the host key changes. Caret opens a plain login shell: for a session that survives drops, run
   tmux or screen yourself, from your shell profile or `RemoteCommand` in `~/.ssh/config`.
+- One home screen: search that also connects to `user@host`, open sessions as live previews, and
+  servers as tiles in groups. Keys and settings are a tap away; there is no tab bar.
 - A single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` and a keyboard toggle.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).

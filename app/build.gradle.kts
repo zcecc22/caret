@@ -100,6 +100,8 @@ android {
         versionName = caretVersionName ?: "0.1.0-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The licence screen names the engine's commit: read from the catalogue, so it can't drift.
+        buildConfigField("String", "TERMUX_COMMIT", "\"${libs.versions.termux.get()}\"")
     }
 
     signingConfigs {
@@ -155,6 +157,15 @@ android {
             // AndroidLogProvider logs sshj's cipher list through android.util.Log, which the stub
             // android.jar throws from.
             isReturnDefaultValues = true
+            // Robolectric reads the merged manifest and resources: Compose UI tests need the
+            // ComponentActivity that ui-test-manifest registers there.
+            isIncludeAndroidResources = true
+            // Design screenshots (testing/Screenshots.kt) render only when asked:
+            // ./gradlew testDebugUnitTest --tests '*Screenshots*' -Pcaret.screenshots
+            all { test ->
+                test.systemProperty("caret.screenshots", project.hasProperty("caret.screenshots"))
+                test.systemProperty("caret.screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.path)
+            }
         }
     }
 
@@ -215,6 +226,10 @@ dependencies {
     testImplementation(libs.sshd.core)
     testImplementation(libs.sshd.putty)
     testImplementation(libs.robolectric)
+    // Compose UI tests and screenshots on Robolectric, from the same BOM as the app.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(platform(libs.kotlinx.coroutines.bom))
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.espresso.core)

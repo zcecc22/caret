@@ -120,6 +120,7 @@ fun SessionsScreen(
     sessionManager: SessionManager,
     onNewSession: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     // SessionSummary carries a hostId, not the host row. A session whose host can't be resolved
     // still renders, falling back to the host portion of its own identity string.
     hosts: List<HostEntity> = emptyList(),
@@ -193,6 +194,7 @@ fun SessionsScreen(
             onSelect = ::selectSession,
             onClose = sessionManager::closeSession,
             onNewSession = onNewSession,
+            onBack = onBack,
             overflow = {
                 // Close is the exception: closing a session that never connected is exactly
                 // what a user needs when one is stuck.

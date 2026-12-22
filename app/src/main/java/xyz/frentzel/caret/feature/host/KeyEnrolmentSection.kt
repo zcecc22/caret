@@ -132,7 +132,7 @@ fun KeyEnrolmentSection(
                                     storedHardwareKeyId = withContext(NonCancellable) {
                                         credentialVault.storeHardwareKey(alias, publicKeyLine, label)
                                     }
-                                    result = "${outcome.message} Saved to the Keys tab."
+                                    result = "${outcome.message} Saved in Keys."
                                 } else {
                                     pushedKey = softwareKey
                                 }

@@ -23,51 +23,26 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ui.design.RadioRow
 
+/** A section's small capitals label, the same as [GroupedSection]'s, for sections that aren't grouped cards. */
 @Composable
 internal fun SettingsSectionHeader(title: String, first: Boolean = false) {
     Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = if (first) 8.dp else 24.dp, bottom = 4.dp),
+        title.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = if (first) 8.dp else 24.dp, bottom = 2.dp),
     )
 }
 
+/** The trailing `>` of a row that opens another screen. Silent: the row's click label says it. */
 @Composable
-internal fun SettingsRow(
-    title: String,
-    description: String? = null,
-    chevron: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .then(
-                    if (onClick == null) Modifier
-                    else Modifier.clickable(role = Role.Button, onClick = onClick)
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
-            if (description != null) {
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (chevron) {
-            Icon(
-                painterResource(R.drawable.ic_sym_keyboard_arrow_right),
-                contentDescription = null,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
+internal fun Chevron() {
+    Icon(
+        painterResource(R.drawable.ic_sym_keyboard_arrow_right),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
 }
 
 @Composable
@@ -76,11 +51,12 @@ internal fun SettingsSwitch(
     description: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .toggleable(

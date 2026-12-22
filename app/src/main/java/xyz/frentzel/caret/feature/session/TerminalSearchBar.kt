@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.ui.design.MachineText
+import xyz.frentzel.caret.ui.design.PillSearchField
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Row
@@ -8,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,16 +56,18 @@ internal fun TerminalSearchBar(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
+        // Enter goes to the next match, as in a browser's find bar.
+        PillSearchField(
             value = query,
             onValueChange = onQueryChange,
+            placeholder = "Search scrollback",
             modifier = Modifier.weight(1f),
-            singleLine = true,
-            placeholder = { Text("Search scrollback") },
+            onSubmit = onNext.takeIf { matchCount > 0 },
         )
-        Text(
+        MachineText(
             if (matchCount == 0) "0 of 0" else "${matchIndex + 1} of $matchCount",
             style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp),
         )
         IconButton(onClick = onPrevious, enabled = matchCount > 0) {

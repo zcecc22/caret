@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -39,18 +41,16 @@ data class HostMoveTarget(val name: String, val accent: Color?, val current: Boo
 private enum class HostMenuPage { MAIN, GROUPS }
 
 /**
- * Name and status on row 1, `user@host` (plus `:port` when not 22) on row 2, nothing else in or under the card. Cards
- * were once twice as tall as their content, so a handful of hosts filled the screen. Natural height
- * is now ~68dp.
- *
- * StatusMarker appears inline only while a session for this host is live or transitioning.
+ * A server on Home's grid: its [HostBadge] and menu button on top, then its name and `user@host`
+ * (plus `:port` when not 22), and a [StatusMarker] only while a session for it is live or
+ * connecting. Tap connects, or opens the session already running.
  *
  * The overflow button exists because long-press alone is not discoverable. Its group submenu is
  * a further page of the same menu, since M3 Compose has no cascading-submenu component.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HostCard(
+fun HostTile(
     displayName: String,
     identity: String,
     liveStatus: SessionStatus?,
@@ -72,6 +72,12 @@ fun HostCard(
     var menuPage by remember { mutableStateOf(HostMenuPage.MAIN) }
 
     Card(
+        shape = MaterialTheme.shapes.large,
+        // Explicit content colour: bg_1 is also surfaceVariant, so the default would be dim_0.
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
         modifier =
             modifier
                 .fillMaxWidth()
@@ -85,37 +91,49 @@ fun HostCard(
                     onLongClickLabel = "Host options",
                 ),
     ) {
-        // The overflow sits outside row 1: an IconButton pads itself to a 48dp touch target, which
-        // would make that row 48dp tall on its own and push the card to ~90dp.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_sym_dns),
-                contentDescription = null,
-                tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                HostBadge(displayName, accent)
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(
+                        onClick = {
+                            menuPage = HostMenuPage.MAIN
+                            menuExpanded = true
+                        },
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_sym_more_vert),
+                            contentDescription = "More options for $displayName",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HostMenu(
+                        expanded = menuExpanded,
+                        page = menuPage,
+                        moveTargets = moveTargets,
+                        onDismiss = { menuExpanded = false },
+                        onPage = { menuPage = it },
+                        onConnect = { menuExpanded = false; onClick() },
+                        onEdit = { menuExpanded = false; onEdit() },
+                        onDuplicate = { menuExpanded = false; onDuplicate() },
+                        onMoveUp = onMoveUp?.let { up -> { menuExpanded = false; up() } },
+                        onMoveDown = onMoveDown?.let { down -> { menuExpanded = false; down() } },
+                        onDelete = { menuExpanded = false; onDelete() },
+                        onMoveTo = { target -> menuExpanded = false; target.onMove() },
                     )
-                    if (liveStatus != null) StatusMarker(liveStatus)
                 }
+            }
+            Column(
+                modifier = Modifier.padding(top = 10.dp, end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 MachineText(
                     identity,
                     style = MaterialTheme.typography.bodySmall,
@@ -123,33 +141,7 @@ fun HostCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Box {
-                IconButton(
-                    onClick = {
-                        menuPage = HostMenuPage.MAIN
-                        menuExpanded = true
-                    },
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_sym_more_vert),
-                        contentDescription = "More options for $displayName"
-                    )
-                }
-                HostMenu(
-                    expanded = menuExpanded,
-                    page = menuPage,
-                    moveTargets = moveTargets,
-                    onDismiss = { menuExpanded = false },
-                    onPage = { menuPage = it },
-                    onConnect = { menuExpanded = false; onClick() },
-                    onEdit = { menuExpanded = false; onEdit() },
-                    onDuplicate = { menuExpanded = false; onDuplicate() },
-                    onMoveUp = onMoveUp?.let { up -> { menuExpanded = false; up() } },
-                    onMoveDown = onMoveDown?.let { down -> { menuExpanded = false; down() } },
-                    onDelete = { menuExpanded = false; onDelete() },
-                    onMoveTo = { target -> menuExpanded = false; target.onMove() },
-                )
+                if (liveStatus != null) StatusMarker(liveStatus, Modifier.padding(top = 6.dp))
             }
         }
     }

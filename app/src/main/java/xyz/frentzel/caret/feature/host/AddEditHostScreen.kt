@@ -69,7 +69,6 @@ import xyz.frentzel.caret.feature.keys.rememberHardwareLevels
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.feature.home.nextGroupColor
 import xyz.frentzel.caret.feature.settings.SettingsRadioGroup
-import xyz.frentzel.caret.feature.settings.SettingsRow
 import xyz.frentzel.caret.feature.settings.SettingsSectionHeader
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.AuthMethod
@@ -83,7 +82,7 @@ import xyz.frentzel.caret.ssh.publicKeyComment
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import xyz.frentzel.caret.ssh.readKeyText
 import xyz.frentzel.caret.ssh.resolveProxyHops
-import xyz.frentzel.caret.ui.design.BackTopBar
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.CollapsibleSection
 import xyz.frentzel.caret.ui.design.ColorSwatch
 import xyz.frentzel.caret.ui.design.LocalReadableInset
@@ -555,391 +554,392 @@ fun AddEditHostScreen(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        BackTopBar(
-            title = if (existing == null) "Add host" else "Edit host",
-            onBack = ::leave,
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = LocalReadableInset.current)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedTextField(
-                value = label,
-                onValueChange = { label = it },
-                label = { Text("Label (optional)") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            val group = groups.firstOrNull { it.id == groupId }
-            PickerRow(
-                title = "Group",
-                value = {
-                    if (group == null) DimText("No group") else GroupChoice(group)
-                },
-            ) { dismiss ->
-                DropdownMenuItem(
-                    text = { Text("No group") },
-                    onClick = { groupId = null; dismiss() },
-                )
-                groups.forEach { candidate ->
-                    DropdownMenuItem(
-                        text = { GroupChoice(candidate) },
-                        onClick = { groupId = candidate.id; dismiss() },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("+ New group") },
-                    onClick = { newGroupDialog = true; dismiss() },
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = hostname,
-                    onValueChange = { hostname = it },
-                    label = { Text("Hostname") },
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType = KeyboardType.Uri,
-                            autoCorrectEnabled = false,
-                        ),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = port,
-                    onValueChange = { port = it },
-                    label = { Text("Port") },
-                    isError = port.isNotEmpty() && validPort(port) == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.width(96.dp),
-                )
-            }
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text("Username") },
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.PasswordVisible,
-                        autoCorrectEnabled = false,
-                    ),
-                singleLine = true,
+    ScreenScaffold(
+        title = if (existing == null) "Add host" else "Edit host",
+        onBack = ::leave,
+        modifier = modifier,
+        // Save in the bar, always in reach on a long form; back is Cancel, with the unsaved-changes check.
+        actions = { TextButton(onClick = ::save, enabled = canSave()) { Text("Save") } },
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentType = ContentType.Username },
-            )
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = LocalReadableInset.current)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // At the top, not by a bottom Save button: Save is in the bar, so this is where it's seen.
+                if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
 
-            SettingsSectionHeader("Authentication")
-            if (!storedSecretPresent) {
-                Text(
-                    "This host has no saved password or key. Enter one below before connecting.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SettingsSectionHeader("Server", first = true)
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("Label (optional)") },
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-            Column {
-                SettingsRadioGroup(
-                    label = null,
-                    options = AuthKind.entries.filter {
-                        it != AuthKind.STORED_KEY || storedKeysOrNull == null ||
-                                loginKeys.isNotEmpty() || authKind == AuthKind.STORED_KEY
-                    },
-                    selected = authKind,
-                    labelOf = { it.label() },
-                    onSelect = {
-                        val leavingStoredKey = authKind == AuthKind.STORED_KEY
-                        authKind = it
-                        if (it == AuthKind.STORED_KEY) {
-                            resetCertificate(loginKeys.firstOrNull { key -> key.id == storedKeyId }?.certificate)
-                        } else if (leavingStoredKey) {
-                            resetCertificate(null)
-                        }
-                    },
-                )
-            }
-
-            when (authKind) {
-                AuthKind.STORED_KEY -> {
-                    if (storedKeysOrNull != null && loginKeys.isEmpty()) {
-                        DimText(
-                            if (storedKeys.any { it.isSshKey() }) {
-                                "No keys that can sign in yet. Pick Import key or Generate key instead."
-                            } else {
-                                "No keys yet. Pick Import key or Generate key instead."
-                            },
-                        )
-                    }
-                    loginKeys.forEach { key ->
-                        RadioRow(
-                            selected = key.id == storedKeyId,
-                            onClick = {
-                                if (storedKeyId != key.id) resetCertificate(key.certificate)
-                                storedKeyId = key.id
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { KeyChoice(key, hardwareLevels = hardwareLevels) }
-                    }
-                    loginKeys.firstOrNull { it.id == storedKeyId }?.let { key ->
-                        if (key.type == CredentialType.PRIVATE_KEY.name) {
-                            CertificateControls(key.publicKeyText)
-                            DimText("A certificate belongs to the key, so this applies to every host that uses it.")
-                        }
-                    }
-                }
-
-                AuthKind.PASSWORD ->
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password") },
-                        supportingText = if (existing != null && originalAuthKind == AuthKind.PASSWORD && storedSecretPresent) {
-                            { Text("Leave blank to keep the saved password") }
-                        } else null,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentType = ContentType.Password },
-                    )
-
-                AuthKind.IMPORT_KEY -> {
-                    Button(onClick = { pickDocument.launch(arrayOf("*/*")) }) { Text("Pick key file") }
-                    // PuTTY .ppk has always worked - sshj registers PuTTYKeyFile and the picker takes
-                    // any MIME type - but nothing said so, and users asked for a feature already there.
-                    // Ed25519 .ppk is the one exception, refused with its own message.
-                    Text(
-                        "OpenSSH, PEM/PKCS#8 or PuTTY .ppk.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    OutlinedTextField(
-                        value = importedPem,
-                        onValueChange = { setImportedPem(it) },
-                        label = { Text("Or paste private key") },
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3,
-                    )
-                    OutlinedTextField(
-                        value = importedPassphrase,
-                        onValueChange = { importedPassphrase = it },
-                        label = { Text("Passphrase (if encrypted)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentType = ContentType.Password },
-                    )
-                    importedKeyError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Button(
-                        // Off the main thread: an encrypted key's KDF can take seconds.
-                        onClick = { scope.launch { showParsedKey(withContext(Dispatchers.Default) { parseImportedKey() }) } },
-                        enabled = importedPem.isNotBlank(),
-                    ) { Text("Validate key") }
-                    // The parsed key line is machine truth; the "Parsed:" label in front of it is
-                    // prose.
-                    importedPublicKeyPreview?.let {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text("Parsed:", style = MaterialTheme.typography.bodySmall)
-                            MachineText(it, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-
-                    CertificateControls(importedPublicKeyPreview ?: existingPublicKeyText)
-                }
-
-                AuthKind.GENERATE_KEY -> {
-                    PickerRow(
-                        title = "Algorithm",
-                        value = { DimText(generateAlgorithm.label) },
-                    ) { dismiss ->
-                        GeneratedKeyAlgorithm.entries.forEach { algorithm ->
-                            DropdownMenuItem(
-                                text = { Text(algorithm.label) },
-                                onClick = { generateAlgorithm = algorithm; dismiss() },
-                            )
-                        }
-                    }
-                    Button(
-                        enabled = !generatingKey,
-                        onClick = {
-                            val algorithm = generateAlgorithm
-                            val keyLabel = hostKeyLabel(label)
-                            generatingKey = true
-                            // RSA 3072 takes long enough on a phone to freeze the screen on Main.
-                            scope.launch {
-                                try {
-                                    generatedKey = withContext(Dispatchers.Default) { generateKeyPair(algorithm, keyLabel) }
-                                } finally {
-                                    generatingKey = false
-                                }
-                            }
-                        },
-                    ) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
-                    generatedKey?.let { key ->
-                        Text(
-                            "Next, add this public key to ~/.ssh/authorized_keys on the server, then save:",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        MachineText(key.publicKeyLine, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = {
-                            scope.launch {
-                                clipboard.setClipEntry(
-                                    ClipEntry(
-                                        ClipData.newPlainText("public key", key.publicKeyLine)
-                                    )
-                                )
-                            }
-                        }) {
-                            Text("Copy public key")
-                        }
-                    }
-                }
-
-                AuthKind.KEYBOARD_INTERACTIVE ->
-                    Text(
-                        "The server will prompt for whatever it needs (password, TOTP code, ...) when connecting.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-            }
-
-            if (authKind != AuthKind.KEYBOARD_INTERACTIVE && authKind != AuthKind.STORED_KEY) {
-                SettingsSwitch(
-                    title = "Require biometric unlock",
-                    description =
-                        if (keepExistingCredential) {
-                            "Enter the password or key again to change this."
-                        } else {
-                            "Ask for a fingerprint before this credential is used."
-                        },
-                    checked = requireBiometric,
-                    onCheckedChange = { requireBiometric = it },
-                    enabled = !keepExistingCredential,
-                )
-            }
-
-            // Every var read below is `remember`'d above this call, not inside it: state has to
-            // survive collapse and expand. See this file's doc.
-            CollapsibleSection("Connection") {
-                // Excludes this host itself - an immediate one-host cycle is the only case cheap to
-                // rule out.
-                val jumpHost = allHosts.firstOrNull { it.id == proxyJumpHostId }
+                val group = groups.firstOrNull { it.id == groupId }
                 PickerRow(
-                    title = "Proxy jump (ProxyJump)",
+                    title = "Group",
                     value = {
-                        if (jumpHost == null) DimText("Connect directly") else HostChoice(jumpHost)
+                        if (group == null) DimText("No group") else GroupChoice(group)
                     },
                 ) { dismiss ->
                     DropdownMenuItem(
-                        text = { Text("Connect directly") },
-                        onClick = { proxyJumpHostId = null; dismiss() },
+                        text = { Text("No group") },
+                        onClick = { groupId = null; dismiss() },
                     )
-                    allHosts.filter { it.id != existing?.id }.forEach { candidate ->
+                    groups.forEach { candidate ->
                         DropdownMenuItem(
-                            text = { HostChoice(candidate) },
-                            onClick = { proxyJumpHostId = candidate.id; dismiss() },
+                            text = { GroupChoice(candidate) },
+                            onClick = { groupId = candidate.id; dismiss() },
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text("+ New group") },
+                        onClick = { newGroupDialog = true; dismiss() },
+                    )
                 }
-                Text(
-                    "Connects through another saved host acting as a bastion. Jump settings chain, so " +
-                            "several hops can be reached this way.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = hostname,
+                        onValueChange = { hostname = it },
+                        label = { Text("Hostname") },
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                autoCorrectEnabled = false,
+                            ),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = port,
+                        onValueChange = { port = it },
+                        label = { Text("Port") },
+                        isError = port.isNotEmpty() && validPort(port) == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.width(96.dp),
+                    )
+                }
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username") },
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.PasswordVisible,
+                            autoCorrectEnabled = false,
+                        ),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentType = ContentType.Username },
                 )
 
-                SettingsSwitch(
-                    title = "Agent forwarding",
-                    description = "You confirm each key when you press Connect, and they stay forwarded " +
-                            "until you close the tab. Anything on the host running as you, and root, can " +
-                            "use them while you're connected.",
-                    checked = agentForwarding,
-                    onCheckedChange = { agentForwarding = it },
-                )
-                if (agentForwarding) {
-                    val privateKeys = storedKeys.filter { it.isSshKey() }
-                    Text("Keys to forward", style = MaterialTheme.typography.labelLarge)
-                    privateKeys.forEach { key ->
-                        val picked = key.id in agentKeyIds
-                        Row(
+                SettingsSectionHeader("Authentication")
+                if (!storedSecretPresent) {
+                    Text(
+                        "This host has no saved password or key. Enter one below before connecting.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column {
+                    SettingsRadioGroup(
+                        label = null,
+                        options = AuthKind.entries.filter {
+                            it != AuthKind.STORED_KEY || storedKeysOrNull == null ||
+                                    loginKeys.isNotEmpty() || authKind == AuthKind.STORED_KEY
+                        },
+                        selected = authKind,
+                        labelOf = { it.label() },
+                        onSelect = {
+                            val leavingStoredKey = authKind == AuthKind.STORED_KEY
+                            authKind = it
+                            if (it == AuthKind.STORED_KEY) {
+                                resetCertificate(loginKeys.firstOrNull { key -> key.id == storedKeyId }?.certificate)
+                            } else if (leavingStoredKey) {
+                                resetCertificate(null)
+                            }
+                        },
+                    )
+                }
+
+                when (authKind) {
+                    AuthKind.STORED_KEY -> {
+                        if (storedKeysOrNull != null && loginKeys.isEmpty()) {
+                            DimText(
+                                if (storedKeys.any { it.isSshKey() }) {
+                                    "No keys that can sign in yet. Pick Import key or Generate key instead."
+                                } else {
+                                    "No keys yet. Pick Import key or Generate key instead."
+                                },
+                            )
+                        }
+                        loginKeys.forEach { key ->
+                            RadioRow(
+                                selected = key.id == storedKeyId,
+                                onClick = {
+                                    if (storedKeyId != key.id) resetCertificate(key.certificate)
+                                    storedKeyId = key.id
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { KeyChoice(key, hardwareLevels = hardwareLevels) }
+                        }
+                        loginKeys.firstOrNull { it.id == storedKeyId }?.let { key ->
+                            if (key.type == CredentialType.PRIVATE_KEY.name) {
+                                CertificateControls(key.publicKeyText)
+                                DimText("A certificate belongs to the key, so this applies to every host that uses it.")
+                            }
+                        }
+                    }
+
+                    AuthKind.PASSWORD ->
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("Password") },
+                            supportingText = if (existing != null && originalAuthKind == AuthKind.PASSWORD && storedSecretPresent) {
+                                { Text("Leave blank to keep the saved password") }
+                            } else null,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp)
-                                .toggleable(
-                                    value = picked,
-                                    role = Role.Checkbox,
-                                    onValueChange = { agentKeyIds = if (it) agentKeyIds + key.id else agentKeyIds - key.id },
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = picked, onCheckedChange = null)
-                            KeyChoice(key, forwarded = true, hardwareLevels = hardwareLevels)
+                                .semantics { contentType = ContentType.Password },
+                        )
+
+                    AuthKind.IMPORT_KEY -> {
+                        Button(onClick = { pickDocument.launch(arrayOf("*/*")) }) { Text("Pick key file") }
+                        // PuTTY .ppk has always worked - sshj registers PuTTYKeyFile and the picker takes
+                        // any MIME type - but nothing said so, and users asked for a feature already there.
+                        // Ed25519 .ppk is the one exception, refused with its own message.
+                        Text(
+                            "OpenSSH, PEM/PKCS#8 or PuTTY .ppk.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedTextField(
+                            value = importedPem,
+                            onValueChange = { setImportedPem(it) },
+                            label = { Text("Or paste private key") },
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                        )
+                        OutlinedTextField(
+                            value = importedPassphrase,
+                            onValueChange = { importedPassphrase = it },
+                            label = { Text("Passphrase (if encrypted)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentType = ContentType.Password },
+                        )
+                        importedKeyError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(
+                            // Off the main thread: an encrypted key's KDF can take seconds.
+                            onClick = { scope.launch { showParsedKey(withContext(Dispatchers.Default) { parseImportedKey() }) } },
+                            enabled = importedPem.isNotBlank(),
+                        ) { Text("Validate key") }
+                        // The parsed key line is machine truth; the "Parsed:" label in front of it is
+                        // prose.
+                        importedPublicKeyPreview?.let {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Parsed:", style = MaterialTheme.typography.bodySmall)
+                                MachineText(it, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+
+                        CertificateControls(importedPublicKeyPreview ?: existingPublicKeyText)
+                    }
+
+                    AuthKind.GENERATE_KEY -> {
+                        PickerRow(
+                            title = "Algorithm",
+                            value = { DimText(generateAlgorithm.label) },
+                        ) { dismiss ->
+                            GeneratedKeyAlgorithm.entries.forEach { algorithm ->
+                                DropdownMenuItem(
+                                    text = { Text(algorithm.label) },
+                                    onClick = { generateAlgorithm = algorithm; dismiss() },
+                                )
+                            }
+                        }
+                        Button(
+                            enabled = !generatingKey,
+                            onClick = {
+                                val algorithm = generateAlgorithm
+                                val keyLabel = hostKeyLabel(label)
+                                generatingKey = true
+                                // RSA 3072 takes long enough on a phone to freeze the screen on Main.
+                                scope.launch {
+                                    try {
+                                        generatedKey = withContext(Dispatchers.Default) { generateKeyPair(algorithm, keyLabel) }
+                                    } finally {
+                                        generatingKey = false
+                                    }
+                                }
+                            },
+                        ) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
+                        generatedKey?.let { key ->
+                            Text(
+                                "Next, add this public key to ~/.ssh/authorized_keys on the server, then save:",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            MachineText(key.publicKeyLine, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = {
+                                scope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(
+                                            ClipData.newPlainText("public key", key.publicKeyLine)
+                                        )
+                                    )
+                                }
+                            }) {
+                                Text("Copy public key")
+                            }
                         }
                     }
-                    if (storedKeysOrNull != null) {
-                        if (privateKeys.isEmpty()) {
-                            DimText("No keys yet. Add one on the Keys tab; until then nothing will be forwarded.")
-                        } else if (privateKeys.none { it.id in agentKeyIds }) {
-                            DimText("No keys selected: nothing will be forwarded.")
+
+                    AuthKind.KEYBOARD_INTERACTIVE ->
+                        Text(
+                            "The server will prompt for whatever it needs (password, TOTP code, ...) when connecting.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                }
+
+                if (authKind != AuthKind.KEYBOARD_INTERACTIVE && authKind != AuthKind.STORED_KEY) {
+                    SettingsSwitch(
+                        title = "Require biometric unlock",
+                        description =
+                            if (keepExistingCredential) {
+                                "Enter the password or key again to change this."
+                            } else {
+                                "Ask for a fingerprint before this credential is used."
+                            },
+                        checked = requireBiometric,
+                        onCheckedChange = { requireBiometric = it },
+                        enabled = !keepExistingCredential,
+                    )
+                }
+
+                // Every var read below is `remember`'d above this call, not inside it: state has to
+                // survive collapse and expand. See this file's doc.
+                CollapsibleSection("Connection") {
+                    // Excludes this host itself - an immediate one-host cycle is the only case cheap to
+                    // rule out.
+                    val jumpHost = allHosts.firstOrNull { it.id == proxyJumpHostId }
+                    PickerRow(
+                        title = "Proxy jump (ProxyJump)",
+                        value = {
+                            if (jumpHost == null) DimText("Connect directly") else HostChoice(jumpHost)
+                        },
+                    ) { dismiss ->
+                        DropdownMenuItem(
+                            text = { Text("Connect directly") },
+                            onClick = { proxyJumpHostId = null; dismiss() },
+                        )
+                        allHosts.filter { it.id != existing?.id }.forEach { candidate ->
+                            DropdownMenuItem(
+                                text = { HostChoice(candidate) },
+                                onClick = { proxyJumpHostId = candidate.id; dismiss() },
+                            )
+                        }
+                    }
+                    Text(
+                        "Connects through another saved host acting as a bastion. Jump settings chain, so " +
+                                "several hops can be reached this way.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    SettingsSwitch(
+                        title = "Agent forwarding",
+                        description = "You confirm each key when you press Connect, and they stay forwarded " +
+                                "until you close the tab. Anything on the host running as you, and root, can " +
+                                "use them while you're connected.",
+                        checked = agentForwarding,
+                        onCheckedChange = { agentForwarding = it },
+                    )
+                    if (agentForwarding) {
+                        val privateKeys = storedKeys.filter { it.isSshKey() }
+                        Text("Keys to forward", style = MaterialTheme.typography.labelLarge)
+                        privateKeys.forEach { key ->
+                            val picked = key.id in agentKeyIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp)
+                                    .toggleable(
+                                        value = picked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { agentKeyIds = if (it) agentKeyIds + key.id else agentKeyIds - key.id },
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = picked, onCheckedChange = null)
+                                KeyChoice(key, forwarded = true, hardwareLevels = hardwareLevels)
+                            }
+                        }
+                        if (storedKeysOrNull != null) {
+                            if (privateKeys.isEmpty()) {
+                                DimText("No keys yet. Add one in Keys, from the key icon on Servers; until then nothing will be forwarded.")
+                            } else if (privateKeys.none { it.id in agentKeyIds }) {
+                                DimText("No keys selected: nothing will be forwarded.")
+                            }
                         }
                     }
                 }
-            }
 
-            CollapsibleSection("Appearance") {
-                Text("Colour", style = MaterialTheme.typography.labelLarge)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ColorSwatch(
-                        argb = null,
-                        description = "No colour",
-                        selected = color == null,
-                        onClick = { color = null },
-                    )
-                    GroupEntity.SWATCHES.forEachIndexed { i, swatch ->
+                CollapsibleSection("Appearance") {
+                    Text("Colour", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         ColorSwatch(
-                            argb = swatch,
-                            description = GroupEntity.SWATCH_NAMES.getOrElse(i) { "Colour ${i + 1}" },
-                            selected = color == swatch,
-                            onClick = { color = swatch },
+                            argb = null,
+                            description = "No colour",
+                            selected = color == null,
+                            onClick = { color = null },
+                        )
+                        GroupEntity.SWATCHES.forEachIndexed { i, swatch ->
+                            ColorSwatch(
+                                argb = swatch,
+                                description = GroupEntity.SWATCH_NAMES.getOrElse(i) { "Colour ${i + 1}" },
+                                selected = color == swatch,
+                                onClick = { color = swatch },
+                            )
+                        }
+                    }
+                    DimText("Marks this host in the list. Blank follows its group's colour.")
+                }
+
+                if (existing != null) {
+                    CollapsibleSection("Key enrolment") {
+                        KeyEnrolmentSection(
+                            host = existing,
+                            credentialVault = credentialVault,
+                            hostDao = hostDao,
+                            keyEnrolment = keyEnrolment,
+                            credentialDao = credentialDao,
+                            activity = activity
                         )
                     }
+                } else {
+                    DimText("Key enrolment appears here once the host is saved.")
                 }
-                DimText("Marks this host in the list. Blank follows its group's colour.")
-            }
 
-            if (existing != null) {
-                CollapsibleSection("Key enrolment") {
-                    KeyEnrolmentSection(
-                        host = existing,
-                        credentialVault = credentialVault,
-                        hostDao = hostDao,
-                        keyEnrolment = keyEnrolment,
-                        credentialDao = credentialDao,
-                        activity = activity
-                    )
-                }
-            } else {
-                DimText("Key enrolment appears here once the host is saved.")
-            }
-
-            if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = ::leave) { Text("Cancel") }
-                Button(onClick = ::save, enabled = canSave()) { Text("Save") }
             }
         }
     }

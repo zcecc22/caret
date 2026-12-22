@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.feature.settings
 
+import xyz.frentzel.caret.ui.design.GroupedSection
+import xyz.frentzel.caret.ui.design.GroupedRow
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -16,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import xyz.frentzel.caret.R
 import xyz.frentzel.caret.BuildConfig
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 
@@ -26,61 +33,51 @@ import xyz.frentzel.caret.ui.design.LocalReadableInset
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     onOpenTerminalSettings: () -> Unit,
     onOpenKnownHosts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
-    Scaffold(
-        modifier = modifier,
-        // MainActivity's Scaffold already applied the system bar insets without consuming them.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                windowInsets = WindowInsets(0, 0, 0, 0)
-            )
-        },
-    ) { innerPadding ->
+    ScreenScaffold(title = "Settings", onBack = onBack, modifier = modifier) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = LocalReadableInset.current)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            SettingsSectionHeader("General", first = true)
-
-            SettingsRow(
-                title = "Terminal",
-                description = "Font, cursor, scrollback, bell and key row.",
-                chevron = true,
-                onClick = onOpenTerminalSettings,
-            )
-            SettingsRow(
-                title = "Trusted host keys",
-                description = "The host keys accepted so far, with a fingerprint to check and a way to forget one.",
-                chevron = true,
-                onClick = onOpenKnownHosts,
-            )
-
-            SettingsSectionHeader("About")
-
-            SettingsRow(
-                title = "Version",
-                description = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-            )
-            SettingsRow(
-                title = "Source code",
-                description = SOURCE_REPOSITORY_URL,
-                onClick = { runCatching { uriHandler.openUri(SOURCE_REPOSITORY_URL) } },
-            )
-            SettingsRow(title = "Licences", chevron = true, onClick = onOpenLicenses)
-
-            Spacer(modifier = Modifier.padding(bottom = 8.dp))
+            GroupedSection(label = "General") {
+                GroupedRow(
+                    title = "Terminal",
+                    supporting = "Font, cursor, scrollback, bell and key row.",
+                    trailing = { Chevron() },
+                    onClick = onOpenTerminalSettings,
+                )
+                GroupedRow(
+                    title = "Trusted host keys",
+                    supporting = "The host keys accepted so far, with a fingerprint to check and a way to forget one.",
+                    trailing = { Chevron() },
+                    onClick = onOpenKnownHosts,
+                )
+            }
+            GroupedSection(label = "About") {
+                GroupedRow(
+                    title = "Version",
+                    supporting = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    supportingIsMachineText = true,
+                )
+                GroupedRow(
+                    title = "Source code",
+                    supporting = SOURCE_REPOSITORY_URL,
+                    supportingIsMachineText = true,
+                    onClick = { runCatching { uriHandler.openUri(SOURCE_REPOSITORY_URL) } },
+                )
+                GroupedRow(title = "Licences", trailing = { Chevron() }, onClick = onOpenLicenses)
+            }
         }
     }
 }

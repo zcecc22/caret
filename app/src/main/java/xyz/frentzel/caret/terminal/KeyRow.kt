@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,9 +39,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
 
@@ -51,7 +54,7 @@ import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
  * squeezing. The keyboard toggle sits outside the scroll: it is the only way back to the soft
  * keyboard once the IME has been dismissed, so it must never scroll out of reach.
  *
- * A latched modifier shows its label in the accent colour with an underline, and says "active" to
+ * A latched modifier is tinted in the accent colour, label and cap, and says "active" to
  * TalkBack, since colour alone would be invisible to it. The arrows auto-repeat while held.
  */
 @Composable
@@ -76,16 +79,15 @@ fun KeyRow(
     ) {
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
             val keys = RowKey.entries
-            val dividers = DividerWidth * (keys.size - 1)
-            val cellWidth = maxOf(MinCellWidth, (maxWidth - dividers) / keys.size)
+            val cellWidth = maxOf(MinCellWidth, (maxWidth - KeyStripPadding * 2) / keys.size)
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = KeyStripPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                keys.forEachIndexed { index, key ->
-                    if (index > 0) VerticalDivider(thickness = DividerWidth, color = dividerColor)
+                keys.forEach { key ->
                     val latched = when (key.action) {
                         RowKeyAction.CtrlLatch -> ctrlLatched
                         RowKeyAction.AltLatch -> altLatched
@@ -152,10 +154,15 @@ private fun KeyCell(
     }
 
     val active = latched == true
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
+            // A rounded cap on the strip; a latched modifier is tinted magenta, the brand accent.
+            .padding(horizontal = 1.5.dp, vertical = 5.dp)
+            .clip(KeyShape)
+            .background(if (active) colors.tertiary.copy(alpha = 0.22f) else colors.surfaceContainerHigh)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
@@ -176,10 +183,10 @@ private fun KeyCell(
     ) {
         Text(
             text = key.label,
-            style = MaterialTheme.typography.labelMedium,
+            // 11sp and no tracking: on a phone a cell is ~36dp, and PASTE has to fit inside its cap.
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp),
             fontFamily = ChromeMonoFontFamily,
-            color = if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
-            textDecoration = if (active) TextDecoration.Underline else null,
+            color = if (active) colors.tertiary else colors.onSurface,
             maxLines = 1,
         )
     }
@@ -216,7 +223,9 @@ fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
     }
 }
 
-private val RowHeight = 40.dp
+private val RowHeight = 44.dp
+private val KeyStripPadding = 4.dp
+private val KeyShape = RoundedCornerShape(8.dp)
 private val MinCellWidth = 40.dp
 private val ToggleWidth = 48.dp
 private val IconSize = 20.dp

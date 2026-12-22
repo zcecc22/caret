@@ -1,0 +1,78 @@
+package xyz.frentzel.caret.feature.keys
+
+import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
+import xyz.frentzel.caret.core.crypto.BiometricGate
+import xyz.frentzel.caret.core.crypto.CredentialVault
+import xyz.frentzel.caret.core.crypto.VaultCrypto
+import xyz.frentzel.caret.core.db.CaretDatabase
+import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
+import xyz.frentzel.caret.core.db.dao.SqliteHostDao
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.crypto.CredentialType
+import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
+import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.screenshot
+import xyz.frentzel.caret.testing.testBackend
+
+/** The Keys screen with two keys, for design review (see testing/Screenshots.kt). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = PHONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class KeysScreenshots {
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun onlyWhenAsked() = assumeScreenshots()
+    }
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val db = CaretDatabase(RuntimeEnvironment.getApplication(), name = null)
+
+    @After
+    fun close() = db.close()
+
+    @Test
+    fun keys() {
+        val credentials = SqliteCredentialDao(db)
+        runBlocking {
+            // Throwaway public keys, made for this picture; no private part is stored.
+            credentials.insert(key("Laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI"))
+            credentials.insert(
+                key(
+                    "Deploy",
+                    "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=",
+                ),
+            )
+        }
+        val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        compose.screenshot("keys") {
+            KeysScreen(
+                onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+            )
+        }
+    }
+
+    private fun key(label: String, publicKey: String) = CredentialEntity(
+        type = CredentialType.PRIVATE_KEY.name, label = label, keystoreAlias = null, secretIv = null,
+        secretCiphertext = null, passphraseIv = null, passphraseCiphertext = null, publicKeyText = publicKey, createdAt = 0,
+    )
+}

@@ -1,5 +1,14 @@
 package xyz.frentzel.caret
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -27,9 +36,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,11 +85,10 @@ import xyz.frentzel.caret.feature.host.AddEditHostScreen
 import xyz.frentzel.caret.feature.host.deleteHostWithCleanup
 import xyz.frentzel.caret.feature.host.duplicateHost
 import xyz.frentzel.caret.feature.keys.KeysScreen
-import xyz.frentzel.caret.feature.nav.AppDestination
 import xyz.frentzel.caret.feature.nav.isNavAtRoot
 import xyz.frentzel.caret.feature.nav.popNav
+import xyz.frentzel.caret.feature.nav.pushNav
 import xyz.frentzel.caret.core.crypto.unlockFailureMessage
-import xyz.frentzel.caret.feature.session.SessionsListScreen
 import xyz.frentzel.caret.feature.session.SessionsScreen
 import xyz.frentzel.caret.feature.settings.KnownHostsScreen
 import xyz.frentzel.caret.feature.settings.LicenseScreen
@@ -114,22 +119,16 @@ import java.io.File
 import androidx.compose.runtime.mutableLongStateOf
 
 /**
- * Screens pushed on top of whichever [AppDestination] tab is selected, except
- * [Hosts]/[Sessions]/[Keys]/[Settings], which are also a tab's own root content. They stay
- * [Screen] cases and don't fold into [AppDestination] because rendering needs per-instance data an
- * enum cannot carry.
+ * What is showing: [Hosts] (Home) at the root of the nav stack (`feature/nav/NavStack.kt`), every
+ * other screen pushed on it.
  */
 private sealed class Screen {
     data object Hosts : Screen()
 
     data class AddEditHost(val hostId: Long?) : Screen()
 
-    /** The overview list. The terminal itself is [Terminal]. */
-    data object Sessions : Screen()
-
     /**
-     * Pushed above the nav bar onto whichever destination opened the session, which makes "back returns
-     * to where the session was opened from" fall out of [popNav] with no rule of its own.
+     * Pushed onto whichever screen opened the session, so back returns there with no rule of its own.
      *
      * Carries no session id: `targetSessionId` and SessionsScreen's own selection decide which session
      * shows, so the terminal can switch sessions without navigating.
@@ -283,43 +282,31 @@ class MainActivity : ComponentActivity() {
             }
 
             CaretTheme {
-                // A pair instead of one flat back stack, so a tab switch and a push-within-a-tab
-                // stay distinguishable; see [popNav] and [isNavAtRoot].
-                var destination by rememberSaveable { mutableStateOf(AppDestination.HOSTS) }
-                var subStack by rememberSaveable { mutableStateOf(emptyList<String>()) }
+                // One stack of pushed screen names; empty is Home. See feature/nav/NavStack.kt.
+                var navStack by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
                 fun push(kind: String) {
-                    subStack = subStack + kind
+                    navStack = pushNav(navStack, kind)
                 }
 
-                // False at the true root, where the BackHandler below is disabled so the system
-                // finishes the Activity. Back from Home has to exit the app rather than trap the
-                // user.
+                // False at Home, where the BackHandler below is disabled so the system finishes the
+                // Activity: back from Home has to exit the app rather than trap the user.
                 fun popBack(): Boolean {
-                    val popped = popNav(destination, subStack) ?: return false
-                    destination = popped.first
-                    subStack = popped.second
+                    navStack = popNav(navStack) ?: return false
                     return true
                 }
 
-                // A tab switch is never a push, so any screen mid-flow inside the previous tab is
-                // dropped.
-                fun selectDestination(dest: AppDestination) {
-                    destination = dest
-                    subStack = emptyList()
+                fun goHome() {
+                    navStack = emptyList()
                 }
 
-                // Idempotent on the top of the stack: a second open while the terminal is already
-                // showing - tapping another session in the wide-window list pane, say - must not
-                // stack a second entry that back would then have to be pressed through
-                // twice.
-                fun openTerminal() {
-                    if (subStack.lastOrNull() != "terminal") push("terminal")
-                }
+                // pushNav is idempotent on the top of the stack, so a second open while the
+                // terminal is showing doesn't stack a second entry for back to press through.
+                fun openTerminal() = push("terminal")
 
                 // Nested screens pop this same state through their own back affordance, so system back is
                 // wired in once here instead of per screen.
-                BackHandler(enabled = !isNavAtRoot(destination, subStack)) { popBack() }
+                BackHandler(enabled = !isNavAtRoot(navStack)) { popBack() }
 
                 var editingHostId by rememberSaveable { mutableLongStateOf(-1L) }
                 // One app-wide error dialog: connect, unlock and delete failures.
@@ -350,24 +337,20 @@ class MainActivity : ComponentActivity() {
                 val summaries by sessionManager.summaries.collectAsState()
                 // The terminal hides nav chrome, so left up with nothing to show it strands the user
                 // on an empty state with no tabs (issue #4). The tab underneath has its own.
-                val terminalOnTop = subStack.lastOrNull() == "terminal"
+                val terminalOnTop = navStack.lastOrNull() == "terminal"
                 LaunchedEffect(terminalOnTop, summaries.isEmpty()) {
                     if (terminalOnTop && summaries.isEmpty()) popBack()
                 }
                 val screen =
-                    when (subStack.lastOrNull()) {
+                    when (navStack.lastOrNull()) {
                         "addEdit" -> Screen.AddEditHost(editingHostId.takeIf { it >= 0 })
                         "knownHosts" -> Screen.KnownHosts
                         "terminalSettings" -> Screen.TerminalSettings
                         "license" -> Screen.License
                         "terminal" -> Screen.Terminal
-                        else ->
-                            when (destination) {
-                                AppDestination.HOSTS -> Screen.Hosts
-                                AppDestination.SESSIONS -> Screen.Sessions
-                                AppDestination.KEYS -> Screen.Keys
-                                AppDestination.SETTINGS -> Screen.Settings
-                            }
+                        "keys" -> Screen.Keys
+                        "settings" -> Screen.Settings
+                        else -> Screen.Hosts
                     }
 
                 // Recording the id matters: leaving `targetSessionId` on whatever was last tapped
@@ -556,11 +539,6 @@ class MainActivity : ComponentActivity() {
                     pendingCredentialSave = null
                 }
 
-                // The chrome decorates a destination's own root only; anything pushed on top reads
-                // as a focused flow. That is also what hoists the terminal above the nav bar: with
-                // no bottomBar, Scaffold's contentWindowInsets shrink to the status bar and it gets
-                // the whole window.
-                val navChromeVisible = subStack.isEmpty()
 
                 val screenContent: @Composable (PaddingValues) -> Unit = { innerPadding ->
                     BoxWithConstraints(modifier = Modifier
@@ -587,7 +565,12 @@ class MainActivity : ComponentActivity() {
                                 if (!notificationsBannerVisible && summaries.isNotEmpty() && screen !is Screen.Terminal) {
                                     NotificationsDeniedBanner()
                                 }
-                                when (val current = screen) {
+                                // Every screen but the terminal slides in on a push and back out on a
+                                // pop. The terminal is never animated: an animation composes the old
+                                // and new screens together for a moment, and two live views of one
+                                // session must not overlap.
+                                val renderScreen: @Composable ColumnScope.(Screen) -> Unit = { current ->
+                                when (current) {
                                     is Screen.Hosts -> {
                                         val hosts by hostDao.observeAll()
                                             .collectAsState(initial = emptyList())
@@ -627,7 +610,10 @@ class MainActivity : ComponentActivity() {
                                                 targetSessionId = id
                                                 openTerminal()
                                             },
-                                            onOpenSessionList = { selectDestination(AppDestination.SESSIONS) },
+                                            onReconnectSession = sessionManager::reconnectNow,
+                                            onCloseSession = sessionManager::closeSession,
+                                            onOpenKeys = { push("keys") },
+                                            onOpenSettings = { push("settings") },
                                             onConnectSaved = { host -> connectSaved(host) },
                                             onAddHost = {
                                                 editingHostId = -1L
@@ -668,33 +654,14 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
-                                    is Screen.Sessions -> {
-                                        // Only for resolving each session's display name:
-                                        // SessionSummary carries a hostId; the row itself never travels
-                                        // with it.
-                                        val hosts by hostDao.observeAll()
-                                            .collectAsState(initial = emptyList())
-                                        SessionsListScreen(
-                                            summaries = summaries,
-                                            hosts = hosts,
-                                            onOpenSession = { id ->
-                                                targetSessionId = id
-                                                openTerminal()
-                                            },
-                                            onReconnect = sessionManager::reconnectNow,
-                                            onClose = sessionManager::closeSession,
-                                            onOpenHosts = { selectDestination(AppDestination.HOSTS) },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-
                                     is Screen.Terminal -> {
                                         val hosts by hostDao.observeAll()
                                             .collectAsState(initial = emptyList())
                                         SessionsScreen(
                                             sessionManager = sessionManager,
                                             hosts = hosts,
-                                            onNewSession = { selectDestination(AppDestination.HOSTS) },
+                                            onNewSession = { goHome() },
+                                            onBack = { popBack() },
                                             initialSessionId = targetSessionId,
                                             modifier = Modifier.weight(1f),
                                         )
@@ -702,6 +669,7 @@ class MainActivity : ComponentActivity() {
 
                                     is Screen.Settings -> {
                                         SettingsScreen(
+                                            onBack = { popBack() },
                                             onOpenTerminalSettings = { push("terminalSettings") },
                                             onOpenKnownHosts = { push("knownHosts") },
                                             onOpenLicenses = { push("license") },
@@ -718,6 +686,7 @@ class MainActivity : ComponentActivity() {
 
                                     is Screen.Keys -> {
                                         KeysScreen(
+                                            onBack = { popBack() },
                                             credentialDao = credentialDao,
                                             credentialVault = credentialVault,
                                             keyFormats = appContainer.sshBackend.keyFormats,
@@ -743,6 +712,20 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
+                                }
+                                }
+                                if (screen is Screen.Terminal) {
+                                    renderScreen(screen)
+                                } else {
+                                    AnimatedContent(
+                                        targetState = screen to navStack.size,
+                                        contentKey = { it.first },
+                                        transitionSpec = { screenTransition(pushing = targetState.second >= initialState.second) },
+                                        label = "screen",
+                                        modifier = Modifier.weight(1f),
+                                    ) { (current, _) ->
+                                        Column(Modifier.fillMaxSize()) { renderScreen(current) }
+                                    }
                                 }
                             }
                         }
@@ -838,15 +821,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Scaffold's own bottomBar slot, so its insets fold into innerPadding.
-                Scaffold(
-                    bottomBar = {
-                        if (navChromeVisible) CaretNavigationBar(
-                            selected = destination,
-                            onSelect = ::selectDestination
-                        )
-                    },
-                ) { innerPadding -> screenContent(innerPadding) }
+                // No bars of its own: innerPadding is the system bars' insets.
+                Scaffold { innerPadding -> screenContent(innerPadding) }
             }
         }
     }
@@ -867,36 +843,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/**
- * One item per [AppDestination], in enum declaration order.
- *
- * [alwaysShowLabel] stays `true`, so the visible label is also the accessible name and
- * `contentDescription = null` on the [Icon] is correct: a description would make TalkBack read
- * every tab twice.
- */
-@Composable
-private fun CaretNavigationBar(
-    selected: AppDestination,
-    onSelect: (AppDestination) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    NavigationBar(modifier = modifier) {
-        AppDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = destination == selected,
-                onClick = { onSelect(destination) },
-                icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                label = { Text(destination.label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.tertiary,
-                    selectedTextColor = MaterialTheme.colorScheme.tertiary,
-                    indicatorColor = MaterialTheme.colorScheme.tertiaryContainer,
-                ),
-            )
-        }
-    }
-}
-
 /** A slim card - it never blocks anything, so a dialog would overstate it. */
 @Composable
 private fun NotificationsDeniedBanner(modifier: Modifier = Modifier) {
@@ -913,4 +859,15 @@ private fun NotificationsDeniedBanner(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
         )
     }
+}
+
+/**
+ * A push slides the new screen in a little from the end edge over a fade; a pop does the reverse.
+ * Short and small, so it reads as depth, not as a page flip.
+ */
+private fun screenTransition(pushing: Boolean): ContentTransform {
+    val distance = { width: Int -> width / 8 }
+    val enter = fadeIn(tween(220)) + slideInHorizontally(tween(260)) { if (pushing) distance(it) else -distance(it) }
+    val exit = fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { if (pushing) -distance(it) else distance(it) }
+    return enter togetherWith exit
 }

@@ -35,7 +35,7 @@ private const val RECONNECT_MAX_DELAY_MS = 30_000L
 private const val TAG = "SessionManager"
 
 internal const val AGENT_OFF_FOR_TAB =
-    "Agent forwarding is off for this tab. Connect from the host list to forward again."
+    "Agent forwarding is off for this tab. Connect from Servers to forward again."
 
 enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED }
 

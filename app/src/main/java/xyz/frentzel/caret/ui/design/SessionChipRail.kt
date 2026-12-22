@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -26,7 +29,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.SessionStatus
-import java.util.Locale
 
 /** Not SessionSummary: that owns a live connection. */
 data class SessionChipModel(
@@ -37,8 +39,9 @@ data class SessionChipModel(
 )
 
 /**
- * The terminal's top strip: tap switches session, long-press closes, a trailing `+` opens Hosts as
- * a picker, and [overflow] stays pinned at the right edge. It is the terminal's only session
+ * The terminal's top strip: a back button to Servers, then the sessions as pill tabs (tap switches,
+ * long-press closes), a trailing `+` that opens Servers as a picker, and [overflow] pinned at the
+ * right edge. It is the terminal's only session
  * indicator; it once shared the screen with a status header, so a connecting session said
  * "CONNECTING" twice.
  *
@@ -60,15 +63,21 @@ fun SessionChipRail(
     onClose: (Long) -> Unit,
     onNewSession: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     overflow: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = "Servers")
+            }
+        }
         Row(
             // Only the chips scroll. Scrolled off, the one control that reaches close, bell and
             // file transfer would be unreachable exactly when many sessions are open.
@@ -119,19 +128,20 @@ private fun SessionChip(
                     // session's name and selection state but never its condition.
                     stateDescription = if (session.agentForwarding) "$word, agent forwarded" else word
                 },
-        shape = MaterialTheme.shapes.small,
-        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = PillShape,
+        // The selected tab is a raised pill; the others are plain text on the terminal's background.
+        color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        contentColor = if (isSelected) Selenized.fg1 else MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatusSquare(session.status)
-            MachineText(
-                session.name.uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.labelSmall,
+            Text(
+                session.name,
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -152,12 +162,12 @@ private fun NewSessionChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .minimumInteractiveComponentSize()
             .semantics { contentDescription = "New session" },
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = PillShape,
+        color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(painterResource(R.drawable.ic_sym_add), contentDescription = null)

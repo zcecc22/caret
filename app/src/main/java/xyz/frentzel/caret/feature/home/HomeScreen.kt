@@ -1,5 +1,18 @@
 package xyz.frentzel.caret.feature.home
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import xyz.frentzel.caret.feature.session.sessionDisplayName
+import xyz.frentzel.caret.ui.design.GroupedRow
+import xyz.frentzel.caret.ui.design.GroupedSection
+import xyz.frentzel.caret.ui.design.LargeTitleBar
+import xyz.frentzel.caret.ui.design.PillSearchField
+import xyz.frentzel.caret.ui.design.PillShape
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
@@ -15,8 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,39 +73,33 @@ import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
 import xyz.frentzel.caret.ui.design.ColorSwatch
 import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.GroupHeader
-import xyz.frentzel.caret.ui.design.HostCard
+import xyz.frentzel.caret.ui.design.HostTile
 import xyz.frentzel.caret.ui.design.HostMoveTarget
-import xyz.frentzel.caret.ui.design.LiveSessionStrip
+import xyz.frentzel.caret.ui.design.LiveSessionCard
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.ui.design.Wordmark
 import kotlinx.coroutines.launch
 
-/** A search field is inserted above the host list at or beyond this many hosts. */
-private const val SEARCH_FIELD_HOST_THRESHOLD = 8
 
 private val ScreenMargin = 16.dp
 
 private val SectionGap = 24.dp
 
-/**
- * Recent is a strip of shortcuts to the list right below it and no section competing with it, so a
- * full [SectionGap] would advertise a break the reader does not need. The chips cannot shrink - an
- * AssistChip sits on the 48dp touch-target floor - so chrome is the only thing left to trim.
- */
-private val RecentSectionGap = 12.dp
+/** Tiles are at least this wide: two columns on a phone, more on a tablet or unfolded foldable. */
+private val TileMinWidth = 160.dp
 
-private val RecentInnerGap = 4.dp
+private val TileGap = 12.dp
 
 /**
- * The app's start screen: live session strip, quick connect, recents, saved hosts.
+ * The app's start screen and the root of its navigation: a search field that also quick-connects,
+ * open sessions as live cards, recents, then saved servers as tiles in groups.
  *
- * One `LazyColumn` and no `Column` wrapping it, so the app bar can scroll away and quick connect
- * scrolls with the list. That makes the hoisting load-bearing: an item scrolled out of a
- * `LazyColumn` leaves composition, so [searchQuery] and the quick-connect text live in the screen's
- * scope. Inside the item lambdas they would clear whatever the user had typed.
+ * One lazy grid and nothing wrapping it, so the large title collapses as it scrolls. That makes the
+ * hoisting load-bearing: an item scrolled out of a lazy grid leaves composition, so [searchQuery]
+ * lives in the screen's scope. Inside the item lambdas it would clear whatever the user had typed.
  *
- * The deletion confirmation belongs here. [HostCard] only reports that the user asked. The RESTRICT
+ * The deletion confirmation belongs here. [HostTile] only reports that the user asked. The RESTRICT
  * pre-check that names dependent hosts runs before the dialog, so a blocked delete shows its reason
  * rather than a Delete button; `MainActivity` checks again against the database.
  *
@@ -112,7 +117,10 @@ fun HomeScreen(
     onQuickConnect: (QuickConnectTarget) -> Unit,
     onConnectSaved: (HostEntity) -> Unit,
     onOpenSession: (Long) -> Unit = {},
-    onOpenSessionList: () -> Unit = {},
+    onReconnectSession: (Long) -> Unit = {},
+    onCloseSession: (Long) -> Unit = {},
+    onOpenKeys: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onAddHost: () -> Unit,
     onEditHost: (HostEntity) -> Unit,
     onDeleteHost: (HostEntity) -> Unit,
@@ -127,17 +135,19 @@ fun HomeScreen(
     // Hoisted because a LazyColumn item leaving composition would take the user's typing with it.
     var hostPendingDelete by remember { mutableStateOf<HostEntity?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var quickConnectText by rememberSaveable { mutableStateOf("") }
     var groupBeingEdited by remember { mutableStateOf<GroupEntity?>(null) }
     var groupPendingDelete by remember { mutableStateOf<GroupEntity?>(null) }
     val sort by rememberPrefState { HostListPreferences.sort(it) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val searchVisible = hosts.size >= SEARCH_FIELD_HOST_THRESHOLD
-    val visibleHosts = if (searchVisible) hosts.filter { hostMatches(it, searchQuery) } else hosts
-    val searching = searchVisible && searchQuery.isNotBlank()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val visibleHosts = hosts.filter { hostMatches(it, searchQuery) }
+    val searching = searchQuery.isNotBlank()
+    // Any text parses (a bare word is root@word), so the offer waits for an @ or for no saved
+    // server to match: typing part of a saved server's name should find it, not offer a new one.
+    val quickConnectTarget = parseQuickConnect(searchQuery)
+        ?.takeIf { '@' in searchQuery || visibleHosts.isEmpty() }
     // Built from visibleHosts so a header's count is what is shown under it.
     val sections = buildSections(visibleHosts, groups, sort).filter {
         !searching || it.group == null || it.hosts.isNotEmpty()
@@ -145,21 +155,26 @@ fun HomeScreen(
     // A move while filtered would renumber only the visible rows and collide with the hidden ones.
     val movable = sort == HostSort.MANUAL && !searching
     val groupIds = sections.mapNotNull { it.group?.id }
+    val fullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         // MainActivity's Scaffold already applied the status and nav bar insets. This Scaffold only
-        // places the top bar, so the default safeDrawing would apply them twice - with it,
-        // the title sat about a fifth of the way down the screen.
+        // places the top bar, so the default safeDrawing would apply them twice.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Wordmark() },
-                // Same double-inset reasoning as contentWindowInsets above.
-                windowInsets = WindowInsets(0, 0, 0, 0),
+            LargeTitleBar(
+                title = "Servers",
+                scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = onAddHost) {
-                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add host")
+                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add server")
+                    }
+                    IconButton(onClick = onOpenKeys) {
+                        Icon(painterResource(R.drawable.ic_sym_vpn_key), contentDescription = "Keys")
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(painterResource(R.drawable.ic_sym_settings), contentDescription = "Settings")
                     }
                     HostsOverflow(
                         sort = sort,
@@ -179,61 +194,96 @@ fun HomeScreen(
                         },
                     )
                 },
-                scrollBehavior = scrollBehavior,
             )
         },
     ) { innerPadding ->
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = TileMinWidth),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = ScreenMargin + LocalReadableInset.current,
                 end = ScreenMargin + LocalReadableInset.current,
-                top = 8.dp,
-                bottom = 16.dp
+                top = 4.dp,
+                bottom = 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(TileGap),
+            verticalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            item(key = "liveStrip") {
-                LiveSessionStrip(
-                    sessions = liveSessions,
-                    onOpenSession = onOpenSession,
-                    onOpenSessionList = onOpenSessionList,
+            item(key = "search", span = fullSpan) {
+                PillSearchField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = "Search or user@host",
+                    onSubmit = quickConnectTarget?.let { target -> { onQuickConnect(target) } },
                 )
             }
 
-            item(key = "quickConnect") {
-                QuickConnectRow(
-                    text = quickConnectText,
-                    onTextChange = { quickConnectText = it },
-                    onConnect = onQuickConnect,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+            if (quickConnectTarget != null) {
+                item(key = "quickConnect", span = fullSpan) {
+                    GroupedSection {
+                        GroupedRow(
+                            title = "Connect to",
+                            supporting = quickConnectTarget.let {
+                                "${it.username}@${it.host}" + if (it.port == 22) "" else ":${it.port}"
+                            },
+                            supportingIsMachineText = true,
+                            leading = {
+                                Icon(
+                                    painterResource(R.drawable.ic_sym_login),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = { onQuickConnect(quickConnectTarget) },
+                        )
+                    }
+                }
             }
 
-            if (recents.isNotEmpty()) {
-                item(key = "recents") {
+            if (liveSessions.isNotEmpty() && !searching) {
+                item(key = "sessions", span = fullSpan) {
                     Column(
-                        modifier = Modifier.padding(top = RecentSectionGap),
-                        verticalArrangement = Arrangement.spacedBy(RecentInnerGap),
+                        modifier = Modifier.padding(top = SectionGap),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Recent", style = MaterialTheme.typography.titleSmall)
+                        SectionLabel("Open sessions")
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                            items(liveSessions, key = { it.id }) { session ->
+                                LiveSessionCard(
+                                    name = sessionDisplayName(session.hostId, session.label, hosts),
+                                    summary = session,
+                                    onOpen = { onOpenSession(session.id) },
+                                    onReconnect = { onReconnectSession(session.id) },
+                                    onClose = { onCloseSession(session.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (recents.isNotEmpty() && !searching) {
+                item(key = "recents", span = fullSpan) {
+                    Column(
+                        modifier = Modifier.padding(top = SectionGap),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SectionLabel("Recent")
                         // FlowRow over a LazyRow: a horizontally scrolling row hides its overflow
-                        // off the right edge. Capped at one line - the chips are on the 48dp floor,
-                        // so once the padding came out the second line was the only height left to
-                        // reclaim, and keeping saved hosts on the first screenful matters more.
+                        // off the right edge. Capped at one line, so saved servers stay on the
+                        // first screenful.
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(RecentInnerGap),
                             maxLines = 1,
                         ) {
                             recents.forEach { host ->
                                 AssistChip(
                                     onClick = { onConnectSaved(host) },
-                                    // Resolved exactly as HostCard resolves its title. A host with
-                                    // no label falls back to its hostname, which is machine truth,
-                                    // hence MachineText on that branch and not the labelled one.
+                                    shape = PillShape,
+                                    // A host with no label falls back to its hostname, which is
+                                    // machine truth, hence MachineText on that branch.
                                     label = {
                                         val label = host.label
                                         if (label != null) Text(label) else MachineText(host.hostname)
@@ -245,56 +295,24 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "savedHostsHeader") {
-                Row(
-                    modifier = Modifier.padding(top = SectionGap),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        "Saved hosts",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                    Text(
-                        "Sorted: ${sort.label.lowercase()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
-            }
-
-            if (searchVisible) {
-                item(key = "search") {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search hosts") },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
             if (hosts.isEmpty()) {
-                item(key = "empty") {
-                    // Quick connect stays above this: an empty saved-host list is not an empty app.
+                item(key = "empty", span = fullSpan) {
                     EmptyState(
-                        message = "No saved hosts yet.",
-                        actionLabel = "Add host",
-                        onAction = onAddHost
+                        message = "No servers yet. Add one, or type user@host above to connect once.",
+                        actionLabel = "Add server",
+                        onAction = onAddHost,
+                        modifier = Modifier.padding(top = SectionGap),
                     )
                 }
-            } else if (visibleHosts.isEmpty()) {
-                item(key = "noMatch") { EmptyState(message = "No hosts match \"$searchQuery\".") }
+            } else if (visibleHosts.isEmpty() && quickConnectTarget == null) {
+                item(key = "noMatch", span = fullSpan) { EmptyState(message = "No servers match \"$searchQuery\".") }
             }
 
-            sections.forEach { section ->
+            sections.forEachIndexed { sectionIndex, section ->
                 val group = section.group
                 val hostIds = section.hosts.map { it.id }
                 if (group != null) {
-                    item(key = "group-${group.id}") {
+                    item(key = "group-${group.id}", span = fullSpan) {
                         val index = groupIds.indexOf(group.id)
                         GroupHeader(
                             name = group.name,
@@ -310,29 +328,27 @@ fun HomeScreen(
                             onMoveDown = if (movable && index < groupIds.lastIndex) {
                                 { scope.launch { onSetGroupPositions(positionsFor(swapped(groupIds, index, 1))) } }
                             } else null,
+                            modifier = Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp),
                         )
                     }
-                } else if (groupIds.isNotEmpty()) {
+                } else if (groupIds.isNotEmpty() || sectionIndex == 0) {
                     // Without a header of its own the block reads as more rows of the group above it.
-                    item(key = "ungrouped") {
-                        Text(
-                            "Ungrouped",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // Lines up with a group's name, past its colour dot.
-                            modifier = Modifier.padding(start = 36.dp, top = 8.dp),
+                    item(key = "ungrouped", span = fullSpan) {
+                        SectionLabel(
+                            if (groupIds.isEmpty()) "Servers" else "Ungrouped",
+                            Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp),
                         )
                     }
                 }
                 if (group == null || searching || !group.collapsed) {
                     itemsIndexed(section.hosts, key = { _, host -> "host-${host.id}" }) { index, host ->
                         val session = liveSessions.firstOrNull { it.hostId == host.id }
-                        HostCard(
+                        HostTile(
                             displayName = host.label ?: host.hostname,
                             identity = "${host.username}@${host.hostname}" +
                                     if (host.port == 22) "" else ":${host.port}",
-                            // A CLOSED or FAILED session is not a state of the host - it belongs on the
-                            // Sessions screen, which has room for the error and the Reconnect action.
+                            // A CLOSED or FAILED session is not a state of the host: its card above
+                            // has the error and Reconnect.
                             liveStatus = session?.status?.takeIf { it in TRANSITIONAL_OR_LIVE },
                             onClick = {
                                 if (session != null) onOpenSession(session.id) else onConnectSaved(host)
@@ -462,7 +478,7 @@ private fun GroupEditDialog(group: GroupEntity, onSave: (GroupEntity) -> Unit, o
     )
 }
 
-/** Live or transitioning - the only states a [HostCard] shows a marker for. */
+/** Live or transitioning - the only states a [HostTile] shows a marker for. */
 private val TRANSITIONAL_OR_LIVE =
     setOf(SessionStatus.CONNECTED, SessionStatus.CONNECTING, SessionStatus.RECONNECTING)
 
@@ -511,46 +527,13 @@ private fun HostsOverflow(
     }
 }
 
-/**
- * The button carries an explicit `height` because an `OutlinedTextField` without a floating label
- * is 56dp tall while every M3 `Button` defaults to 40dp; left alone, Connect looks subordinate to
- * the thing it acts on.
- *
- * The placeholder goes through MachineText. The typed value cannot - that component wraps `Text`,
- * not `BasicTextField` - so the mono face is applied via `textStyle`, the one place in the app
- * where that is necessary.
- */
+/** A small capitalised label over a block of Home, aligned with the tiles' edge. */
 @Composable
-private fun QuickConnectRow(
-    text: String,
-    onTextChange: (String) -> Unit,
-    onConnect: (QuickConnectTarget) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val target = parseQuickConnect(text)
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
-            placeholder = { MachineText("user@host:port") },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = ChromeMonoFontFamily),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { target?.let(onConnect) }),
-            modifier = Modifier.weight(1f),
-        )
-        FilledTonalButton(
-            onClick = { target?.let(onConnect) },
-            enabled = target != null,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier = Modifier.height(QuickConnectFieldHeight),
-        ) { Text("Connect") }
-    }
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 4.dp),
+    )
 }
-
-/** An [OutlinedTextField] with no floating label measures 56dp - see [QuickConnectRow]. */
-private val QuickConnectFieldHeight = 56.dp

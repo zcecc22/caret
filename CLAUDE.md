@@ -133,10 +133,12 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` + keyboard toggle).
-- `feature/`: `home` (hosts), `host` (editor), `session` (terminal), `keys`, `settings`, `nav`.
+- `feature/`: `home` (servers and open sessions, the one root), `host` (editor), `session`
+  (terminal), `keys`, `settings`, `nav` (the screen stack: `pushNav`, `popNav`).
 - `service/SessionService`: the foreground service that keeps sessions alive. `AppForeground`:
   whether an activity is started (toast vs notification in `SessionAlerts`).
-- `ui/design/`: `CaretTheme`, `Selenized`, `Wordmark`, design tokens and shared components.
+- `ui/design/`: `CaretTheme` (with `CaretTypography`, `CaretShapes`), `Selenized`, `Wordmark`,
+  design tokens and shared components (see Design system).
 - `res/drawable/ic_sym_*`: Material Symbols Outlined icons (Apache-2.0), tinted by `Icon`.
 - `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + magenta cursor on bg_0),
   filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical,
@@ -154,13 +156,32 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 | cyan | `#41c7b9` | primary (onPrimary = bg_0) |
 | blue | `#4695f7` | secondary |
 | yellow | `#dbb32d` | warn |
-| magenta | `#f275be` | tertiary, brand accent: wordmark and icon cursor, selected nav, latched modifiers (onTertiaryContainer = br magenta). Never status |
+| magenta | `#f275be` | tertiary, brand accent: wordmark and icon cursor, latched modifiers (onTertiaryContainer = br magenta). Never status |
 | red | `#fa5750` | error, crit |
 | green | `#75b938` | ok |
 
 Accents also: magenta `#f275be`, orange `#ed8649`, violet `#af88eb`; bright variants
 `#ff665c #84c747 #ebc13d #58a3ff #ff84cd #53d6c7 #fd9456 #bd96fa`.
 Terminal ANSI 0–7: bg_1 red green yellow blue magenta cyan dim_0; 8–15: bg_2 + bright accents + fg_1.
+
+Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons or branding):
+- One root, no tab bar: Home ("Servers") holds the search field (which also quick-connects
+  `user@host`), open sessions as `LiveSessionCard`s and servers as `HostTile`s in an adaptive grid.
+  Keys and Settings are top-bar actions; every other screen is a push with `ScreenScaffold`
+  (collapsing `LargeTitleBar` + back). The terminal's `SessionChipRail` starts with back to Servers.
+- Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
+  (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
+  types, versions, the terminal and its key row.
+- Shape (`CaretShapes`): 20dp tiles and cards, 14dp grouped sections, 10dp badges, `PillShape`
+  for search, session tabs and chips; key caps 8dp.
+- Lists of settings are `GroupedSection`s of `GroupedRow`s (bg_1 cards, inset hairlines in bg_2,
+  small-capitals labels). A server's badge is `HostBadge` (initials in its accent).
+- Containers on bg_1 set `contentColor = onSurface` explicitly: bg_1 is also `surfaceVariant`, so
+  Material's default content colour there is dim_0.
+- Screenshots for design review: `./gradlew testDebugUnitTest -Pcaret.screenshots --tests
+  '*Screenshots*'` writes PNGs to `app/build/screenshots/` (review only, not golden tests).
+  The README's four (`docs/screenshots/`) are copies of `home-sessions`, `host-editor`, `keys` and
+  `settings-terminal`: re-render and copy them when those screens change.
 
 ## Work pipeline
 Development work is queued in `ISSUES.md`, in tiers. Follow the protocol at the top of that file.

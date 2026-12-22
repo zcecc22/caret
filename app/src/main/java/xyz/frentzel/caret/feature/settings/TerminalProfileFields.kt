@@ -235,8 +235,9 @@ private fun TerminalProfilePreview(profile: TerminalProfile) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
             .background(Color(TerminalScheme.background))
-            .padding(8.dp),
+            .padding(12.dp),
     ) {
         Text("user@nas:~$ ls", style = textStyle)
         Text("bin  etc  home  var", style = textStyle)

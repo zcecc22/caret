@@ -1,5 +1,9 @@
 package xyz.frentzel.caret.feature.keys
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
@@ -91,6 +95,7 @@ import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.EmptyState
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.RadioRow
@@ -109,6 +114,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeysScreen(
+    onBack: () -> Unit,
     credentialDao: CredentialDao,
     credentialVault: CredentialVault,
     hostDao: HostDao,
@@ -145,48 +151,43 @@ fun KeysScreen(
         }
     }
 
-    Scaffold(
+    ScreenScaffold(
+        title = "Keys",
+        onBack = onBack,
         modifier = modifier,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Keys") },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                actions = {
-                    // Kept out of the "Add key" menu: a removal is not where anyone looks for one.
-                    if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
-                        TextButton(onClick = { removingUnused = true }) { Text("Remove unused") }
-                    }
-                    IconButton(onClick = { addMenuOpen = true }) {
-                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add key")
-                    }
-                    DropdownMenu(expanded = addMenuOpen, onDismissRequest = { addMenuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Generate a key") },
-                            onClick = { addMenuOpen = false; generating = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Import a key") },
-                            onClick = { addMenuOpen = false; importing = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Load from security key") },
-                            onClick = {
-                                addMenuOpen = false
-                                message = null
-                                scope.launch {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your security key") }
-                                    }.onSuccess { found ->
-                                        if (found.isEmpty()) message = "No SSH keys are stored on that security key." else residentKeys = found
-                                    }.onFailure { message = securityKeyErrorMessage(it) }
-                                }
-                            },
-                        )
-                    }
-                },
-            )
+        actions = {
+            // Kept out of the "Add key" menu: a removal is not where anyone looks for one.
+            if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
+                TextButton(onClick = { removingUnused = true }) { Text("Remove unused") }
+            }
+            IconButton(onClick = { addMenuOpen = true }) {
+                Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add key")
+            }
+            DropdownMenu(expanded = addMenuOpen, onDismissRequest = { addMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Generate a key") },
+                    onClick = { addMenuOpen = false; generating = true },
+                )
+                DropdownMenuItem(
+                    text = { Text("Import a key") },
+                    onClick = { addMenuOpen = false; importing = true },
+                )
+                DropdownMenuItem(
+                    text = { Text("Load from security key") },
+                    onClick = {
+                        addMenuOpen = false
+                        message = null
+                        scope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your security key") }
+                            }.onSuccess { found ->
+                                if (found.isEmpty()) message = "No SSH keys are stored on that security key." else residentKeys = found
+                            }.onFailure { message = securityKeyErrorMessage(it) }
+                        }
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -524,15 +525,27 @@ private fun KeyCard(
     val fingerprint = remember(key.publicKeyText) { key.publicKeyText?.let(SshPublicKey::fromLine)?.sha256Fingerprint }
     val name = credentialLabel(key)
     val description = keyDescription(key, hardwareLevels = hardwareLevels)
-    Card {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Card(
+        shape = MaterialTheme.shapes.large,
+        // Explicit content colour: bg_1 is also surfaceVariant, so the default would be dim_0.
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                KeyBadge()
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(name, style = MaterialTheme.typography.titleMedium)
                     Text(
                         // A CA-signed key is accepted wherever that CA is trusted, not just by the
                         // hosts counted here, so the count alone understates its reach.
@@ -541,16 +554,36 @@ private fun KeyCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRename) {
-                    Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = "Rename $name")
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Delete $name")
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_sym_more_vert),
+                            contentDescription = "More for $name",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
+                            onClick = { menuOpen = false; onRename() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_sym_delete),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = { menuOpen = false; onDelete() },
+                        )
+                    }
                 }
             }
             if (fingerprint != null) {
-                HorizontalDivider()
-                FingerprintBlock(fingerprint = fingerprint)
+                FingerprintBlock(fingerprint = fingerprint, modifier = Modifier.padding(end = 12.dp))
             }
             // A security key asks for its own touch on every signature.
             if (!key.isSecurityKey()) {
@@ -559,6 +592,7 @@ private fun KeyCard(
                     description = "Caret asks for your fingerprint every time this key signs, including through agent forwarding. Applies to new connections.",
                     checked = key.confirmEachSignature,
                     onCheckedChange = onConfirmEachSignature,
+                    modifier = Modifier.padding(end = 12.dp),
                 )
             }
             Row {
@@ -584,6 +618,21 @@ private fun KeyCard(
                 }
             }
         }
+    }
+}
+
+/** A key's mark, the same rounded square as a server's badge, with a key in the primary colour. */
+@Composable
+private fun KeyBadge() {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(primary.copy(alpha = 0.18f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_sym_vpn_key), contentDescription = null, tint = primary, modifier = Modifier.size(22.dp))
     }
 }
 

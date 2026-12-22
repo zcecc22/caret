@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.settings
 
+import xyz.frentzel.caret.ui.design.GroupedSection
+import xyz.frentzel.caret.ui.design.PillSearchField
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import android.util.Log
@@ -34,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.KnownHostRow
 import xyz.frentzel.caret.ssh.listKnownHosts
 import xyz.frentzel.caret.ssh.removeKnownHost
-import xyz.frentzel.caret.ui.design.BackTopBar
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import kotlinx.coroutines.Dispatchers
@@ -71,50 +73,51 @@ fun KnownHostsScreen(
 
     LaunchedEffect(Unit) { reload() }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        BackTopBar(title = "Trusted host keys", onBack = onBack)
-
-        error?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-
-        if (rows.isEmpty() && error == null) {
-            Text(
-                "No trusted host keys yet - connecting to a new host adds one here.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = LocalReadableInset.current)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = filter,
-                    onValueChange = { filter = it },
-                    label = { Text("Filter by host, key type or fingerprint") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+    ScreenScaffold(title = "Trusted host keys", onBack = onBack, modifier = modifier) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            error?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(16.dp),
                 )
-                val query = filter.trim()
-                rows
-                    .filter { row ->
+            }
+
+            if (rows.isEmpty() && error == null) {
+                Text(
+                    "No trusted host keys yet - connecting to a new host adds one here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = LocalReadableInset.current)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PillSearchField(
+                        value = filter,
+                        onValueChange = { filter = it },
+                        placeholder = "Host, key type or fingerprint",
+                    )
+                    val query = filter.trim()
+                    val shown = rows.filter { row ->
                         listOf(row.hostDisplay, row.keyType, row.fingerprint)
                             .any { it.contains(query, ignoreCase = true) }
                     }
-                    .forEach { row ->
-                        KnownHostRowCard(row = row, onRemove = { pendingRemoval = row })
+                    if (shown.isNotEmpty()) {
+                        GroupedSection {
+                            shown.forEach { row ->
+                                KnownHostRowItem(row = row, onRemove = { pendingRemoval = row })
+                            }
+                        }
                     }
+                }
             }
         }
     }
@@ -148,9 +151,9 @@ fun KnownHostsScreen(
 }
 
 @Composable
-private fun KnownHostRowCard(row: KnownHostRow, onRemove: () -> Unit) {
-    Card {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
+    Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,8 +171,7 @@ private fun KnownHostRowCard(row: KnownHostRow, onRemove: () -> Unit) {
                     Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget this key")
                 }
             }
-            HorizontalDivider()
-            FingerprintBlock(fingerprint = row.fingerprint)
+            FingerprintBlock(fingerprint = row.fingerprint, modifier = Modifier.padding(end = 12.dp))
         }
     }
 }

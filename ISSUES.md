@@ -482,8 +482,88 @@ the live-server tests too.
 ### [x] T13.7 Stale comments
 - Note: done. `CredentialVault` and `AddEditHostScreen` no longer mention the removed config import.
 
+## Tier 14: a Prompt-like redesign
+
+Decisions (2026-12-22): Prompt-like feel; sans-serif chrome with mono only for machine text; one
+home screen and no tab bar; Selenized Dark kept. Caret takes the feel, never Prompt's or ShellFish's
+artwork, icons or branding. Screens are reviewed as PNGs rendered on Robolectric
+(`testing/Screenshots.kt`, `-Pcaret.screenshots`).
+
+### [x] T14.1 Foundation: type, shape, components
+- Scope: `CaretTypography` (system sans, bold large titles), `CaretShapes` (20/14/10dp radii,
+  pills), wired into `CaretTheme`; `LargeTitleBar`, `PillSearchField`, `GroupedSection` +
+  `GroupedRow`, `HostBadge`; Compose UI test libraries for Robolectric, and the screenshot harness.
+- Note: done. Mono was already limited to machine text (`MachineText`, the wordmark, key labels,
+  the quick-connect field), so the font audit found nothing to move. `ui-test-junit4` and
+  `ui-test-manifest` come from the Compose BOM; checksums regenerated from an empty Gradle home and
+  confirmed from a second. Robolectric now reads merged resources (`isIncludeAndroidResources`),
+  which Compose tests need for their activity. Tests: `HostBadgeInitialsTest`; `DesignScreenshots`
+  (review only, skipped in the gate).
+
+### [x] T14.2 Navigation: one home, no tab bar
+- Scope: the four tabs and the bottom bar go; Home is the root and every other screen is pushed on
+  one stack (`feature/nav/NavStack.kt`, replacing `AppDestination`). Keys and Settings open from
+  Home's top bar and have back buttons. The Sessions list screen goes. Pushes and pops animate.
+- Note: done. The terminal isn't animated: an animation composes the old and new screen together for
+  a moment, and two live views of one session must not overlap. Home's live-session strip opens the
+  terminal, whose rail switches sessions; the notification still opens the terminal. Unused
+  `ic_sym_terminal` removed (lint). Tests: `NavStackTest` (replaces `AppDestinationTest`).
+### [x] T14.3 Home: search with quick connect, live session cards, server tiles
+- Scope: Home becomes a lazy grid under a collapsing "Servers" title: a pill search field that also
+  quick-connects, open sessions as live cards, recents, then servers as tiles in groups.
+- Note: done. The search field is always shown and replaces the separate quick-connect field; it
+  offers "Connect to user@host" when the text has an `@` or matches no saved server (any word
+  parses, so a saved name must find the server, not offer a new one). `LiveSessionCard` replaces
+  `SessionCard` and the strip: status, uptime, and the last lines of the screen up to the cursor,
+  live on the output tick; long-press for Reconnect/Close, which the removed Sessions list used to
+  hold. `HostTile` replaces `HostCard` (badge, name, `user@host`, status while live; menu
+  unchanged). Tiles are at least 160dp wide: two columns on a phone, more on wider windows.
+  Explicit content colours, since bg_1 is also `surfaceVariant` and Material's default picked dim_0.
+  Unused `ic_sym_dns` and `ic_sym_refresh` removed (lint). Tests: `HomeScreenTest` (tile tap,
+  search filter, quick connect), `PreviewLinesTest`; `HomeScreenshots` (review: empty, servers, with
+  live sessions against the test server). Device: scrolling and the collapsing title, the grid on a
+  tablet or unfolded foldable.
+### [x] T14.4 Terminal chrome: floating session header, rounded key row
+- Note: done. The rail starts with a back button to Servers (the terminal is a push now, so back
+  must be visible, not only the system gesture); session chips are sans-serif pill tabs, the
+  selected one raised on bg_2, the others plain text; status square and agent marker kept, and
+  the TalkBack tab semantics unchanged. Key row: rounded 8dp caps on the bg_1 strip, no dividers,
+  44dp tall; a latched CTRL/ALT is tinted magenta (cap and label) instead of underlined, and still
+  says "active". Labels 11sp so PASTE fits a 36dp cell. Keys, order and bytes unchanged
+  (`KeyRowModel` untouched). Screenshot harness now draws on a themed `Surface`, as the app does.
+  `TerminalChromeScreenshots` for review. Device: the rail with many sessions (scrolls, back and
+  overflow stay put), key caps under a thumb, the IME and insets.
+### [x] T14.5 Secondary screens on grouped sections
+- Note: done. `ScreenScaffold` (new) gives every pushed screen the same collapsing large title,
+  back and actions; `BackTopBar` is gone. Settings is two grouped sections of `GroupedRow`s
+  (`SettingsRow` removed); Terminal settings groups Profile, Key row and Sessions; Trusted host
+  keys has a pill filter and the entries in one grouped section; Licences uses grouped cards. Keys
+  and the host editor take the new header; their cards and fields are unchanged. Section labels
+  are small capitals everywhere. The Licences screen no longer says the engine is a vendored
+  `:terminal-core` at an old commit: it names the JitPack module and its commit, read from the
+  version catalogue through `BuildConfig.TERMUX_COMMIT`. No behaviour changes. `SettingsScreenshots`
+  for review. Device: the collapsing title with the IME up in the host editor.
+### [x] T14.6 Docs: CLAUDE.md design system
+- Note: done. CLAUDE.md: layout (`home` as the one root, `nav` as the screen stack), and a "Layout
+  and type" part of the design system (one root, sans chrome and mono machine text, shapes,
+  grouped sections, the bg_1 content-colour rule, how to render review screenshots); magenta is no
+  longer "selected nav". README: one line on the home screen in Features.
+
+### [x] T14.7 Redesign follow-through: Keys, host editor, terminal search, stale wording
+- Scope: the parts T14.5 left as they were.
+- Note: done. `KeyCard` is a bg_1 tile-radius card with a cyan key badge; Rename and Delete moved
+  into an overflow menu ("More for <name>"), Delete in the error colour. `CollapsibleSection` is a
+  grouped card that opens in place (animated). Host editor: section labels (Server,
+  Authentication), Save in the top bar (back is Cancel, with the unsaved-changes check), the save
+  error at the top of the form; the bottom Cancel/Save row is gone. Terminal search uses
+  `PillSearchField` (Enter goes to the next match; the count stays "1 of 3" for TalkBack). Text
+  that still named tabs or the host list now names Keys and Servers (`KeyEnrolmentSection`,
+  `AddEditHostScreen`, `SessionManager`). `KeysScreenshots`, `HostEditorScreenshots` and a search
+  shot for review. Device: Save in the bar with the IME up, the overflow menu on a key card.
+
 ## Proposed commits
 Committed as:
+- `feat(ui): a Prompt-like redesign: one home with live session cards and server tiles, sans chrome, grouped settings` (T14.1–T14.7, README screenshots)
 - `test: wait for the test shell to start before reading its PTY size and environment`
 - `fix(ssh): check host certificates in Caret's code, ignore a stale attempt's failure` (T13.5, T13.6, T13.7)
 - `fix(input): send the keyboard's own paste as a bracketed, escape-stripped paste` (T13.2)

@@ -47,7 +47,30 @@ SFTP, no port forwarding, no themes. One palette, one key row, one terminal prof
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
 
 Keyboard-interactive auth passes the tests against the in-JVM server but has not yet been tried
-against OpenSSH with PAM on a phone.
+against OpenSSH with PAM on a phone. Security keys pass the tests against both servers with a
+software authenticator standing in for the key, but have not yet been tried with a real YubiKey.
+
+### Security keys
+
+Make the key on a computer with the YubiKey plugged in, as usual:
+
+```sh
+ssh-keygen -t ed25519-sk                                     # touch to sign
+ssh-keygen -t ed25519-sk -O resident -O verify-required      # stored on the key, PIN to sign
+```
+
+Then get it into Caret, either way:
+
+- **Import the key file**: Keys → Add → Import a key, and pick `id_ed25519_sk`. The file holds only
+  the key handle; the private key stays on the YubiKey.
+- **Load it from the YubiKey** (resident keys only): Keys → Add → Load from security key, enter the
+  YubiKey's FIDO2 PIN, and pick the keys to save. This needs a key with FIDO 2.1 credential
+  management, such as a YubiKey 5 with firmware 5.2 or later.
+
+When you connect, Caret asks you to plug the key in or hold it against the phone, then to touch it.
+Keys made with `verify-required` also ask for the PIN, which goes to the key and is never stored.
+A key that needs your hand doesn't reconnect on its own: retry from the session. Forwarded through
+the agent, the key asks for a touch on each signature, and the prompt names the host asking.
 
 ## Install
 
@@ -77,12 +100,13 @@ tools/check-invariants.sh HEAD
 
 The unit tests include end-to-end tests of the SSH client (`app/src/test/.../ssh/LiveServer*Test.kt`)
 against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) server: every login
-type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. If OpenSSH's
-`sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a real `sshd`, started as
-the current user on a random port; it is skipped otherwise. The database tests run on the JVM
-through [Robolectric](https://robolectric.org/), which downloads an Android runtime jar on its
-first run. The Keystore, biometric and crypto-provider tests (`app/src/androidTest`) are
-instrumented and need a real device.
+type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. Security keys are
+tested the same way, with a software FIDO2 authenticator (`SoftwareAuthenticator`) in place of the
+YubiKey. If OpenSSH's `sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a
+real `sshd`, started as the current user on a random port; it is skipped otherwise. The database
+tests run on the JVM through [Robolectric](https://robolectric.org/), which downloads an Android
+runtime jar on its first run. The Keystore, biometric and crypto-provider tests
+(`app/src/androidTest`) are instrumented and need a real device.
 
 The app leans on the Android platform rather than libraries: the platform's SQLite, its
 `BiometricPrompt`, its crypto providers and Keystore, and a hand-wired object graph instead of a
@@ -130,6 +154,8 @@ Caret also builds on:
 - Added the Selenized Dark design system, the single key row, one global terminal profile, a new
   icon, serialised biometric prompts to fix failed signatures when two prompts are confirmed
   quickly, and tests against a real SSH server.
+- Added FIDO2 security key support (USB and NFC, resident keys, PIN, agent forwarding) on Yubico's
+  yubikit-android.
 - Replaced libraries with the platform: Room with platform SQLite (and a new schema), Hilt with a
   hand-wired container, androidx.biometric with the platform `BiometricPrompt`, Material Icons
   with Material Symbols drawables, slf4j-android with an in-app binding. Platform crypto providers

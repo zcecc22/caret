@@ -31,7 +31,9 @@ not affiliated with Shellwave, and credit upstream for the code. Keep that wordi
 - No adb/device on this machine: say in the issue's note in `ISSUES.md` what still needs a device.
 - SSH behaviour is tested end to end on the JVM: `app/src/test/.../testing/TestSshServer.kt` (Apache
   MINA SSHD, test-only) and `OpenSshServer.kt` (the local `/usr/sbin/sshd` as this user, skipped if
-  absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Poll with
+  absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Security keys are
+  tested through the real `SecurityKeyGate` with `SoftwareAuthenticator` and `SecurityKeyScreen`
+  (`app/src/test/.../ssh/fido/SecurityKeyTesting.kt`) in place of a YubiKey and the screen. Poll with
   `waitFor`, no fixed sleeps; client tests verify host keys with `TofuKnownHostsVerifier`.
 - Database tests run on Robolectric (test-only). Every Robolectric class needs
   `@ConscryptMode(ConscryptMode.Mode.OFF)`: otherwise Robolectric installs Conscrypt JVM-wide, and

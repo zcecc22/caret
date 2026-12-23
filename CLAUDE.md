@@ -140,7 +140,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: the session pill, then `⎋ ⇥ ⇤ ^ ⌥` paste `← → ↑ ↓`,
-  every key a vector icon (Material Symbols, `ic_key_escape` is Caret's own), then the keyboard toggle;
+  every key a vector icon (Material Symbols; `ic_key_escape` and `ic_key_keyboard_show` are Caret's own), then the keyboard toggle as one more key cap of the same width, no divider;
   all fit a 412dp phone, `KeyRowTest`).
 - `feature/`: `home` (servers and open sessions, the one root), `host` (editor), `session`
   (terminal), `keys`, `settings`, `nav` (the screen stack: `pushNav`, `popNav`).
@@ -195,7 +195,11 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
 - Technical terms are capitalised in UI text, mid-sentence too (the user's rule, 2026-12-23):
   Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
   Certificate, Fingerprint (a key's; not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
-  Secure Hardware, Biometric Unlock. Not in internal exception or log text.
+  Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
+  Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, and the
+  terminal settings Font, Cursor, Bell. The app's everyday objects stay lowercase: server, host,
+  session, group, label, file, connection. Not in internal exception or log text, SQL, or text
+  matched against a library's messages.
 - Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
   machine (host keys, "on the host") and in code.
 - Surfaces on bg_2 set `contentColor` explicitly too: bg_2 is also `primaryContainer`, so Material's

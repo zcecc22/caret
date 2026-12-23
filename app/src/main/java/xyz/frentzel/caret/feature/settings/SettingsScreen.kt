@@ -53,7 +53,7 @@ fun SettingsScreen(
             GroupedSection(label = "General") {
                 GroupedRow(
                     title = "Terminal",
-                    supporting = "Font, cursor, Scrollback, bell and Key Row.",
+                    supporting = "Font, Cursor, Scrollback, Bell and Key Row.",
                     trailing = { Chevron() },
                     onClick = onOpenTerminalSettings,
                 )

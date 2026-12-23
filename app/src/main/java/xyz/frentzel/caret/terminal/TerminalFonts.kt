@@ -22,7 +22,7 @@ enum class TerminalFontFamily(val displayName: String, @FontRes val fontRes: Int
     FIRA_CODE("Fira Code", R.font.fira_code),
     SOURCE_CODE_PRO("Source Code Pro", R.font.source_code_pro),
     ROBOTO_MONO("Roboto Mono", R.font.roboto_mono),
-    CUSTOM("Custom font…", null),
+    CUSTOM("Custom Font…", null),
     ;
 
     companion object {

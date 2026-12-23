@@ -61,7 +61,7 @@ class LiveServerAuthTest(backendName: String) : EachBackend(backendName) {
         val error = runCatching { connect("alice", AuthMethod.Password("wrong")) }.exceptionOrNull()
         assertTrue("$error", error is SshAuthFailed)
         assertEquals(
-            "Authentication failed - the server rejected that username or password.",
+            "Authentication failed: the server rejected that Username or Password.",
             describeConnectFailure(error!!, AuthMethod.Password("wrong")),
         )
     }
@@ -161,7 +161,7 @@ class LiveServerAuthTest(backendName: String) : EachBackend(backendName) {
             val error = runCatching { connect("alice", auth) }.exceptionOrNull()
             assertTrue("$error", error is SshAuthFailed)
             assertEquals(
-                "Authentication failed - the server rejected that response.",
+                "Authentication failed: the server rejected that response.",
                 describeConnectFailure(error!!, auth),
             )
         }

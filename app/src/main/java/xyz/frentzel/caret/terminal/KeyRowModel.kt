@@ -57,7 +57,7 @@ enum class RowKey(val label: String, val description: String, val action: RowKey
     SHIFT_TAB("⇤", "Shift Tab", RowKeyAction.Special(KeyEvent.KEYCODE_TAB, KeyHandler.KEYMOD_SHIFT)),
     CTRL("^", "Control modifier", RowKeyAction.CtrlLatch),
     ALT("⌥", "Alt modifier", RowKeyAction.AltLatch),
-    PASTE("⎘", "Paste from clipboard", RowKeyAction.Paste),
+    PASTE("⎘", "Paste from Clipboard", RowKeyAction.Paste),
     LEFT("←", "Left arrow", RowKeyAction.Special(KeyEvent.KEYCODE_DPAD_LEFT, repeats = true)),
     RIGHT("→", "Right arrow", RowKeyAction.Special(KeyEvent.KEYCODE_DPAD_RIGHT, repeats = true)),
     UP("↑", "Up arrow", RowKeyAction.Special(KeyEvent.KEYCODE_DPAD_UP, repeats = true)),

@@ -531,17 +531,17 @@ open class SshConnection(
         if (manager.getNotificationChannel(BELL_CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 BELL_CHANNEL_ID,
-                "Terminal bell",
+                "Terminal Bell",
                 NotificationManager.IMPORTANCE_DEFAULT
             )
-            channel.description = "Alerts when a connected session rings the terminal bell."
+            channel.description = "Alerts when a connected session rings the terminal Bell."
             manager.createNotificationChannel(channel)
         }
         val notification =
             NotificationCompat.Builder(context, BELL_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_caret)
-                .setContentTitle("Terminal bell")
-                .setContentText("A connected session rang the bell.")
+                .setContentTitle("Terminal Bell")
+                .setContentText("A connected session rang the Bell.")
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()

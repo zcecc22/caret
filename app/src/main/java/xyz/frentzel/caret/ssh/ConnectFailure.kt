@@ -30,7 +30,7 @@ internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): Strin
     e.causes().filterIsInstance<SecurityKeyFailed>().firstOrNull()?.let { return it.message ?: "The Security Key failed." }
     return when (e.signRefusal()) {
         SignRefusal.NO_SCREEN -> "Signing in needs your fingerprint and Caret wasn't on screen to ask."
-        SignRefusal.DECLINED -> "You refused the signature."
+        SignRefusal.DECLINED -> "You refused the Signature."
         SignRefusal.TIMED_OUT -> "The fingerprint prompt timed out."
         SignRefusal.CANCELLED -> "The fingerprint prompt was cancelled."
         null -> describeOtherFailure(e, authMethod)
@@ -43,11 +43,11 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
     when {
         e is SshAuthFailed && e.rejected ->
             when (authMethod) {
-                is AuthMethod.Password -> "Authentication failed - the server rejected that username or password."
-                is AuthMethod.PrivateKey -> "Authentication failed - the server rejected that username or key."
-                is AuthMethod.HardwareKey -> "Authentication failed - the server rejected that username or key."
+                is AuthMethod.Password -> "Authentication failed: the server rejected that Username or Password."
+                is AuthMethod.PrivateKey -> "Authentication failed: the server rejected that Username or key."
+                is AuthMethod.HardwareKey -> "Authentication failed: the server rejected that Username or key."
                 // The username was already accepted, or the method would not have prompted.
-                is AuthMethod.KeyboardInteractive -> "Authentication failed - the server rejected that response."
+                is AuthMethod.KeyboardInteractive -> "Authentication failed: the server rejected that response."
             }
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".

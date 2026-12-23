@@ -22,7 +22,7 @@ class ConnectFailureTest {
         )
 
         assertEquals(
-            "Authentication failed - the server rejected that username or password.",
+            "Authentication failed: the server rejected that Username or Password.",
             message
         )
         assertFalse(
@@ -39,15 +39,15 @@ class ConnectFailureTest {
             rejected = true,
         )
 
-        assertEquals("You refused the signature.", describeConnectFailure(exhausted, key))
+        assertEquals("You refused the Signature.", describeConnectFailure(exhausted, key))
     }
 
     @Test
     fun exhaustedMethods_namesTheCredentialUsed() {
         val exhausted = SshAuthFailed("Exhausted available authentication methods", null, rejected = true)
 
-        assertTrue(describeConnectFailure(exhausted, key).contains("username or key"))
-        assertTrue(describeConnectFailure(exhausted, password).contains("username or password"))
+        assertTrue(describeConnectFailure(exhausted, key).contains("Username or key"))
+        assertTrue(describeConnectFailure(exhausted, password).contains("Username or Password"))
     }
 
     /** A wrong username and a wrong password look identical from here; the server will not say which. */
@@ -58,7 +58,7 @@ class ConnectFailureTest {
             password
         )
 
-        assertTrue(message.contains("username or password"))
+        assertTrue(message.contains("Username or Password"))
     }
 
     @Test

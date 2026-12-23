@@ -142,7 +142,7 @@ internal class SkSignature(val flags: Int, val counter: Long, val signature: Byt
 internal fun signatureData(assertion: Assertion): SkSignature {
     val data = assertion.authenticatorData
     if (data.size < AUTH_DATA_MIN_LENGTH) {
-        throw SecurityKeyFailed("The Security Key returned a malformed answer (${data.size} bytes of authenticator data).")
+        throw SecurityKeyFailed("The Security Key returned a malformed answer (${data.size} bytes of Authenticator data).")
     }
     var counter = 0L
     for (i in AUTH_DATA_FLAGS_OFFSET + 1 until AUTH_DATA_MIN_LENGTH) counter = (counter shl 8) or (data[i].toLong() and 0xFF)

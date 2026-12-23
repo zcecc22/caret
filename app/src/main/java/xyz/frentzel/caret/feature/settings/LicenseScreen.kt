@@ -179,7 +179,7 @@ fun LicenseScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             }) { Text(if (noticeExpanded) "Hide" else "Show") }
                         }
                         Text(
-                            "Attribution for the terminal engine, plus every bundled font and " +
+                            "Attribution for the terminal engine, plus every bundled Font and " +
                                     "third-party library and its licence, reproduced verbatim from this " +
                                     "repository's own NOTICE file, not retyped, so this screen can never say " +
                                     "something different from it.",

@@ -124,7 +124,7 @@ internal fun TerminalProfileFields(
                 } ?: "No file chosen yet",
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose font file…") }
+            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose Font file…") }
         }
 
         Text(

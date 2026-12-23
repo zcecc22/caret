@@ -191,8 +191,8 @@ open class CredentialVault(
                 )
             }
             error(
-                "This credential has no stored password or key. " +
-                        "Edit the host and enter its password or key again.",
+                "This Credential has no stored Password or key. " +
+                        "Edit the host and enter its Password or key again.",
             )
         }
         return when (CredentialType.valueOf(credential.type)) {
@@ -280,7 +280,7 @@ open class CredentialVault(
             try {
                 withContext(Dispatchers.IO) { vaultCrypto.seal(alias, bytes) }
             } catch (e: UserNotAuthenticatedException) {
-                biometricGate.authenticate(fragmentActivity, "Unlock vault to save credential")
+                biometricGate.authenticate(fragmentActivity, "Unlock Vault to save Credential")
                 withContext(Dispatchers.IO) { vaultCrypto.seal(alias, bytes) }
             }
         return try {
@@ -329,7 +329,7 @@ open class CredentialVault(
         return try {
             withContext(Dispatchers.IO) { vaultCrypto.open(alias, sealed) }
         } catch (e: UserNotAuthenticatedException) {
-            biometricGate.authenticate(activity, "Unlock vault to connect")
+            biometricGate.authenticate(activity, "Unlock Vault to connect")
             withContext(Dispatchers.IO) { vaultCrypto.open(alias, sealed) }
         }
     }

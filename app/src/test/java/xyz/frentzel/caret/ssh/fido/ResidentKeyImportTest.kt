@@ -42,7 +42,7 @@ class ResidentKeyImportTest {
     fun `a key without credential management says why`() {
         screen = SecurityKeyScreen(gate, SoftwareAuthenticator(supportsCredentialManagement = false))
         val e = runCatching { downloadResidentKeys(gate, "security key") }.exceptionOrNull()
-        assertTrue("$e", e is SecurityKeyFailed && e.message!!.contains("credential management"))
+        assertTrue("$e", e is SecurityKeyFailed && e.message!!.contains("Credential management"))
     }
 
     @Test

@@ -856,7 +856,7 @@ private fun ConnectStep.label(): String = when (this) {
     ConnectStep.SECURE_CHANNEL -> "Secure channel"
     ConnectStep.HOST_KEY -> "Host Key"
     ConnectStep.SIGN_IN -> "Sign in"
-    ConnectStep.SHELL -> "Open shell"
+    ConnectStep.SHELL -> "Open Shell"
 }
 
 @Composable

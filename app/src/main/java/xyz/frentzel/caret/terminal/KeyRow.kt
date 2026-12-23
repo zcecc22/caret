@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +67,6 @@ fun KeyRow(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -81,12 +80,15 @@ fun KeyRow(
         }
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
             val keys = RowKey.entries
-            val cellWidth = maxOf(MinCellWidth, (maxWidth - KeyStripPadding * 2) / keys.size)
+            // The keyboard button takes one cell too, so it is the same cap as every key.
+            val cellWidth = maxOf(MinCellWidth, (maxWidth - KeyStripPadding * 2) / (keys.size + 1))
+            Row(Modifier.fillMaxSize().padding(end = KeyStripPadding), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxHeight()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = KeyStripPadding),
+                    .padding(start = KeyStripPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 keys.forEach { key ->
@@ -113,20 +115,20 @@ fun KeyRow(
                     )
                 }
             }
+            KeyboardToggle(
+                visible = keyboardVisible,
+                onClick = onKeyboardToggle,
+                // Pinned outside the scroll, but the same cap as the keys: cell width, padding, shape.
+                modifier = Modifier
+                    .width(cellWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 1.dp, vertical = 5.dp)
+                    .clip(KeyShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                iconSize = KeyIconSize,
+            )
+            }
         }
-        VerticalDivider(thickness = DividerWidth, color = dividerColor)
-        KeyboardToggle(
-            visible = keyboardVisible,
-            onClick = onKeyboardToggle,
-            // A cap like the keys beside it, with the strip's own end padding.
-            modifier = Modifier
-                .width(ToggleWidth)
-                .fillMaxHeight()
-                .padding(start = 2.dp, end = KeyStripPadding, top = 5.dp, bottom = 5.dp)
-                .clip(KeyShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            iconSize = KeyIconSize,
-        )
     }
 }
 
@@ -238,7 +240,7 @@ private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(if (visible) R.drawable.ic_sym_keyboard_hide else R.drawable.ic_sym_keyboard),
+            painter = painterResource(if (visible) R.drawable.ic_sym_keyboard_hide else R.drawable.ic_key_keyboard_show),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(iconSize),
@@ -257,10 +259,9 @@ fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
 private val RowHeight = 44.dp
 private val KeyStripPadding = 4.dp
 private val KeyShape = RoundedCornerShape(8.dp)
-// Ten cells, the session pill and the toggle fit a 412dp phone; narrower screens scroll the strip.
+// Ten keys and the keyboard button, eleven cells, fit beside the session pill on a 412dp phone;
+// narrower screens scroll the keys (the button stays pinned).
 private val MinCellWidth = 28.dp
 private val KeyIconSize = 18.dp
-private val ToggleWidth = 38.dp
 private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
-private val DividerWidth = 1.dp

@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
                             // genuine failure (lockout, no credential) gets surfaced.
                             if (!e.isBiometricCancellation()) reportError(
                                 unlockFailureMessage(e),
-                                title = "Couldn't unlock credential",
+                                title = "Couldn't unlock Credential",
                             )
                         }
                     }
@@ -531,7 +531,7 @@ class MainActivity : ComponentActivity() {
                         } catch (e: Exception) {
                             Log.w(TAG, "saving the quick-connect host failed", e)
                             reportError(
-                                "Connected, but the host and password could not be saved: ${e.message ?: "unknown error"}",
+                                "Connected, but the host and Password could not be saved: ${e.message ?: "unknown error"}",
                                 title = "Couldn't save server",
                             )
                         }

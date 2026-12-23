@@ -9,11 +9,11 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
  */
 fun unlockFailureMessage(e: Exception): String {
     if (e is KeyPermanentlyInvalidatedException) {
-        return "A fingerprint was added or removed on this phone, which locks credentials saved with " +
-            "Biometric Unlock for good. Edit the host and enter its password or key again."
+        return "A fingerprint was added or removed on this phone, which locks Credentials saved with " +
+            "Biometric Unlock for good. Edit the host and enter its Password or key again."
     }
     val detail = e.message
     if (detail != null && (e is IllegalStateException || e is BiometricAuthException)) return detail
-    return "Couldn't unlock this host's saved credential. Edit the host and enter its password or key again." +
+    return "Couldn't unlock this host's saved Credential. Edit the host and enter its Password or key again." +
             detail?.let { " ($it)" }.orEmpty()
 }

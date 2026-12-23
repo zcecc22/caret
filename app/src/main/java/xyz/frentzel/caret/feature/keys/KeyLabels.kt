@@ -46,5 +46,5 @@ internal fun keyDescription(
         },
         "Security Key".takeIf { key.isSecurityKey() },
         (if (forwarded) "Certificate not forwarded" else "Certificate").takeIf { key.certificate != null },
-        "Asks on every signature".takeIf { key.confirmEachSignature },
+        "Asks on every Signature".takeIf { key.confirmEachSignature },
     ).joinToString(" · ")

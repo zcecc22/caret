@@ -101,7 +101,7 @@ fun QuickConnectPasswordDialog(
                 ) {
                     Checkbox(checked = save, onCheckedChange = null)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Save server and password")
+                        Text("Save server and Password")
                         Text(
                             "Adds it to your servers.",
                             style = MaterialTheme.typography.bodySmall,

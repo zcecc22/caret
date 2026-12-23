@@ -102,7 +102,7 @@ class LiveServerRemoteExecTest(backendName: String) : EachBackend(backendName) {
     fun `a rejected login is an error, not an exit status`() {
         server.passwords["alice"] = "other"
         val result = run("true")
-        assertEquals("Authentication failed - the server rejected that username or password.", result.error)
+        assertEquals("Authentication failed: the server rejected that Username or Password.", result.error)
         assertNull(result.exitStatus)
     }
 

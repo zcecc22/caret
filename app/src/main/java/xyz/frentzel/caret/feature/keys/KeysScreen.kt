@@ -260,7 +260,7 @@ fun KeysScreen(
                     }
                     item {
                         Text(
-                            "Pick a key as a server's login in the server editor. Confirm each signature asks " +
+                            "Pick a key as a server's login in the server editor. Confirm each Signature asks " +
                                 "for your fingerprint every time that key signs, including through Agent " +
                                 "Forwarding; it applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
@@ -314,7 +314,7 @@ fun KeysScreen(
             text = {
                 Text(
                     "This phone can't keep SSH keys in Secure Hardware. " +
-                        "Generate a normal key, stored encrypted in Caret's vault, instead?",
+                        "Generate a normal key, stored encrypted in Caret's Vault, instead?",
                 )
             },
             confirmButton = {
@@ -608,7 +608,7 @@ private fun KeyCard(
             // A security key asks for its own touch on every signature.
             if (!key.isSecurityKey()) {
                 SettingsSwitch(
-                    title = "Confirm each signature",
+                    title = "Confirm each Signature",
                     // Explained once, under the list, instead of on every card.
                     description = null,
                     checked = key.confirmEachSignature,

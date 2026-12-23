@@ -63,7 +63,7 @@ class FailedSessionCardTest {
         compose.onNodeWithContentDescription("Secure channel, done").assertExists()
         compose.onNodeWithContentDescription("Host Key, done").assertExists()
         compose.onNodeWithContentDescription("Sign in, failed").assertExists()
-        compose.onNodeWithContentDescription("Open shell, not reached").assertExists()
+        compose.onNodeWithContentDescription("Open Shell, not reached").assertExists()
         compose.onNodeWithText("Authentication failed").assertExists()
     }
 }

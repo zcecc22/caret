@@ -645,7 +645,7 @@ fun AddEditHostScreen(
                 SettingsSectionHeader("Authentication")
                 if (!storedSecretPresent) {
                     Text(
-                        "This host has no saved password or key. Enter one below before connecting.",
+                        "This host has no saved Password or key. Enter one below before connecting.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -707,7 +707,7 @@ fun AddEditHostScreen(
                             onValueChange = { password = it },
                             label = { Text("Password") },
                             supportingText = if (existing != null && originalAuthKind == AuthKind.PASSWORD && storedSecretPresent) {
-                                { Text("Leave blank to keep the saved password") }
+                                { Text("Leave blank to keep the saved Password") }
                             } else null,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -816,7 +816,7 @@ fun AddEditHostScreen(
 
                     AuthKind.KEYBOARD_INTERACTIVE ->
                         Text(
-                            "The server will prompt for whatever it needs (password, TOTP code, …) when connecting.",
+                            "The server will prompt for whatever it needs (Password, TOTP code, …) when connecting.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                 }
@@ -827,9 +827,9 @@ fun AddEditHostScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         description =
                             if (keepExistingCredential) {
-                                "Enter the password or key again to change this."
+                                "Enter the Password or key again to change this."
                             } else {
-                                "Ask for a fingerprint before this credential is used."
+                                "Ask for a fingerprint before this Credential is used."
                             },
                         checked = requireBiometric,
                         onCheckedChange = { requireBiometric = it },

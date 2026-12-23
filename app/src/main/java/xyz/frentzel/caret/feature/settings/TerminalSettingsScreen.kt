@@ -53,8 +53,8 @@ fun TerminalSettingsScreen(
                 }
                 GroupedSection(label = "Key row") {
                     SettingsSwitch(
-                        title = "Hide with a physical keyboard",
-                        description = "Hide the Key Row while a hardware keyboard is attached.",
+                        title = "Hide with a Physical Keyboard",
+                        description = "Hide the Key Row while a Physical Keyboard is attached.",
                         checked = hideKeyBarWithKeyboard,
                         onCheckedChange = { SessionLayoutPreferences.setHideKeyBarWithKeyboard(context, it) },
                         modifier = Modifier.padding(horizontal = 16.dp),

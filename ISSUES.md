@@ -779,7 +779,13 @@ like its chevron (`brand_icon_cursor`, `docs/logo.svg`).
 The user's rule: technical terms are capitalised in UI text, e.g. "Security Key". Applied to
 Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
 Certificate, Fingerprint (a key's, not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
-Secure Hardware and Biometric Unlock. Internal exception and log text is left alone.
+Secure Hardware and Biometric Unlock; then, at the user's word, Signature and Physical Keyboard
+("hardware keyboard" in the Key Row setting became Physical Keyboard too). Then the rest of the jargon:
+Password, Username, Hostname, Credential, Vault, Shell, Clipboard, Verification Code, Authenticator,
+Authentication, Font, Cursor, Bell; server, host, session, group, label, file and connection stay
+lowercase as the app's everyday objects. SQL, string templates and the sshj message Caret matches
+are excluded. Internal exception and
+log text is left alone.
 
 ### [x] T17.5 Wording, contrast and small fixes from the gallery
 - Dialog prose in dim_0 on bg_1 (2.7:1) is fg_0: the new-Host-Key footer, the resident keys note,
@@ -802,10 +808,17 @@ It was a bare icon in dim_0 beside rounded bg_2 caps. Now the same cap, icon siz
   the pill's real font width no longer tips it. `KeyRowTest` checks unclipped bounds against the
   button's real position (clipped bounds stop at the strip's edge and hid this), but its pill
   renders narrower than on the real screen, so the gallery's `terminal-session` is the check.
+- Second follow-up (the user still saw an artefact, now between ↓ and the button, and the button
+  looked squarer than the keys): the artefact was the 1dp divider. Gone: the button is one more
+  cell of the same width as the keys (eleven cells), pinned outside the scroll. Its icon is the
+  keyboard with an arrow beneath: `keyboard_hide` while the keyboard is up, and Caret's own
+  `ic_key_keyboard_show` (the same with the arrow flipped; Material has no keyboard_show) while it
+  is down. The plain `ic_sym_keyboard` is removed.
 
 ## Proposed commits
 
 Committed as:
+- `fix(ui): key row of equal caps with a keyboard-and-arrow button, and capitalise the remaining technical terms` (T17.4, T17.6 follow-ups)
 - `fix(terminal): keep every key cap whole beside the keyboard button` (T17.6 follow-up)
 - `fix(ui): polish from a full gallery review: search highlights, cyan accent and logo, capitalised technical terms, wording and contrast` (T17.1-T17.6)
 - `feat: reliability first (dead-peer keepalives, connect timeout, network-change probes), a connection checklist, haptics, and a full-screen gallery with one violet accent` (T15.1-T15.7, T16.1-T16.6; one commit, the tiers share files)

@@ -58,7 +58,7 @@ fun QuickConnectSavedHostDialog(
                 if (single != null) {
                     Text("${hostDisplayName(single)} is already saved. Connect with its saved settings?")
                 } else {
-                    Text("Pick one to connect with, or enter a password to connect as typed.")
+                    Text("Pick one to connect with, or enter a Password to connect as typed.")
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -87,7 +87,7 @@ fun QuickConnectSavedHostDialog(
         confirmButton = {
             if (single != null) TextButton(onClick = { onUseSaved(single) }) { Text("Use saved") }
         },
-        dismissButton = { TextButton(onClick = onEnterPassword) { Text("Enter password") } },
+        dismissButton = { TextButton(onClick = onEnterPassword) { Text("Enter Password") } },
     )
 }
 

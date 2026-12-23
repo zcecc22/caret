@@ -96,6 +96,8 @@ import xyz.frentzel.caret.terminal.rememberTerminalSelectionState
 import xyz.frentzel.caret.terminal.resolveTerminalTypeface
 import xyz.frentzel.caret.terminal.TerminalScheme
 import xyz.frentzel.caret.terminal.dragRows
+import xyz.frentzel.caret.terminal.arrowFor
+import xyz.frentzel.caret.core.prefs.WheelSpeedPreferences
 import xyz.frentzel.caret.terminal.terminalGestures
 import xyz.frentzel.caret.terminal.wheelButton
 import xyz.frentzel.caret.ui.design.EmptyState
@@ -320,6 +322,7 @@ internal fun SessionTabBody(
     // rounding to zero every frame.
     var topRow by remember { mutableIntStateOf(0) }
     var scrollDragRemainderPx by remember { mutableFloatStateOf(0f) }
+    val wheelSpeed by rememberPrefState { WheelSpeedPreferences.get(it) }
 
     var searchQuery by remember(sessionId) { mutableStateOf("") }
     var searchMatches by remember(sessionId) { mutableStateOf(emptyList<TerminalMatch>()) }
@@ -550,11 +553,13 @@ internal fun SessionTabBody(
         emulator.sendMouseEvent(TerminalEmulator.MOUSE_LEFT_BUTTON, column, row, false)
     }
 
+    // One wheel step per `rowsPerStep` rows of finger travel: tmux moves 5 lines a step, so at a
+    // step per row the text ran five times ahead of the finger.
     fun sendMouseWheel(offset: Offset, dy: Float) {
         val emulator = terminalEmulator ?: return
         val cellHeightPx = measuredSize?.cellHeightPx ?: return
         val (column, row) = mouseCell(offset) ?: return
-        val (notches, remainder) = dragRows(scrollDragRemainderPx + dy, cellHeightPx)
+        val (notches, remainder) = dragRows(scrollDragRemainderPx + dy, cellHeightPx * wheelSpeed.rowsPerStep)
         scrollDragRemainderPx = remainder
         repeat(abs(notches)) { emulator.sendMouseEvent(wheelButton(notches), column, row, true) }
     }
@@ -631,12 +636,21 @@ internal fun SessionTabBody(
                         }
                     }
                     .terminalGestures(
+                        onScrollStart = { scrollDragRemainderPx = 0f },
                         onDrag = { dy ->
                             val cellHeightPx = measuredSize?.cellHeightPx ?: return@terminalGestures
-                            val maxScrollback = terminalEmulator?.screen?.activeTranscriptRows ?: 0
+                            val emulator = terminalEmulator
                             val (rows, remainder) = dragRows(scrollDragRemainderPx + dy, cellHeightPx)
                             scrollDragRemainderPx = remainder
-                            if (rows != 0) topRow = (topRow - rows).coerceIn(-maxScrollback, 0)
+                            if (rows != 0 && emulator?.isAlternateBufferActive == true) {
+                                // The alternate screen (less, man, vim, tmux without mouse) has no
+                                // scrollback to show: send ↑ or ↓ a row at a time instead, as
+                                // other terminals do, in the app's own cursor-key mode.
+                                repeat(abs(rows)) { sendSpecialKey(arrowFor(rows)) }
+                            } else if (rows != 0) {
+                                val maxScrollback = emulator?.screen?.activeTranscriptRows ?: 0
+                                topRow = (topRow - rows).coerceIn(-maxScrollback, 0)
+                            }
                         },
                         onPinch = { scale ->
                             fontSizeSp = (fontSizeSp.value * scale).coerceIn(

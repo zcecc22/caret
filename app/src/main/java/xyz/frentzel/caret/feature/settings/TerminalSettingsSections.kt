@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.core.prefs.BellMode
 import xyz.frentzel.caret.core.prefs.BellPreferences
+import xyz.frentzel.caret.core.prefs.WheelSpeed
+import xyz.frentzel.caret.core.prefs.WheelSpeedPreferences
 import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.core.prefs.rememberPrefState
@@ -21,6 +23,7 @@ import xyz.frentzel.caret.terminal.TerminalProfile
 fun TerminalSettingsSections() {
     val context = LocalContext.current
     val bellMode by rememberPrefState { BellPreferences.get(it) }
+    val wheelSpeed by rememberPrefState { WheelSpeedPreferences.get(it) }
     val hideKeyBarWithKeyboard by rememberPrefState { SessionLayoutPreferences.getHideKeyBarWithKeyboard(it) }
 
     val profile by rememberPrefState { TerminalProfilePreferences.get(it) }
@@ -40,7 +43,11 @@ fun TerminalSettingsSections() {
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
-    GroupedSection(label = "Sessions") {
+    GroupedSection(
+        label = "Sessions",
+        footer = "Wheel speed: how far a drag goes for one scroll step where the server's program takes " +
+            "the mouse, like tmux with mouse on. Match the program's own step to make the text follow your finger.",
+    ) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             SettingsPicker(
                 title = "Bell",
@@ -48,6 +55,13 @@ fun TerminalSettingsSections() {
                 selected = bellMode,
                 labelOf = BellPreferences::modeName,
                 onSelect = { BellPreferences.set(context, it) },
+            )
+            SettingsPicker(
+                title = "Wheel speed",
+                options = WheelSpeed.entries,
+                selected = wheelSpeed,
+                labelOf = { it.label },
+                onSelect = { WheelSpeedPreferences.set(context, it) },
             )
         }
     }

@@ -93,6 +93,8 @@ system keyboard, which the tests can't draw.
 - No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
   starts with a session pill that opens the open sessions, search, bell, logging and close. Hold
   an arrow to repeat, and drag away from it to repeat faster.
+- Scrolling made for tmux: flicks carry on, a Wheel speed that matches tmux's 5-line steps (or
+  vim's 3), and arrow keys for less, man and vim on the alternate screen.
 - Inconsolata by default (four more bundled, or your own), and Settings shows how many columns and
   rows each size gives on your phone.
 - 256-colour and truecolour output, wide characters, alternate screen.

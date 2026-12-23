@@ -932,12 +932,41 @@ sleep. A changed period, or a new Key reusing a deleted one's id, starts with no
 - Device: pick 5 minutes, connect twice to one server (one prompt), then another (a prompt), then
   turn the screen off and on and connect again (a prompt).
 
+## Tier 20: scrolling that works in tmux
+
+The user's report (2026-12-23): scrolling in tmux (always on; their config has `mouse on`,
+`mode-keys vi`, tmux 3.5a, 5 lines per wheel step in copy mode) is unreliable and not sensitive
+enough.
+
+### [x] T20.1 A fast swipe reached the input field, not the terminal
+The root cause of "unreliable". `TerminalInputCapture`'s invisible field sits inside the gesture
+area; only the down was claimed on the Initial pass, so a quick swipe's moves went to the field
+first and the terminal saw none. Every event is claimed on the Initial pass now. A 300 px swipe in
+six quick moves sent 0 rows before and 22 after (`LiveSessionScrollTest`).
+
+### [x] T20.2 Wheel speed
+Settings → Sessions: a wheel step per 5 rows (tmux, the default), 3 (vim) or 1 of finger travel,
+for programs that take the mouse. At a step per row, tmux ran five rows ahead of the finger.
+
+### [x] T20.3 Arrows on the alternate screen
+Without mouse tracking, a drag on the alternate screen (less, man, vim; tmux with mouse off) sends
+↑/↓ a row at a time in the program's cursor-key mode, as other terminals do; it used to do nothing,
+there being no scrollback there.
+
+### [x] T20.4 Momentum, and a fresh start each touch
+A flick carries on and slows, for the scrollback, arrows and wheel alike; a finger landing stops
+it. Each touch drops the previous swipe's leftover fraction of a row, which could swallow most of
+a row of a swipe the other way. `TerminalGesturesTouchTest`, `LiveSessionScrollTest`.
+- Device: feel of the fling (friction 2, from 400 dp/s, capped at 8000), and tmux with the
+  default Wheel speed tracking the finger.
+
 ## Proposed commits
 
 Not yet committed:
 - (nothing)
 
 Committed as:
+- `fix(terminal): scrolling that works in tmux: fast swipes no longer lost to the input field, a Wheel speed setting, arrows on the alternate screen, momentum` (T20.1-T20.4)
 - `feat(ui): one-page Settings, alphabetical Servers without search or sort, drag-to-speed-up arrows, no Agent Forwarding prompt, the keyboard waits for the session, no gap under the Key Row, Key capitalised, Inconsolata by default, columns × rows in Settings, Signatures confirmed once per host for a chosen period` (T19.1-T19.10)
 - `feat(ssh): post-quantum key exchange everywhere (ML-KEM proven, sntrup761 added), a hardened algorithm policy with a per-server legacy switch, and the negotiated algorithms in the session sheet` (T18.1-T18.5)
 - `fix(ui): key row of equal caps with a keyboard-and-arrow button, and capitalise the remaining technical terms` (T17.4, T17.6 follow-ups)

@@ -180,7 +180,8 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   Material's default content colour there is dim_0.
 - Screenshots for design review: `./gradlew testDebugUnitTest -Pcaret.screenshots --tests
   '*Screenshots*'` writes PNGs to `app/build/screenshots/` (review only, not golden tests).
-  The README's four (`docs/screenshots/`) are copies of `home-sessions`, `host-editor`, `keys` and
+  The README's five (`docs/screenshots/`) are copies of `terminal-session` (a real session to the
+  test server, `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and
   `settings-terminal`: re-render and copy them when those screens change.
 
 ## Work pipeline

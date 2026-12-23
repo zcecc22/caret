@@ -21,10 +21,17 @@ import java.io.File
  * phone-sized `@Config(qualifiers = ...)`, and [assumeScreenshots] in a `@BeforeClass`: the compose
  * rule launches an activity before a test body runs, which the gate should not pay for.
  */
-fun ComposeContentTestRule.screenshot(name: String, content: @Composable () -> Unit) {
+fun ComposeContentTestRule.screenshot(
+    name: String,
+    // Runs once the screen is up, before the capture: to wait for a live session's output.
+    beforeCapture: () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     assumeScreenshots()
     // On a Surface, as in the app, so text and icons get the theme's content colour.
     setContent { CaretTheme { Surface(color = MaterialTheme.colorScheme.background, content = content) } }
+    waitForIdle()
+    beforeCapture()
     waitForIdle()
     val dir = File(System.getProperty("caret.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
     val bitmap = onRoot().captureToImage().asAndroidBitmap()

@@ -129,10 +129,9 @@ fun SessionsScreen(
     val summaries by sessionManager.summaries.collectAsState()
     if (summaries.isEmpty()) {
         // Only shown for the frame before MainActivity pops the terminal off the stack.
-        // Copy matches SessionsListScreen's empty state.
         EmptyState(
             message = "No open sessions.",
-            actionLabel = "Open Hosts",
+            actionLabel = "Open Servers",
             onAction = onNewSession,
             modifier = modifier.fillMaxSize(),
         )

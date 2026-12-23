@@ -27,13 +27,16 @@ keys, certificates and agent forwarding done properly.
 ## Screenshots
 
 <p>
+  <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, session tabs above and the key row below">
   <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: search, open sessions with a live preview of each screen, and servers as tiles in groups">
   <img src="docs/screenshots/host-editor.png" width="200" alt="The host editor for a new server">
   <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
   <img src="docs/screenshots/settings-terminal.png" width="200" alt="Terminal settings: a live preview, font, size, line height and cursor">
 </p>
 
-Sample servers and keys; the session previews are real output from Caret's test SSH server.
+Rendered by the app's own UI tests with sample servers and keys. The sessions are real SSH
+connections to Caret's test server, with scripted shell output. The key row sits above the
+system keyboard, which the tests can't draw.
 
 ## Features
 

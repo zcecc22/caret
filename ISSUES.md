@@ -564,6 +564,7 @@ artwork, icons or branding. Screens are reviewed as PNGs rendered on Robolectric
 ## Proposed commits
 Committed as:
 - `feat(ui): a Prompt-like redesign: one home with live session cards and server tiles, sans chrome, grouped settings` (T14.1–T14.7, README screenshots)
+- `docs: add a live terminal session to the README screenshots`
 - `test: wait for the test shell to start before reading its PTY size and environment`
 - `fix(ssh): check host certificates in Caret's code, ignore a stale attempt's failure` (T13.5, T13.6, T13.7)
 - `fix(input): send the keyboard's own paste as a bracketed, escape-stripped paste` (T13.2)

@@ -83,6 +83,10 @@ class TestSshServer : ExternalResource() {
     @Volatile
     var allowAgent = true
 
+    /** False: every shell request is refused, as a server with a broken login shell does. */
+    @Volatile
+    var allowShell = true
+
     /** While set, every password check blocks on it: lets a test act while a login is in flight. */
     @Volatile
     var passwordGate: CountDownLatch? = null
@@ -140,7 +144,10 @@ class TestSshServer : ExternalResource() {
                 X11ForwardingFilter.of(false),
                 AcceptAllForwardingFilter.INSTANCE,
             )
-            shellFactory = org.apache.sshd.server.shell.ShellFactory { TestShell().also { shells += it } }
+            shellFactory = org.apache.sshd.server.shell.ShellFactory {
+                if (!allowShell) throw java.io.IOException("shell refused")
+                TestShell().also { shells += it }
+            }
             setCommandFactory { _, command -> execs += command; ShellCommand(command, home) }
         }
         server.start()

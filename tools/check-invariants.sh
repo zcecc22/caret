@@ -21,6 +21,12 @@ if grep -rniE 'fallbackToDestructiveMigration|deleteDatabase|DROP TABLE|Promiscu
     exit 1
 fi
 
+# Dialogs use ui/design's AlertDialog: Material's sets the body in dim_0, under 3:1 on bg_1.
+if grep -rnE 'import androidx\.compose\.material3\.(Basic)?AlertDialog$' app/src/main/java; then
+    echo "Material AlertDialog above: use xyz.frentzel.caret.ui.design.AlertDialog" >&2
+    exit 1
+fi
+
 # Colours come from ui/design/Selenized.kt via the theme; a literal anywhere else drifts from the
 # palette.
 if grep -rnE 'Color\(0x|android\.graphics\.Color\.[A-Z]+\b' app/src/main/java \

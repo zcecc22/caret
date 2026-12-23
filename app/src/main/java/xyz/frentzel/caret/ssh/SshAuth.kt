@@ -29,9 +29,11 @@ internal fun connectAndAuthenticate(
     hostKeyVerifier: HostKeyCheck,
     signTarget: SignTarget,
     keyFormats: KeyFormats,
+    tracer: ConnectTracer? = null,
 ) {
-    ssh.connect(host, port, hostKeyVerifier)
+    ssh.connect(host, port, tracer?.watching(hostKeyVerifier) ?: hostKeyVerifier)
     authenticate(ssh, username, authMethod, signTarget, keyFormats)
+    tracer?.done(ConnectStep.SIGN_IN)
 }
 
 /**
@@ -46,9 +48,11 @@ internal fun connectViaAndAuthenticate(
     hostKeyVerifier: HostKeyCheck,
     signTarget: SignTarget,
     keyFormats: KeyFormats,
+    tracer: ConnectTracer? = null,
 ) {
-    ssh.connectVia(tunnel, hostKeyVerifier)
+    ssh.connectVia(tunnel, tracer?.watching(hostKeyVerifier) ?: hostKeyVerifier)
     authenticate(ssh, username, authMethod, signTarget, keyFormats)
+    tracer?.done(ConnectStep.SIGN_IN)
 }
 
 /** Shared by [connectAndAuthenticate] and [connectViaAndAuthenticate] so the two cannot drift. */

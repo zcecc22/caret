@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.R
 
 /**
@@ -54,6 +55,10 @@ fun LargeTitleBar(
             navigationIconContentColor = colors.onSurface,
             actionIconContentColor = colors.onSurfaceVariant,
         ),
+        // Material's 152dp default leaves a band of empty space above every title.
+        expandedHeight = ExpandedHeight,
         scrollBehavior = scrollBehavior,
     )
 }
+
+private val ExpandedHeight = 112.dp

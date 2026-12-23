@@ -1,5 +1,15 @@
 package xyz.frentzel.caret.feature.session
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import xyz.frentzel.caret.ui.design.StatusColors
+import xyz.frentzel.caret.ssh.StepState
+import xyz.frentzel.caret.ssh.ConnectStep
+import xyz.frentzel.caret.ssh.ConnectTrace
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -17,7 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,8 +99,6 @@ import xyz.frentzel.caret.terminal.terminalGestures
 import xyz.frentzel.caret.terminal.wheelButton
 import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.MachineText
-import xyz.frentzel.caret.ui.design.SessionChipModel
-import xyz.frentzel.caret.ui.design.SessionChipRail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -120,7 +128,6 @@ fun SessionsScreen(
     sessionManager: SessionManager,
     onNewSession: () -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null,
     // SessionSummary carries a hostId, not the host row. A session whose host can't be resolved
     // still renders, falling back to the host portion of its own identity string.
     hosts: List<HostEntity> = emptyList(),
@@ -175,82 +182,71 @@ fun SessionsScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         val current = summaries.firstOrNull { it.id == selectedId }
+        ConnectResultHaptics(selectedId, current?.status)
 
-        // The rail is the terminal's whole top strip. Three rows died here - a status header
-        // restating the rail's own status word, a permanent bell toggle, and always-visible
-        // Download/Upload links. One MoreVert replaced them.
-        SessionChipRail(
-            sessions =
-                summaries.map { summary ->
-                    SessionChipModel(
-                        id = summary.id,
-                        name = sessionDisplayName(summary.hostId, summary.label, hosts),
-                        status = summary.status,
-                        agentForwarding = summary.agentForwarding,
-                    )
-                },
-            selectedId = selectedId,
-            onSelect = ::selectSession,
-            onClose = sessionManager::closeSession,
-            onNewSession = onNewSession,
-            onBack = onBack,
-            overflow = {
-                // Close is the exception: closing a session that never connected is exactly
-                // what a user needs when one is stuck.
-                val overflowConnection =
-                    current?.connection?.takeIf { current.status == SessionStatus.CONNECTED }
-                // current.connection, not the CONNECTED-gated overflowConnection: "Stop logging"
-                // must stay reachable through a drop or reconnect, not just while the channel that
-                // started it is still up. Memoized per connection, which a reconnect replaces, not
-                // a fresh fallback flow on every recomposition.
-                val loggingFlow = remember(current?.connection) {
-                    current?.connection?.isLogging ?: MutableStateFlow(false)
-                }
-                val isLogging by loggingFlow.collectAsState()
-                TerminalOverflowMenu(
-                    connection = overflowConnection,
-                    bellMode = bellMode,
-                    onBellMode = { mode -> BellPreferences.set(bellContext, mode) },
-                    onClose = current?.let { { sessionManager.closeSession(it.id) } },
-                    onSearch = searchController::show,
-                    isLogging = isLogging,
-                    onStartLogging = loggingController::requestStart,
-                    onStopLogging = { current?.connection?.stopLogging() },
-                )
-            },
-        )
-
-        current?.takeIf { it.status == SessionStatus.FAILED }?.error?.let { error ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    error,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { sessionManager.reconnectNow(current.id) }) { Text("Retry") }
-            }
+        // current.connection, not a CONNECTED-gated one: "Stop logging" must stay reachable through a
+        // drop or reconnect. Memoized per connection, which a reconnect replaces.
+        val loggingFlow = remember(current?.connection) {
+            current?.connection?.isLogging ?: MutableStateFlow(false)
         }
-
+        val isLogging by loggingFlow.collectAsState()
+        val items = summaries.map { summary ->
+            val host = hosts.firstOrNull { it.id == summary.hostId }
+            SessionItem(
+                id = summary.id,
+                name = sessionDisplayName(summary.hostId, summary.label, hosts),
+                status = summary.status,
+                accent = host?.color?.let { Color(it) },
+                agentForwarding = summary.agentForwarding,
+                connectedAt = summary.connectedAtElapsedRealtime,
+            )
+        }
+        val currentItem = items.first { it.id == selectedId }
+        var sheetOpen by rememberSaveable { mutableStateOf(false) }
+        val pill: @Composable () -> Unit = {
+            SessionPill(current = currentItem, count = items.size, onClick = { sheetOpen = true })
+        }
+        if (sheetOpen) {
+            SessionSheet(
+                sessions = items,
+                selectedId = selectedId,
+                onSelect = ::selectSession,
+                onCloseSession = sessionManager::closeSession,
+                onNewSession = onNewSession,
+                onSearch = searchController::show,
+                bellMode = bellMode,
+                onBellMode = { mode -> BellPreferences.set(bellContext, mode) },
+                isLogging = isLogging,
+                canLog = current?.status == SessionStatus.CONNECTED && current.connection != null,
+                onStartLogging = { current?.connection?.let(loggingController::requestStart) },
+                onStopLogging = { current?.connection?.stopLogging() },
+                onDismiss = { sheetOpen = false },
+            )
+        }
 
         // Keyed so each session gets its own emulator, scroll position, selection, latches and zoom.
         // Unkeyed, switching from a connected tab to a FAILED or reconnecting one kept showing the
         // previous session's screen, because the emulator is only reassigned on CONNECTED/CONNECTING.
-        key(selectedId) {
-            SessionTabBody(
-                sessionId = selectedId,
-                sessionManager = sessionManager,
-                searchController = searchController,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize(),
-            )
+        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            key(selectedId) {
+                SessionTabBody(
+                    sessionId = selectedId,
+                    sessionManager = sessionManager,
+                    searchController = searchController,
+                    pill = pill,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            current?.takeIf { it.status == SessionStatus.FAILED }?.error?.let { error ->
+                FailedSessionCard(
+                    error = error,
+                    trace = current.trace,
+                    onRetry = { sessionManager.reconnectNow(current.id) },
+                    onClose = { sessionManager.closeSession(current.id) },
+                    // Above the key row, so the pill and keyboard stay reachable.
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+            }
         }
     }
 
@@ -270,6 +266,7 @@ internal fun SessionTabBody(
     sessionManager: SessionManager,
     searchController: TerminalSearchController,
     modifier: Modifier = Modifier,
+    pill: @Composable () -> Unit = {},
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     val summary = summaries.firstOrNull { it.id == sessionId } ?: return
@@ -732,13 +729,17 @@ internal fun SessionTabBody(
                 )
             }
             if (keyBarHidden) {
-                FloatingKeyboardToggle(
-                    visible = imeVisible,
-                    onClick = toggleKeyboard,
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(12.dp),
-                )
+                        .padding(12.dp)
+                        .height(48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    pill()
+                    FloatingKeyboardToggle(visible = imeVisible, onClick = toggleKeyboard)
+                }
             }
         }
         // `imePadding()` belongs here, on the key bar or its stand-in, never on the outer Column. With it on
@@ -760,10 +761,123 @@ internal fun SessionTabBody(
             keyboardVisible = imeVisible,
             onKeyboardToggle = toggleKeyboard,
             modifier = Modifier.imePadding(),
+            leading = pill,
         )
     }
 
     LaunchedEffect(sessionId) { focusRequester.requestFocus() }
+}
+
+/**
+ * A failed connection says what happened and what to do next, in the middle of the terminal rather
+ * than as a red line over an empty screen: Retry as the main action, Close as the way out.
+ */
+@Composable
+internal fun FailedSessionCard(
+    error: String,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    trace: ConnectTrace? = null,
+) {
+    Surface(
+        modifier = modifier.widthIn(max = 420.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Couldn't connect", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+            if (trace?.target != null) ConnectChecklist(trace, error) else Text(error, style = MaterialTheme.typography.bodyMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onClose) { Text("Close session") }
+                Button(onClick = onRetry) { Text("Retry") }
+            }
+        }
+    }
+}
+
+/**
+ * Where the connection got to: every step of the target, done, failed or not reached, with [error]
+ * under the one that failed. A jump host is one line unless it is the hop that failed.
+ */
+@Composable
+private fun ConnectChecklist(trace: ConnectTrace, error: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (hop in trace.hops) {
+            if (hop.isTarget) {
+                for ((step, state) in hop.steps) {
+                    StepRow(state, step.label(), detail = if (step == ConnectStep.REACH) hop.hostPort else null)
+                    if (state == StepState.FAILED) FailureReason(error)
+                }
+            } else if (hop.failed) {
+                StepRow(StepState.FAILED, "Jump host", detail = hop.hostPort)
+                for ((step, state) in hop.steps) {
+                    StepRow(state, step.label(), indent = true)
+                    if (state == StepState.FAILED) FailureReason(error, indent = true)
+                }
+            } else {
+                val state = if (hop.steps.values.all { it == StepState.DONE }) StepState.DONE else StepState.NOT_REACHED
+                StepRow(state, "Jump host", detail = hop.hostPort)
+            }
+        }
+    }
+}
+
+private fun ConnectStep.label(): String = when (this) {
+    ConnectStep.REACH -> "Reach server"
+    ConnectStep.SECURE_CHANNEL -> "Secure channel"
+    ConnectStep.HOST_KEY -> "Host key"
+    ConnectStep.SIGN_IN -> "Sign in"
+    ConnectStep.SHELL -> "Open shell"
+}
+
+@Composable
+private fun StepRow(state: StepState, label: String, detail: String? = null, indent: Boolean = false) {
+    val (glyph, color, spoken) = when (state) {
+        StepState.DONE -> Triple("✓", StatusColors.ok(), "done")
+        StepState.FAILED -> Triple("✗", MaterialTheme.colorScheme.error, "failed")
+        StepState.NOT_REACHED -> Triple("○", MaterialTheme.colorScheme.onSurfaceVariant, "not reached")
+    }
+    Row(
+        modifier = Modifier
+            .padding(start = if (indent) 20.dp else 0.dp)
+            .clearAndSetSemantics { contentDescription = listOfNotNull(label, detail, spoken).joinToString(", ") },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MachineText(glyph, color = color, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (state == StepState.NOT_REACHED) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+        )
+        if (detail != null) {
+            MachineText(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FailureReason(error: String, indent: Boolean = false) {
+    Text(
+        error,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(start = if (indent) 44.dp else 24.dp, bottom = 2.dp),
+    )
 }
 
 /** Scrollback position and jump-to-bottom in one: shown only while scrolled back. */
@@ -824,4 +938,26 @@ internal fun applyLatchedModifiers(text: String, ctrl: Boolean, alt: Boolean): S
     if (ctrl) ctrlChordCode(first)?.let { head = it.toString() }
     if (alt) head = "\u001B$head"
     return head + text.substring(firstLength)
+}
+
+/**
+ * A light Confirm when the shown session finishes connecting and a Reject when it fails: felt
+ * without looking up from the keyboard. Only from CONNECTING or RECONNECTING, so opening a session
+ * that is already connected stays silent, and only while this screen is shown. The system's touch
+ * feedback setting applies (LocalHapticFeedback).
+ */
+@Composable
+private fun ConnectResultHaptics(sessionId: Long?, status: SessionStatus?) {
+    val haptics = LocalHapticFeedback.current
+    val previous = remember(sessionId) { arrayOfNulls<SessionStatus>(1) }
+    LaunchedEffect(sessionId, status) {
+        val before = previous[0]
+        previous[0] = status
+        if (before != SessionStatus.CONNECTING && before != SessionStatus.RECONNECTING) return@LaunchedEffect
+        when (status) {
+            SessionStatus.CONNECTED -> haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            SessionStatus.FAILED -> haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            else -> {}
+        }
+    }
 }

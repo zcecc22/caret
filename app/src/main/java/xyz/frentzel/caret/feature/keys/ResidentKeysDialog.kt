@@ -3,11 +3,12 @@ package xyz.frentzel.caret.feature.keys
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,7 +72,11 @@ internal fun ResidentKeysDialog(
                                 enabled = !saved,
                                 role = Role.Checkbox,
                                 onValueChange = { picked = if (it) picked + key else picked - key },
-                            ),
+                            )
+                            .padding(vertical = 8.dp),
+                        // A Checkbox without its own click handler has no touch padding, so it would
+                        // sit against the text.
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = ticked, onCheckedChange = null, enabled = !saved)

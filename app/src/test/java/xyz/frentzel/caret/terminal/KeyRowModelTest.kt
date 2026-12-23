@@ -12,7 +12,11 @@ class KeyRowModelTest {
     @Test
     fun `the row is in the documented order`() {
         assertEquals(
-            listOf("ESC", "TAB", "S+TAB", "CTRL", "ALT", "PASTE", "←", "→", "↑", "↓"),
+            listOf("ESC", "TAB", "SHIFT_TAB", "CTRL", "ALT", "PASTE", "LEFT", "RIGHT", "UP", "DOWN"),
+            RowKey.entries.map { it.name },
+        )
+        assertEquals(
+            listOf("⎋", "⇥", "⇤", "^", "⌥", "⎘", "←", "→", "↑", "↓"),
             RowKey.entries.map { it.label },
         )
     }

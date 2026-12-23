@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.home
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -31,7 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -78,7 +82,6 @@ import xyz.frentzel.caret.ui.design.HostMoveTarget
 import xyz.frentzel.caret.ui.design.LiveSessionCard
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.MachineText
-import xyz.frentzel.caret.ui.design.Wordmark
 import kotlinx.coroutines.launch
 
 
@@ -334,10 +337,12 @@ fun HomeScreen(
                 } else if (groupIds.isNotEmpty() || sectionIndex == 0) {
                     // Without a header of its own the block reads as more rows of the group above it.
                     item(key = "ungrouped", span = fullSpan) {
-                        SectionLabel(
-                            if (groupIds.isEmpty()) "Servers" else "Ungrouped",
-                            Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp),
-                        )
+                        val top = Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp)
+                        if (groupIds.isEmpty()) {
+                            SectionLabel("Servers", top)
+                        } else {
+                            UngroupedHeader(count = section.hosts.size, modifier = top)
+                        }
                     }
                 }
                 if (group == null || searching || !group.collapsed) {
@@ -385,7 +390,7 @@ fun HomeScreen(
         if (blockReason != null) {
             AlertDialog(
                 onDismissRequest = { hostPendingDelete = null },
-                title = { Text("Can't delete host") },
+                title = { Text("Can't delete server") },
                 text = { Text(blockReason) },
                 confirmButton = { TextButton(onClick = { hostPendingDelete = null }) { Text("OK") } },
             )
@@ -393,14 +398,14 @@ fun HomeScreen(
         }
         AlertDialog(
             onDismissRequest = { hostPendingDelete = null },
-            title = { Text("Delete host?") },
+            title = { Text("Delete server?") },
             text = {
                 Text(
-                    "Removes \"${host.label ?: host.hostname}\". Can't be undone.",
+                    "Removes “${host.label ?: host.hostname}”. Can't be undone.",
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = destructiveButtonColors(), onClick = {
                     onDeleteHost(host)
                     hostPendingDelete = null
                 }) { Text("Delete") }
@@ -428,9 +433,9 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { groupPendingDelete = null },
             title = { Text("Delete group?") },
-            text = { Text("Removes \"${group.name}\". Its hosts are kept and become ungrouped.") },
+            text = { Text("Removes “${group.name}”. Its servers are kept and become ungrouped.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = destructiveButtonColors(), onClick = {
                     onDeleteGroup(group)
                     groupPendingDelete = null
                 }) { Text("Delete") }
@@ -456,7 +461,12 @@ private fun GroupEditDialog(group: GroupEntity, onSave: (GroupEntity) -> Unit, o
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Eight swatches don't fit one row of 48dp targets in a dialog: two even rows of four.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    maxItemsInEachRow = 4,
+                ) {
                     GroupEntity.SWATCHES.forEachIndexed { i, swatch ->
                         ColorSwatch(
                             argb = swatch,
@@ -482,31 +492,29 @@ private fun GroupEditDialog(group: GroupEntity, onSave: (GroupEntity) -> Unit, o
 private val TRANSITIONAL_OR_LIVE =
     setOf(SessionStatus.CONNECTED, SessionStatus.CONNECTING, SessionStatus.RECONNECTING)
 
+/** The sort order, straight from a sort button: it was the only item of a ⋮ menu. */
 @Composable
 private fun HostsOverflow(
     sort: HostSort,
     onSort: (HostSort) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    // Reset on every open so the menu never reappears mid-submenu.
-    var showingSort by remember { mutableStateOf(false) }
-    IconButton(onClick = { showingSort = false; expanded = true }) {
-        Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More options")
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        if (showingSort) {
-            DropdownMenuItem(
-                text = { Text("Back") },
-                leadingIcon = {
-                    Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = null)
-                },
-                onClick = { showingSort = false },
-            )
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.ic_sym_sort), contentDescription = "Sort servers")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             HostSort.entries.forEach { mode ->
                 DropdownMenuItem(
                     text = { Text(mode.label) },
                     trailingIcon = {
-                        if (mode == sort) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Selected")
+                        if (mode == sort) {
+                            Icon(
+                                painterResource(R.drawable.ic_sym_check),
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     },
                     onClick = {
                         expanded = false
@@ -514,16 +522,21 @@ private fun HostsOverflow(
                     },
                 )
             }
-        } else {
-            DropdownMenuItem(
-                text = { Text("Sort by") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_sort), contentDescription = null) },
-                trailingIcon = {
-                    Icon(painterResource(R.drawable.ic_sym_keyboard_arrow_right), contentDescription = null)
-                },
-                onClick = { showingSort = true },
-            )
         }
+    }
+}
+
+/** Shaped like a group header, with a hollow dot: it is the group of servers in no group. */
+@Composable
+private fun UngroupedHeader(count: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(12.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        Text("Ungrouped", style = MaterialTheme.typography.titleSmall)
+        Text("($count)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -534,6 +547,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 4.dp),
+        // 16dp, like the group headers and GroupedSection labels below it.
+        modifier = modifier.padding(start = 16.dp),
     )
 }

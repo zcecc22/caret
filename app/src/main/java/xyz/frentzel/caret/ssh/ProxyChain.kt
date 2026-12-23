@@ -60,10 +60,16 @@ internal fun connectChainAndAuthenticate(
     signOwner: Any = Any(),
     checkOpen: () -> Unit = {},
     onHopClient: (SshClient) -> Unit = {},
+    tracer: ConnectTracer? = null,
 ): ProxyChainResources {
     val targetSign = SignTarget(signOwner, "$targetUsername@$targetHost:$targetPort")
+    tracer?.plan(
+        hops.mapIndexed { i, hop -> ConnectTracer.Machine(hop.hostname, hop.hostname, hop.port, isTarget = false, direct = i == 0) } +
+            ConnectTracer.Machine(targetHost, targetHost, targetPort, isTarget = true, direct = hops.isEmpty()),
+    )
     if (hops.isEmpty()) {
         checkOpen()
+        tracer?.next()
         connectAndAuthenticate(
             finalSsh,
             targetHost,
@@ -73,6 +79,7 @@ internal fun connectChainAndAuthenticate(
             hostKeyVerifier,
             targetSign,
             backend.keyFormats,
+            tracer,
         )
         return ProxyChainResources(emptyList(), emptyList())
     }
@@ -91,6 +98,7 @@ internal fun connectChainAndAuthenticate(
             checkOpen()
             val prev = previous
             val hopSign = SignTarget(signOwner, "jump host ${hop.username}@${hop.hostname}")
+            tracer?.next()
             if (prev == null) {
                 connectAndAuthenticate(
                     client,
@@ -101,10 +109,12 @@ internal fun connectChainAndAuthenticate(
                     hostKeyVerifier,
                     hopSign,
                     backend.keyFormats,
+                    tracer,
                 )
             } else {
                 val channel = prev.openTunnel(hop.hostname, hop.port)
                 channels += channel
+                tracer?.done(ConnectStep.REACH)
                 connectViaAndAuthenticate(
                     client,
                     channel,
@@ -113,13 +123,16 @@ internal fun connectChainAndAuthenticate(
                     hostKeyVerifier,
                     hopSign,
                     backend.keyFormats,
+                    tracer,
                 )
             }
             previous = client
         }
         checkOpen()
+        tracer?.next()
         val finalChannel = previous!!.openTunnel(targetHost, targetPort)
         channels += finalChannel
+        tracer?.done(ConnectStep.REACH)
         connectViaAndAuthenticate(
             finalSsh,
             finalChannel,
@@ -128,6 +141,7 @@ internal fun connectChainAndAuthenticate(
             hostKeyVerifier,
             targetSign,
             backend.keyFormats,
+            tracer,
         )
         return ProxyChainResources(clients, channels)
     } catch (e: Exception) {

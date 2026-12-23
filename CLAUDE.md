@@ -95,6 +95,13 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `AppContainer.sshBackend` the one line that picks it; `org.apache.sshd` only in unit test sources
   (enforced by `tools/check-invariants.sh`). OpenSSH formats (keys, certificates, signatures,
   known_hosts, the agent protocol) are Caret's own code, not the library's.
+- Connections must notice a dead path. Every backend honours `SshTimings` (`ssh/port`): connect
+  timeout, KEX timeout, and keepalives that expect a reply (`keepalive@openssh.com`, want-reply;
+  a failure reply counts as alive) closing the transport after `keepAliveMaxMissed` unanswered.
+  Never a heartbeat that needs no answer (sshj's and MINA's default). `SessionManager` probes
+  every connected session when the default network changes (`core/net/NetworkMonitor`). A change
+  to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
+  reset, stalled connect) on both backends. `tools/bakeoff.sh` compares the backends over many runs.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 
@@ -132,12 +139,14 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
-  `KeyRow` + `KeyRowModel` (the single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` + keyboard toggle).
+  `KeyRow` + `KeyRowModel` (the single key row: the session pill, then `⎋ ⇥ ⇤ ^ ⌥` paste `← → ↑ ↓`,
+  every key a vector icon (Material Symbols, `ic_key_escape` is Caret's own), then the keyboard toggle;
+  all fit a 412dp phone, `KeyRowTest`).
 - `feature/`: `home` (servers and open sessions, the one root), `host` (editor), `session`
   (terminal), `keys`, `settings`, `nav` (the screen stack: `pushNav`, `popNav`).
 - `service/SessionService`: the foreground service that keeps sessions alive. `AppForeground`:
   whether an activity is started (toast vs notification in `SessionAlerts`).
-- `ui/design/`: `CaretTheme` (with `CaretTypography`, `CaretShapes`), `Selenized`, `Wordmark`,
+- `ui/design/`: `CaretTheme` (with `CaretTypography`, `CaretShapes`), `Selenized`,
   design tokens and shared components (see Design system).
 - `res/drawable/ic_sym_*`: Material Symbols Outlined icons (Apache-2.0), tinted by `Icon`.
 - `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + magenta cursor on bg_0),
@@ -148,15 +157,16 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 | Token | Hex | Material 3 role |
 |---|---|---|
 | bg_0 | `#103c48` | background, surface |
-| bg_1 | `#184956` | surfaceContainerLow, surfaceContainer, key row strip |
-| bg_2 | `#2d5b69` | surfaceContainerHigh(est), outlineVariant, dividers |
+| bg_1 | `#184956` | surfaceContainerLow, surfaceContainer, surfaceContainerHigh (dialogs), key row strip |
+| bg_2 | `#2d5b69` | surfaceContainerHighest (key caps, wells, pills), outlineVariant, dividers |
 | dim_0 | `#72898f` | onSurfaceVariant, outline |
 | fg_0 | `#adbcbc` | onSurface, body text |
 | fg_1 | `#cad8d9` | emphasis, cursor |
-| cyan | `#41c7b9` | primary (onPrimary = bg_0) |
+| br violet | `#bd96fa` | primary and tertiary: the one UI accent (buttons, links, switches, selection, latched modifiers; onPrimary = bg_0). Plain violet is under 4.5:1 on bg_0 (`AccentContrastTest`) |
+| cyan | `#41c7b9` | terminal ANSI and the icon's chevron only |
 | blue | `#4695f7` | secondary |
 | yellow | `#dbb32d` | warn |
-| magenta | `#f275be` | tertiary, brand accent: wordmark and icon cursor, latched modifiers (onTertiaryContainer = br magenta). Never status |
+| magenta | `#f275be` | terminal ANSI and the icon's cursor only |
 | red | `#fa5750` | error, crit |
 | green | `#75b938` | ok |
 
@@ -168,21 +178,34 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
 - One root, no tab bar: Home ("Servers") holds the search field (which also quick-connects
   `user@host`), open sessions as `LiveSessionCard`s and servers as `HostTile`s in an adaptive grid.
   Keys and Settings are top-bar actions; every other screen is a push with `ScreenScaffold`
-  (collapsing `LargeTitleBar` + back). The terminal's `SessionChipRail` starts with back to Servers.
+  (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
+  `SessionPill` at the left of the key row (floating beside the keyboard toggle with a hardware keyboard) opens `SessionSheet` (sessions, New session,
+  Search, Bell, logging, Close); back to Servers is the system back.
 - Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
   (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
   types, versions, the terminal and its key row.
 - Shape (`CaretShapes`): 20dp tiles and cards, 14dp grouped sections, 10dp badges, `PillShape`
   for search, session tabs and chips; key caps 8dp.
+- One choice from a few is a `PickerRow` (`SettingsPicker`), or a segmented row for three short
+  options; not a column of radios. Pickers beside outlined fields are inset 16dp to the fields' text.
 - Lists of settings are `GroupedSection`s of `GroupedRow`s (bg_1 cards, inset hairlines in bg_2,
   small-capitals labels). A server's badge is `HostBadge` (initials in its accent).
+- Dialogs use `ui/design/AlertDialog` (body in fg_0; Material's dim_0 body is under 3:1 on bg_1,
+  enforced by `tools/check-invariants.sh`). A confirm button that destroys something uses
+  `destructiveButtonColors()`.
+- Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
+  machine (host keys, "on the host") and in code.
+- Surfaces on bg_2 set `contentColor` explicitly too: bg_2 is also `primaryContainer`, so Material's
+  default there is the accent (which made fingerprints violet).
 - Containers on bg_1 set `contentColor = onSurface` explicitly: bg_1 is also `surfaceVariant`, so
   Material's default content colour there is dim_0.
-- Screenshots for design review: `./gradlew testDebugUnitTest -Pcaret.screenshots --tests
-  '*Screenshots*'` writes PNGs to `app/build/screenshots/` (review only, not golden tests).
-  The README's five (`docs/screenshots/`) are copies of `terminal-session` (a real session to the
-  test server, `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and
-  `settings-terminal`: re-render and copy them when those screens change.
+- Screenshots for design review: `tools/screenshots.sh` renders every `*Screenshots` test
+  (`-Pcaret.screenshots`), copies the PNGs to `docs/screenshots/` and rewrites the README gallery
+  between `<!-- gallery:start -->` and `<!-- gallery:end -->`. Menus and dialogs are captured from the real screen with `openedScreenshot` (`savePopup` for menus). Its `SHOTS` list is the gallery's order
+  and captions; a new screenshot needs an entry or the script fails. Review only, not golden tests.
+  The README's five highlights are `terminal-session` (a real session to the test server,
+  `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and `settings-terminal`. Run the
+  script when a screen changes.
 
 ## Work pipeline
 Development work is queued in `ISSUES.md`, in tiers. Follow the protocol at the top of that file.

@@ -25,10 +25,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -61,7 +67,6 @@ import xyz.frentzel.caret.terminal.TerminalCursorStyle
 import xyz.frentzel.caret.terminal.TerminalScheme
 import xyz.frentzel.caret.terminal.TerminalFontFamily
 import xyz.frentzel.caret.terminal.resolveTerminalTypeface
-import xyz.frentzel.caret.ui.design.RadioRow
 import kotlin.math.roundToInt
 
 /** The terminal-profile field editors behind Settings → Terminal. */
@@ -93,22 +98,20 @@ internal fun TerminalProfileFields(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TerminalProfilePreview(profile = profile)
-        Text("Font family", style = MaterialTheme.typography.labelLarge)
         val currentFamily = TerminalFontFamily.fromStored(profile.fontFamily)
-        TerminalFontFamily.entries.forEach { family ->
-            RadioRow(
-                selected = currentFamily == family,
-                onClick = {
-                    if (family == TerminalFontFamily.CUSTOM) {
-                        pickCustomFont.launch(arrayOf("*/*"))
-                    } else {
-                        onChange(profile.copy(fontFamily = family.name, customFontUri = null))
-                    }
-                },
-            ) {
-                Text(family.displayName)
-            }
-        }
+        SettingsPicker(
+            title = "Font family",
+            options = TerminalFontFamily.entries,
+            selected = currentFamily,
+            labelOf = { it.displayName },
+            onSelect = { family ->
+                if (family == TerminalFontFamily.CUSTOM) {
+                    pickCustomFont.launch(arrayOf("*/*"))
+                } else {
+                    onChange(profile.copy(fontFamily = family.name, customFontUri = null))
+                }
+            },
+        )
         if (currentFamily == TerminalFontFamily.CUSTOM) {
             Text(
                 profile.customFontUri?.let {
@@ -121,14 +124,14 @@ internal fun TerminalProfileFields(
                 } ?: "No file chosen yet",
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose font file...") }
+            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose font file…") }
         }
 
         Text(
             "Font size: ${profile.fontSizeSp.roundToInt()}sp",
             style = MaterialTheme.typography.labelLarge
         )
-        Slider(
+        PlainSlider(
             value = profile.fontSizeSp,
             onValueChange = { onChange(profile.copy(fontSizeSp = it)) },
             valueRange = FONT_SIZE_SP_RANGE,
@@ -140,7 +143,7 @@ internal fun TerminalProfileFields(
             "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}x",
             style = MaterialTheme.typography.labelLarge
         )
-        Slider(
+        PlainSlider(
             value = profile.lineHeightMultiplier,
             onValueChange = { onChange(profile.copy(lineHeightMultiplier = it)) },
             valueRange = LINE_HEIGHT_MULTIPLIER_RANGE,
@@ -149,12 +152,14 @@ internal fun TerminalProfileFields(
 
         Text("Cursor style", style = MaterialTheme.typography.labelLarge)
         val currentCursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
-        TerminalCursorStyle.entries.forEach { style ->
-            RadioRow(
-                selected = currentCursorStyle == style,
-                onClick = { onChange(profile.copy(cursorStyle = style.name)) },
-            ) {
-                Text(style.displayName)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            TerminalCursorStyle.entries.forEachIndexed { index, style ->
+                SegmentedButton(
+                    selected = currentCursorStyle == style,
+                    onClick = { onChange(profile.copy(cursorStyle = style.name)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, TerminalCursorStyle.entries.size),
+                    icon = {},
+                ) { Text(style.displayName) }
             }
         }
 
@@ -174,6 +179,35 @@ internal fun TerminalProfileFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * A slider without Material's tick dots or end-stop dot: the value is in the label above it. Only
+ * the state-based Slider takes a custom track, so the state follows [value] from outside.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlainSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    steps: Int = 0,
+) {
+    val state = remember(valueRange, steps) { SliderState(value, steps, valueRange) }
+    if (state.value != value) state.value = value
+    Slider(
+        state = state,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        track = {
+            SliderDefaults.Track(
+                sliderState = it,
+                colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                drawStopIndicator = null,
+            )
+        },
+    )
 }
 
 /**

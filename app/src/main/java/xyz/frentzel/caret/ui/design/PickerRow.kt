@@ -22,14 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
+/**
+ * A titled row showing the current [value]; tapping it opens [menu]. Beside outlined fields, pass
+ * `Modifier.padding(horizontal = 16.dp)` so the title lines up with the fields' text.
+ */
 @Composable
 fun PickerRow(
     title: String,
     value: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     menu: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

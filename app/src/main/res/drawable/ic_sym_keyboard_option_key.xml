@@ -1,0 +1,12 @@
+<!-- Material Symbols Outlined "keyboard_option_key" (Apache-2.0). Not auto-mirrored: a key row arrow sends that direction. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+  <group android:translateY="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M591-200 314-680H120v-80h240l277 480h203v80H591Zm9-480v-80h240v80H600Z"/>
+  </group>
+</vector>

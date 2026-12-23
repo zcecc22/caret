@@ -11,10 +11,39 @@ import java.io.OutputStream
  * only these types, so switching libraries is a new backend and that one line.
  */
 interface SshBackend {
-    /** A fresh, unconnected client. */
-    fun newClient(): SshClient
+    /** A fresh, unconnected client, bounded by [timings]. */
+    fun newClient(timings: SshTimings = SshTimings.DEFAULT): SshClient
 
     val keyFormats: KeyFormats
+}
+
+/**
+ * The time bounds every backend must honour, set before connecting.
+ *
+ * - [connectTimeoutMs]: the TCP connect. Without it an address that drops packets waits for the
+ *   OS (about two minutes on Linux).
+ * - [kexTimeoutMs]: the key exchange. The library's usual 30 s also bounds the host key dialog,
+ *   which blocks inside KEX: comparing a fingerprint and typing OVERRIDE on a phone takes longer.
+ * - [keepAliveIntervalSec], [keepAliveMaxMissed]: dead-peer detection. See [SshClient].
+ */
+data class SshTimings(
+    val connectTimeoutMs: Int = 15_000,
+    val kexTimeoutMs: Int = 180_000,
+    val keepAliveIntervalSec: Int = 15,
+    val keepAliveMaxMissed: Int = 3,
+) {
+    companion object {
+        val DEFAULT = SshTimings()
+    }
+}
+
+/** This backend with [fixed] in place of whatever timings a caller asks for: tests shorten them. */
+fun SshBackend.withTimings(fixed: SshTimings): SshBackend {
+    val inner = this
+    return object : SshBackend {
+        override fun newClient(timings: SshTimings): SshClient = inner.newClient(fixed)
+        override val keyFormats: KeyFormats get() = inner.keyFormats
+    }
 }
 
 /**
@@ -22,8 +51,12 @@ interface SshBackend {
  * on an IO dispatcher. [close] is idempotent and safe from any thread, which is how a caller
  * abandons a connect or login still in progress.
  *
- * Keepalive ([KEEPALIVE_INTERVAL_SECONDS]) and the key exchange timeout ([KEX_TIMEOUT_MS]) are the
- * backend's to set before connecting.
+ * The backend applies its [SshTimings] before connecting. Keepalives are `keepalive@openssh.com`
+ * with want-reply, every [SshTimings.keepAliveIntervalSec]; any reply counts, a failure included.
+ * After [SshTimings.keepAliveMaxMissed] unanswered ones the transport is closed, so an open shell's
+ * stream ends with an IOException and the session reconnects. A keepalive that expects no reply
+ * (an SSH_MSG_IGNORE heartbeat, both libraries' default) never notices a dead path
+ * (LiveServerResilienceTest).
  */
 interface SshClient : Closeable {
     /** TCP connect and key exchange; [check] decides on the host key. A refusal is [SshHostKeyRejected]. */
@@ -56,14 +89,15 @@ interface SshClient : Closeable {
 
     /** A command on its own `exec` channel, without agent forwarding. */
     fun exec(command: String): SshExec
+
+    /**
+     * Whether the server still answers: one `keepalive@openssh.com` with want-reply, waiting up to
+     * [timeoutMs]. Any reply counts, a failure included (OpenSSH answers that way). False if the
+     * transport is closed or nothing came back in time; it never throws. Asked when the phone's
+     * network changes, so a dead path is found at once instead of after the missed keepalives.
+     */
+    fun probe(timeoutMs: Long): Boolean
 }
-
-const val KEEPALIVE_INTERVAL_SECONDS = 15
-
-// The library's usual 30 s bounds the KEX wait the host key dialog blocks inside. Comparing a
-// fingerprint against the server and typing OVERRIDE on a phone keyboard takes longer than that.
-// Only affects a server that completes TCP but never finishes KEX; socket connect is separate.
-const val KEX_TIMEOUT_MS = 180_000
 
 data class PtySpec(val term: String, val cols: Int, val rows: Int)
 

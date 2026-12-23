@@ -61,9 +61,9 @@ fun TerminalSettingsScreen(
                     )
                 }
                 GroupedSection(label = "Sessions") {
-                    Column(Modifier.padding(16.dp)) {
-                        SettingsRadioGroup(
-                            label = "Bell",
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        SettingsPicker(
+                            title = "Bell",
                             options = BellMode.entries,
                             selected = bellMode,
                             labelOf = BellPreferences::modeName,

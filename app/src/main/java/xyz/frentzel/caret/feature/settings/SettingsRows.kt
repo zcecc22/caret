@@ -20,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import xyz.frentzel.caret.ui.design.RadioRow
+import xyz.frentzel.caret.ui.design.PickerRow
+import androidx.compose.material3.DropdownMenuItem
 
 /** A section's small capitals label, the same as [GroupedSection]'s, for sections that aren't grouped cards. */
 @Composable
@@ -53,6 +55,8 @@ internal fun SettingsSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    // 0 inside a card that is already padded: the row is still 48dp, the touch minimum.
+    verticalPadding: Dp = 8.dp,
 ) {
     Row(
         modifier =
@@ -65,7 +69,7 @@ internal fun SettingsSwitch(
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
                 )
-                .padding(vertical = 8.dp),
+                .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -83,22 +87,33 @@ internal fun SettingsSwitch(
     }
 }
 
+/** One row naming [title] and the [selected] option; tapping it opens a menu of [options]. */
 @Composable
-internal fun <T> SettingsRadioGroup(
-    label: String?,
+internal fun <T> SettingsPicker(
+    title: String,
     options: List<T>,
     selected: T,
     labelOf: (T) -> String,
     onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (label != null) Text(label, style = MaterialTheme.typography.labelLarge)
-    options.forEach { option ->
-        RadioRow(
-            selected = option == selected,
-            onClick = { onSelect(option) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(labelOf(option))
+    PickerRow(
+        title = title,
+        modifier = modifier,
+        value = {
+            Text(labelOf(selected), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+    ) { dismiss ->
+        options.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(labelOf(option)) },
+                onClick = { dismiss(); onSelect(option) },
+                trailingIcon = if (option == selected) {
+                    { Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                } else {
+                    null
+                },
+            )
         }
     }
 }

@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Default-network callbacks (core/net/NetworkMonitor): probe sessions when the network changes. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 16+. Without it, connects to 10.x/192.168.x hang until timeout instead of
          failing fast. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />

@@ -1,0 +1,54 @@
+package xyz.frentzel.caret.ui.design
+
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.DialogProperties
+
+/**
+ * Material's AlertDialog with Caret's text colour: Material sets a dialog's body in
+ * onSurfaceVariant, which is dim_0 here and only 2.7:1 on the dialog's bg_1 (below even the 3:1
+ * for large text). The body is onSurface (fg_0) instead. Every dialog uses this one, not
+ * Material's (enforced by tools/check-invariants.sh).
+ */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+    shape: Shape = AlertDialogDefaults.shape,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = MaterialTheme.colorScheme.onSurface,
+    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    properties: DialogProperties = DialogProperties(),
+) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onDismissRequest,
+    confirmButton = confirmButton,
+    modifier = modifier,
+    dismissButton = dismissButton,
+    icon = icon,
+    title = title,
+    text = text,
+    shape = shape,
+    containerColor = containerColor,
+    iconContentColor = iconContentColor,
+    titleContentColor = titleContentColor,
+    textContentColor = textContentColor,
+    tonalElevation = tonalElevation,
+    properties = properties,
+)
+
+/** Colours for a dialog button whose action destroys something: the error colour, as in menus. */
+@Composable
+fun destructiveButtonColors() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)

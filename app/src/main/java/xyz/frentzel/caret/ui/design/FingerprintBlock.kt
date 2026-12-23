@@ -45,7 +45,10 @@ fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        // Explicit: bg_2 is also primaryContainer, so Material's default would draw the fingerprint
+        // in the accent, which reads as a link. It is data to compare: the emphasis colour.
+        contentColor = Selenized.fg1,
     ) {
         Row(
             modifier = Modifier
@@ -88,7 +91,11 @@ fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier) {
                     }
                 },
             ) {
-                Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = "Copy fingerprint")
+                Icon(
+                    painterResource(R.drawable.ic_sym_content_copy),
+                    contentDescription = "Copy fingerprint",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }

@@ -561,8 +561,198 @@ artwork, icons or branding. Screens are reviewed as PNGs rendered on Robolectric
   `AddEditHostScreen`, `SessionManager`). `KeysScreenshots`, `HostEditorScreenshots` and a search
   shot for review. Device: Save in the bar with the IME up, the overflow menu on a key card.
 
+## Tier 15: a screenshot gallery, fixes, one violet accent, a terminal without a top bar
+
+From Prompt's "less is more": the whole UI in a README gallery to review by eye, the fixes it shows,
+violet as the one UI accent (cyan and magenta stay in the terminal and the logo), and the terminal's
+top bar folded into a session pill in the key row. The status bar stays.
+
+### [x] T15.1 The gallery
+`tools/screenshots.sh` renders every `*Screenshots` test, copies the PNGs to `docs/screenshots/` and
+rewrites the README gallery (`<!-- gallery:start -->`…`<!-- gallery:end -->`, a collapsed table of
+captioned thumbnails). Captions and order are one list in the script; a PNG missing from it, or an
+entry with no PNG, fails the script. New states: Home searching and with a collapsed group, every
+dialog (`core/ui/DialogScreenshots`), editing a saved host, Keys and Known hosts empty, the lower
+Terminal settings, and the terminal failed, searching, scrolled back and with a hardware keyboard
+(real sessions to the test server). Sample data is in `testing/SampleData`.
+Note: the sort menu, key menus and other popups aren't drawn: Robolectric doesn't capture popup
+windows. The system keyboard can't be drawn either.
+
+### [x] T15.2 Fixes found in the gallery
+- Key row overflow: on a 412dp phone ↓ was off-screen. TAB and S+TAB draw `⇥` `⇤`, PASTE a clipboard
+  icon (descriptions and bytes unchanged), cells are at least 30dp, the toggle 40dp. `KeyRowTest`
+  checks every key is on screen beside the session pill, and that each still sends what it did.
+- Large titles: 112dp expanded instead of Material's 152dp.
+- Radio columns became pickers: font family, bell and the host editor's "Sign in with" are
+  `SettingsPicker` rows (one row, a menu); cursor style is a segmented row. The font-size slider
+  keeps whole steps without a row of tick dots.
+- Host editor: Group, Sign in with, Algorithm and Require biometric unlock are inset 16dp, in line
+  with the fields' text and the section labels.
+- Dialogs were on bg_2, where even body text (fg_0) is 3.8:1. `surfaceContainerHigh` is bg_1 now
+  (5.0:1); key caps, the fingerprint well and the badge fallback moved to `surfaceContainerHighest`.
+- Keys on a security key: the checkboxes sat against their labels; 12dp gap and 8dp row padding.
+Left for later (small, not bugs): Home's "OPEN SESSIONS" label and the group headers sit at different
+insets; the slider still draws Material's end-stop dot.
+
+### [x] T15.3 One violet accent
+Bright violet (`#bd96fa`) is `primary` and `tertiary`. Plain violet is 4.3:1 on bg_0, under 4.5:1
+for text; bright violet is 5.1:1, and bg_0 on it is 5.1:1 (`AccentContrastTest`, which also holds
+body text in dialogs to 4.5:1 and the accent on bg_1 to 3:1; it is 4.2:1 there). Cyan and magenta
+stay in the terminal and the icon. The unused `Wordmark` is gone.
+
+### [x] T15.4 The terminal without a top bar
+`SessionChipRail` and `TerminalOverflowMenu` are gone, so the terminal starts under the status bar
+(about three more lines). `SessionPill` (status, initials in the host's accent, the session count)
+leads the key row, or floats beside the keyboard toggle with a hardware keyboard; TalkBack reads
+"Production, live, 2 sessions". It opens `SessionSheet`: the sessions (tap switches, x closes, with
+status and uptime), New session, then Search, Bell (cycles in place), Log to file / Stop logging and
+Close session. Back to Servers is the system back. `SessionSheetTest` covers the sheet and pill.
+Note (device): system back from the terminal; the sheet over the soft keyboard; 30dp caps under a
+thumb; how `⇥` `⇤` draw in the phone's fonts (Robolectric's fallback draws them small).
+
+### [x] T15.6 Key row icons, and bugs from the second gallery pass
+- Every key is a vector icon, one size and weight on any phone (the text ⇥ ⇤ fell back to another font
+  and came out small): `⎋` (Caret's own drawing), `⇥` `⇤` `^` `⌥` and the arrows from Material Symbols
+  (not auto-mirrored: an arrow key sends its direction), paste as the clipboard. Descriptions and
+  bytes unchanged; `RowKey.label` is the same glyph in text.
+- Fingerprints were violet: bg_2 is also `primaryContainer`, so Material drew content on it in the
+  accent. `FingerprintBlock` sets fg_1; only its copy icon is violet.
+- The changed-host-key dialog's OVERRIDE box had no label: now "Type OVERRIDE", with "Connect anyway
+  unlocks once this matches."
+- Home's "OPEN SESSIONS" label sits at 16dp, like the group headers.
+- The session-sheet screenshot is cropped to the sheet (the capture can't draw the screen behind it).
+Note (device): whether ⎋ reads as escape rather than "refresh" at 18dp.
+- Key cards: "Confirm each signature" is one line; its explanation is said once, under the list.
+- Keys top bar: "Remove unused keys" moved from a text button into a ⋮ menu, shown only when there
+  are unused keys.
+- A failed session shows a centred card over the terminal: "Couldn't connect", the reason, a filled
+  Retry and a Close session button, instead of a red line at the top.
+- Terminal settings sliders draw no tick or end-stop dots (`PlainSlider`, the state-based Slider:
+  only it takes a custom track in this Material version).
+- Trusted host keys: host patterns and key types in mono, as machine text.
+- Key cards: Copy/Share pulled up 12dp into the switch row's touch padding.
+- Home: "Ungrouped" is a header like the groups' (hollow dot, name, count), not a small-caps label.
+- Server tiles: no ⋮ on each tile; long-press opens the same menu (TalkBack: "Host options").
+  `HostTileTest` (tap connects; long-press opens the menu; no overflow button) and
+  `FailedSessionCardTest` (reason shown; Retry and Close) added.
+
+### [x] T15.7 A gallery of every screen, menu and dialog, and fixes from it
+The gallery grew from 31 to 50 images: every menu (`savePopup`) and every dialog that a tap opens
+(`openedScreenshot`) is now rendered from the real screen, not a stand-in. Not covered: the
+terminal's link dialog (needs a tapped URL) and the generic error dialog in `MainActivity`.
+Found and fixed:
+- Contrast: Material sets a dialog's body in onSurfaceVariant (dim_0), 2.7:1 on the dialog's bg_1,
+  below even 3:1. Every dialog now uses `ui/design/AlertDialog` (body in fg_0); Material's is
+  banned by `tools/check-invariants.sh`. This also lifted switch titles in dialogs that looked
+  disabled.
+- Destructive confirms (Delete, Remove, Forget, Discard) are in the error colour, as the menus are.
+- Home's ⋮ held one item, "Sort by", that opened a submenu: it is now a sort button.
+- Generate a key: a segmented row (Ed25519 / RSA / ECDSA) in place of a column of radios;
+  "ed25519" is capitalised.
+- Group colours: the 8 swatches sit in an even 4×2 grid (they wrapped 7 + 1), the editor's 9 in
+  5 + 4; the chosen one shows a check, not only a faint ring.
+- Picker checks are in the accent; the session menu has icons, like the other object menus.
+- Wording: saved entries are "servers" in titles, buttons and dialogs, as on Home ("Add server",
+  "Delete server?"); "host" stays where it means the remote machine. Curly quotes and "…" in
+  place of straight quotes and "...".
+- Test data: the editor's sample key had no sealed secret, so the screenshot showed "Import key".
+Device: check the swatch grid and segmented row with large font scales.
+
+### [x] T15.5 Re-render and docs
+Gallery re-rendered (31 screens, with the session sheet). CLAUDE.md: the design table (violet, the
+dialog surface, cyan and magenta only in the terminal and icon), the terminal layout, pickers, the
+gallery script. README: the key-row feature line and the highlight's caption.
+
+## Tier 16: reliability first, a connection checklist, haptics
+The user's focus for Caret is absolute reliability with a minimal feel; they asked for suggestions 4
+(a connection timeline) and 6 (haptics) and for advice on MINA. Exploring found reliability gaps that
+matter more than the library, all in Caret's library-neutral layer. Advice taken: sshj keeps shipping;
+MINA is decided by the bake-off (T16.4) against criteria fixed before running it.
+
+### [x] T16.1 Dead-peer detection
+sshj's `DefaultConfig` uses `KeepAliveProvider.HEARTBEAT` (checked in the 0.50.0 jar): an
+`SSH_MSG_IGNORE` that nothing answers, so a path that silently died (NAT timeout, Wi-Fi to cellular)
+left the session "connected" until TCP gave up, many minutes later. MINA's default heartbeat is the
+same. Now the port has `SshTimings` (connect 15 s, KEX 180 s, keepalive 15 s, 3 missed) and requires
+keepalives that expect a reply; sshj uses `KEEP_ALIVE` (`KeepAliveRunner`), MINA
+`HEARTBEAT_REQUEST`/`REPLY_WAIT`/`NO_REPLY_MAX`. A dead path now ends the session within about 45 s
+(4 s at the tests' 1 s interval) and the existing reconnect takes over. `backend.withTimings(...)`
+lets tests shorten them. Checked against real sshd: its failure reply to `keepalive@openssh.com`
+counts as alive, so an idle healthy session stays up (`OpenSshCrossCheckTest`).
+- The blackhole test failed on both backends before the fix (still "connected" after 10 s).
+
+### [x] T16.2 Connect timeout and network changes
+- TCP connect is bounded (`SshTimings.connectTimeoutMs`, 15 s); before, nothing set it and an
+  address that drops packets waited for the OS (about 2 minutes). MINA's own timeout is mapped to
+  the `SocketTimeoutException` sshj throws, so the message is the same.
+- `SshClient.probe(timeoutMs)`: one `keepalive@openssh.com` with want-reply; any reply is alive.
+- `core/net/AndroidNetworkMonitor` (`registerDefaultNetworkCallback`, `ACCESS_NETWORK_STATE`)
+  reports a changed default network. `SessionManager.onNetworkChanged` probes every CONNECTED
+  session (5 s) and treats a dead one as a drop, cuts a waiting reconnect backoff short, and leaves
+  FAILED sessions for the user's Retry.
+Note (device): airplane mode on and off, and Wi-Fi to cellular, with a session open: it should
+reconnect within seconds. The callback itself has no JVM test (`SessionManagerTest` drives
+`onNetworkChanged` through a fake monitor).
+
+### [x] T16.3 Fault-injection tests
+`testing/FaultyLink`: a TCP relay in front of the test server that can blackhole (stop relaying,
+keep sockets open), reset, or offer a port whose full backlog drops SYNs. `LiveServerResilienceTest`
+(both backends): a blackholed path is noticed and the session reconnects once the path is back; an
+idle healthy session stays connected through six keepalive periods; a reset reconnects; an
+unanswered connect fails within the connect timeout; `probe` hears a live server and not a dead
+path. Each case prints a `resilience` line with its timing.
+
+### [x] T16.4 Bake-off: sshj or MINA
+`tools/bakeoff.sh [runs]` runs the live tests (and the OpenSSH cross-check) N times and tallies
+failures per backend, skipped cases, and the resilience timings.
+Criteria, fixed before running: switch to MINA only if, across the runs, it has zero client-side
+failures, every resilience case passes with no `skipOn` on a path the app ships, its detection
+times are no worse than sshj's, and its APK size increase has been measured and accepted.
+Result (100 runs, 2026-12-23, this machine): **sshj stays.**
+
+| Backend | Test cases run | Failed |
+|---|---|---|
+| sshj | 7500 | 0 |
+| mina | 7300 | 0 |
+
+| Resilience case | sshj median / max ms | MINA median / max ms |
+|---|---|---|
+| blackhole-detect (1 s × 3) | 3998 / 3999 | 3955 / 3959 |
+| connect-timeout (2 s) | 2413 / 2415 | 2405 / 2406 |
+| probe-dead (1 s) | 1000 / 1000 | 1000 / 1000 |
+| reset-reconnect | 70 / 76 | 84 / 207 |
+
+Both are equally reliable here: no failures in 100 runs each, and the same detection times (set by
+Caret's timings, not the library). MINA fails the "no `skipOn` on a path the app ships" criterion
+twice: it never hears a server refuse agent forwarding (`auth-agent-req` without want-reply), and it
+doesn't fail opening a shell the server refuses. So switching would buy nothing measurable and lose two
+behaviours, plus APK size. Revisit if MINA closes those gaps; `tools/bakeoff.sh` reruns the comparison.
+
+### [x] T16.5 The connection checklist
+`ssh/ConnectTrace.kt`: `ConnectTracer` records, around Caret's own calls into the port, how far an
+attempt got: reach server, secure channel, host key, sign in, open shell, per hop. The host-key
+callback marks the first three; a failure before it is REACH for TCP-level errors and SECURE_CHANNEL
+otherwise; jump hosts are planned up front so a failing hop still lists the target as not reached.
+`SshConnection.connectTrace` → `SessionSummary.trace` (FAILED only). The failed card shows all five
+steps (✓ ok green, ✗ red, ○ dim) with the reason under the failed step, and a jump host as one line
+unless it is the hop that failed. `LiveServerConnectTraceTest` (both backends) covers every step and
+a failing jump host; `FailedSessionCardTest` the rows.
+- MINA's client doesn't fail opening a shell the server refuses (even with `REQUEST_SHELL_REPLY`):
+  that case is `skipOn("mina")` and counts against MINA in T16.4. MINA's unresolved-name error is
+  mapped to `UnknownHostException`, as the port expects.
+
+### [x] T16.6 Haptics
+- ^ and ⌥ give `ToggleOn`/`ToggleOff` instead of the plain key tap (`KeyRowTest`).
+- The bell rings at most once a second (`BellThrottle`, `BellThrottleTest`): a burst of BELs
+  vibrated or notified once per BEL.
+- `Confirm` when the shown session finishes connecting, `Reject` when it fails, only from
+  CONNECTING or RECONNECTING and only on the terminal screen.
+Note (device): how each feels; the system's touch-feedback setting applies.
+
 ## Proposed commits
+
 Committed as:
+- `feat: reliability first (dead-peer keepalives, connect timeout, network-change probes), a connection checklist, haptics, and a full-screen gallery with one violet accent` (T15.1-T15.7, T16.1-T16.6; one commit, the tiers share files)
 - `feat(ui): a Prompt-like redesign: one home with live session cards and server tiles, sans chrome, grouped settings` (T14.1–T14.7, README screenshots)
 - `docs: add a live terminal session to the README screenshots`
 - `docs: publish the README screenshots (docs/screenshots was ignored)`

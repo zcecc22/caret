@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import java.util.concurrent.TimeoutException
+import net.schmizz.keepalive.KeepAliveRunner
 import android.util.Log
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.DisconnectReason
@@ -15,8 +17,7 @@ import net.schmizz.sshj.userauth.method.ChallengeResponseProvider
 import net.schmizz.sshj.userauth.password.Resource
 import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import xyz.frentzel.caret.ssh.port.KEEPALIVE_INTERVAL_SECONDS
-import xyz.frentzel.caret.ssh.port.KEX_TIMEOUT_MS
+import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.PtySpec
@@ -34,6 +35,7 @@ import java.io.OutputStream
 import java.util.concurrent.TimeUnit
 
 private const val LOG_TAG = "SshjBackend"
+private const val KEEPALIVE_REQUEST = "keepalive@openssh.com"
 
 // sshj's wording for "the server turned every method down", which is what a wrong password or key
 // looks like. Kept to set SshAuthFailed.rejected; a reworded release only loses the friendlier text.
@@ -41,12 +43,12 @@ private const val SSHJ_EXHAUSTED_MESSAGE = "Exhausted available authentication m
 
 /** [hierynomus/sshj](https://github.com/hierynomus/sshj) behind Caret's port. */
 internal object SshjBackend : SshBackend {
-    override fun newClient(): SshClient = SshjClient()
+    override fun newClient(timings: SshTimings): SshClient = SshjClient(timings)
 
     override val keyFormats: KeyFormats = SshjKeyFormats
 }
 
-private class SshjClient : SshClient {
+private class SshjClient(private val timings: SshTimings) : SshClient {
     private val ssh = SSHClient(sshjConfig())
 
     override fun connect(host: String, port: Int, check: HostKeyCheck) = hostKeyChecked(check) { ssh.connect(host, port) }
@@ -58,8 +60,10 @@ private class SshjClient : SshClient {
         ssh.addHostKeyVerifier(SshjHostKeyVerifier(check))
         // Before connect(): sshj starts the keepalive thread inside it, right after KEX, and only if
         // the interval is already set by then.
-        ssh.connection.keepAlive.keepAliveInterval = KEEPALIVE_INTERVAL_SECONDS
-        ssh.transport.timeoutMs = KEX_TIMEOUT_MS
+        ssh.connection.keepAlive.keepAliveInterval = timings.keepAliveIntervalSec
+        (ssh.connection.keepAlive as KeepAliveRunner).maxAliveCount = timings.keepAliveMaxMissed
+        ssh.transport.timeoutMs = timings.kexTimeoutMs
+        ssh.connectTimeout = timings.connectTimeoutMs
         try {
             connect()
         } catch (e: Exception) {
@@ -68,6 +72,21 @@ private class SshjClient : SshClient {
             }
             if (refused) throw SshHostKeyRejected(e.message ?: "Host key not accepted", e)
             throw e
+        }
+    }
+
+    override fun probe(timeoutMs: Long): Boolean {
+        if (!ssh.isConnected) return false
+        return try {
+            ssh.connection.sendGlobalRequest(KEEPALIVE_REQUEST, true, ByteArray(0)).retrieve(timeoutMs, TimeUnit.MILLISECONDS)
+            true
+        } catch (e: ConnectionException) {
+            // sshj delivers a failure reply as an error too; only a timeout or a dead transport
+            // means the server didn't answer.
+            val timedOut = generateSequence<Throwable>(e) { it.cause }.take(10).any { it is TimeoutException }
+            !timedOut && ssh.isConnected
+        } catch (_: Exception) {
+            false
         }
     }
 

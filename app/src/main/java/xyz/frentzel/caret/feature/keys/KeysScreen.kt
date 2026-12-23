@@ -1,5 +1,10 @@
 package xyz.frentzel.caret.feature.keys
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CardDefaults
@@ -28,7 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -98,7 +104,6 @@ import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 import xyz.frentzel.caret.ui.design.LocalReadableInset
-import xyz.frentzel.caret.ui.design.RadioRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -133,6 +138,7 @@ fun KeysScreen(
     val hostsOrNull by hostDao.observeAll().collectAsState<List<HostEntity>, List<HostEntity>?>(initial = null)
     val hosts = hostsOrNull.orEmpty()
 
+    var moreMenuOpen by remember { mutableStateOf(false) }
     var addMenuOpen by rememberSaveable { mutableStateOf(false) }
     var generating by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
@@ -157,10 +163,6 @@ fun KeysScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = {
-            // Kept out of the "Add key" menu: a removal is not where anyone looks for one.
-            if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
-                TextButton(onClick = { removingUnused = true }) { Text("Remove unused") }
-            }
             IconButton(onClick = { addMenuOpen = true }) {
                 Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add key")
             }
@@ -188,12 +190,27 @@ fun KeysScreen(
                     },
                 )
             }
+            // A removal is not where anyone looks in an "Add" menu, and a text button crowded the bar:
+            // its own overflow, shown only while there is something to remove.
+            if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
+                Box {
+                    IconButton(onClick = { moreMenuOpen = true }) {
+                        Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More options")
+                    }
+                    DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Remove unused keys") },
+                            onClick = { moreMenuOpen = false; removingUnused = true },
+                        )
+                    }
+                }
+            }
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             if (keys.isEmpty()) {
                 EmptyState(
-                    message = "No keys yet. Once you have one, pick it as a host's login in the host editor.",
+                    message = "No keys yet. Once you have one, pick it as a server's login in the server editor.",
                     actionLabel = "Generate a key",
                     onAction = { generating = true },
                     modifier = Modifier.fillMaxSize(),
@@ -243,7 +260,9 @@ fun KeysScreen(
                     }
                     item {
                         Text(
-                            "Pick a key as a host's login in the host editor.",
+                            "Pick a key as a server's login in the server editor. Confirm each signature asks " +
+                                "for your fingerprint every time that key signs, including through agent " +
+                                "forwarding; it applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -421,6 +440,7 @@ fun KeysScreen(
             },
             confirmButton = {
                 TextButton(
+                    colors = destructiveButtonColors(),
                     enabled = !listed.isNullOrEmpty(),
                     onClick = {
                         removingUnused = false
@@ -462,7 +482,7 @@ fun KeysScreen(
                 )
             },
             confirmButton = {
-                TextButton(enabled = forwardedBy != null, onClick = {
+                TextButton(colors = destructiveButtonColors(), enabled = forwardedBy != null, onClick = {
                     deletingId = null
                     scope.launch {
                         // Re-checked against the database, not the observed host list: that list
@@ -589,13 +609,17 @@ private fun KeyCard(
             if (!key.isSecurityKey()) {
                 SettingsSwitch(
                     title = "Confirm each signature",
-                    description = "Caret asks for your fingerprint every time this key signs, including through agent forwarding. Applies to new connections.",
+                    // Explained once, under the list, instead of on every card.
+                    description = null,
                     checked = key.confirmEachSignature,
                     onCheckedChange = onConfirmEachSignature,
                     modifier = Modifier.padding(end = 12.dp),
+                    verticalPadding = 0.dp,
                 )
             }
-            Row {
+            // Pulled up by 12dp: the switch row and the buttons each carry their own 48dp touch
+            // height, so the card's spacing on top of both left a visible hole between them.
+            Row(Modifier.pullUp(12.dp)) {
                 TextButton(
                     onClick = onCopy,
                     enabled = key.publicKeyText != null,
@@ -695,15 +719,20 @@ private fun AddKeyDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                algorithms.forEach { option ->
-                    RadioRow(
-                        selected = algorithm == option,
-                        onClick = {
-                            algorithm = option
-                            if (option == GeneratedKeyAlgorithm.ECDSA_P256) secureHardware = true
-                        },
-                    ) {
-                        Text(option.label)
+                // Three short options: a segmented row, not a column of radios (CLAUDE.md).
+                if (algorithms.isNotEmpty()) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        algorithms.forEachIndexed { index, option ->
+                            SegmentedButton(
+                                selected = algorithm == option,
+                                onClick = {
+                                    algorithm = option
+                                    if (option == GeneratedKeyAlgorithm.ECDSA_P256) secureHardware = true
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, algorithms.size),
+                                icon = {},
+                            ) { Text(option.label) }
+                        }
                     }
                 }
                 if (importing) {
@@ -775,4 +804,11 @@ private fun AddKeyDialog(
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Draws this [amount] higher and takes that much less height, so what follows moves up too. */
+private fun Modifier.pullUp(amount: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = amount.roundToPx()
+    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
 }

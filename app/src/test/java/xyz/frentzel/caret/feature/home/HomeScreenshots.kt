@@ -1,5 +1,13 @@
 package xyz.frentzel.caret.feature.home
 
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import xyz.frentzel.caret.testing.openedScreenshot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import android.app.Application
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toArgb
@@ -137,4 +145,75 @@ class HomeScreenshots {
         id = id, label = label, hostname = hostname, port = port, username = user, credentialId = 1,
         lastConnectedAt = null, createdAt = 0, groupId = group?.entity?.id, color = color?.toArgb(),
     )
+
+    @Test
+    fun searching() = compose.screenshot("home-search", beforeCapture = {
+        compose.onNodeWithContentDescription("Search or user@host").performTextInput("ops@db.example.com")
+    }) {
+        HomeScreen(
+            hosts = hosts, recents = emptyList(), groups = groups,
+            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+        )
+    }
+
+    @Test
+    fun collapsedGroup() = compose.screenshot("home-collapsed-group") {
+        HomeScreen(
+            hosts = hosts, recents = emptyList(), groups = listOf(work.entity.copy(collapsed = true), home.entity),
+            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+        )
+    }
+
+    private val homeScreen: @androidx.compose.runtime.Composable () -> Unit = {
+        HomeScreen(
+            hosts = hosts, recents = emptyList(), groups = groups,
+            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+        )
+    }
+
+    @Test
+    fun sortMenu() = compose.openedScreenshot("home-sort-menu", popup = true, act = {
+        onNodeWithContentDescription("Sort servers").performClick()
+    }, content = homeScreen)
+
+    @Test
+    fun hostMenu() = compose.openedScreenshot("home-host-menu", popup = true, act = {
+        onNodeWithText("Staging").performTouchInput { longClick() }
+    }, content = homeScreen)
+
+    @Test
+    fun deleteHost() = compose.openedScreenshot("dialog-delete-host", act = {
+        onNodeWithText("Staging").performTouchInput { longClick() }
+        onNodeWithText("Delete").performClick()
+    }, content = homeScreen)
+
+    @Test
+    fun groupMenu() = compose.openedScreenshot("home-group-menu", popup = true, act = {
+        onNodeWithContentDescription("More options for Work").performClick()
+    }, content = homeScreen)
+
+    @Test
+    fun editGroup() = compose.openedScreenshot("dialog-edit-group", act = {
+        onNodeWithContentDescription("More options for Work").performClick()
+        onNodeWithText("Edit").performClick()
+    }, content = homeScreen)
+
+    @Test
+    fun deleteGroup() = compose.openedScreenshot("dialog-delete-group", act = {
+        onNodeWithContentDescription("More options for Work").performClick()
+        onNodeWithText("Delete").performClick()
+    }, content = homeScreen)
+
+    @Test
+    fun sessionMenu() {
+        val sessions = listOf(liveSession(1, "deploy@prod.example.com", hostId = 1, "deploy@prod:~\$ uptime\n 09:41:07 up 41 days\ndeploy@prod:~\$ "))
+        compose.openedScreenshot("home-session-menu", popup = true, act = {
+            onAllNodesWithText("Production")[0].performTouchInput { longClick() }
+        }) {
+            HomeScreen(
+                hosts = hosts, recents = emptyList(), groups = groups, liveSessions = sessions,
+                onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+            )
+        }
+    }
 }

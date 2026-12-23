@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import net.schmizz.keepalive.KeepAliveProvider
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.SecurityUtils
 import xyz.frentzel.caret.core.crypto.CryptoProviders
@@ -13,8 +14,20 @@ private val providersReady: Unit by lazy {
     SecurityUtils.setRegisterBouncyCastle(false)
 }
 
-/** sshj's defaults, on Caret's provider order, signing through Caret's signers. */
+/**
+ * sshj's defaults, on Caret's provider order, signing through Caret's signers, with a keepalive
+ * that expects a reply.
+ *
+ * sshj's default keepalive (`KeepAliveProvider.HEARTBEAT`) sends `SSH_MSG_IGNORE`, which nothing
+ * answers, so it never notices a dead path: a session whose network silently went away (a NAT
+ * timeout, Wi-Fi to cellular) stayed "connected" until TCP gave up, many minutes later.
+ * `KEEP_ALIVE` sends `keepalive@openssh.com` with want-reply and kills the transport after the
+ * configured number of unanswered ones (LiveServerResilienceTest).
+ */
 internal fun sshjConfig(): DefaultConfig {
     providersReady
-    return DefaultConfig().apply { signWithSshSigners() }
+    return DefaultConfig().apply {
+        signWithSshSigners()
+        keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+    }
 }

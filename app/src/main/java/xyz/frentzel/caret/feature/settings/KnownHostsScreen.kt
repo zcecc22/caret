@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.settings
 
+import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.ui.design.GroupedSection
 import xyz.frentzel.caret.ui.design.PillSearchField
 import xyz.frentzel.caret.R
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -128,7 +130,7 @@ fun KnownHostsScreen(
             title = { Text("Forget this key?") },
             text = { Text("The next connection will prompt to trust it again.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = destructiveButtonColors(), onClick = {
                     pendingRemoval = null
                     scope.launch {
                         withContext(Dispatchers.IO) { runCatching { removeKnownHost(knownHostsFile, row.line) } }
@@ -160,8 +162,9 @@ private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text(row.hostDisplay, style = MaterialTheme.typography.titleSmall)
-                    Text(
+                    // Host patterns and key types are machine text: mono, like user@host elsewhere.
+                    MachineText(row.hostDisplay, style = MaterialTheme.typography.titleSmall)
+                    MachineText(
                         row.marker?.let { "${row.keyType} · $it" } ?: row.keyType,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

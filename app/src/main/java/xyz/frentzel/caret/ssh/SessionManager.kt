@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.ssh.port.SshBackend
 import android.content.Context
 import android.content.Intent
@@ -31,6 +32,9 @@ import java.util.concurrent.atomic.AtomicLong
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
 private const val RECONNECT_INITIAL_DELAY_MS = 2_000L
 private const val RECONNECT_MAX_DELAY_MS = 30_000L
+
+// How long a network change waits for a server's answer before calling the connection dead.
+private const val PROBE_TIMEOUT_MS = 5_000L
 
 private const val TAG = "SessionManager"
 
@@ -70,6 +74,8 @@ data class SessionSummary(
     val hostId: Long?,
     /** True only while keys are really being offered on this connection: not refused, not dropped. */
     val agentForwarding: Boolean = false,
+    /** How far the failed attempt got; set only while [status] is FAILED. */
+    val trace: ConnectTrace? = null,
 )
 
 /**
@@ -88,6 +94,7 @@ class SessionManager(
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val sessionAlerts: SessionAlerts,
     private val backend: SshBackend,
+    networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
 ) {
     // Not tied to any Activity/Composition lifecycle; a coroutine launched here must keep running
     // (a reconnect backoff, a reader loop) regardless of what the UI is doing.
@@ -148,6 +155,9 @@ class SessionManager(
         // again, or count towards the server banning this address.
         @Volatile var retryPointless: Boolean = false,
         @Volatile var backoffJob: Job? = null,
+        // True only while reconnectWithBackoff sleeps between attempts: a network change may cut
+        // that sleep short, but never an attempt already dialling.
+        @Volatile var waitingToRetry: Boolean = false,
         // Refreshed by attemptConnect() on every (re)connect, and
         // published as ids and not resolved entities - see SessionSummary.
         // Bumped at the start of every attemptConnect() (a fresh connect or a reconnect) and again
@@ -429,11 +439,53 @@ class SessionManager(
         }
     }
 
+    init {
+        // For the manager's lifetime, which is the process's: with no sessions it does nothing.
+        networkMonitor.start(::onNetworkChanged)
+    }
+
+    /**
+     * The phone's default network changed, so a connection made over the old one may be dead
+     * without either end knowing. Each CONNECTED session is probed now (a dead one is handled as a
+     * drop, seconds instead of the missed keepalives later), and a session waiting out a reconnect
+     * backoff retries now. FAILED sessions wait for the user's Retry.
+     */
+    @VisibleForTesting
+    internal fun onNetworkChanged() {
+        for (entry in entries.values) {
+            when (entry.status) {
+                SessionStatus.CONNECTED -> {
+                    val connection = entry.connection
+                    val generation = entry.generation.get()
+                    managerScope.launch {
+                        if (connection.probe(PROBE_TIMEOUT_MS)) return@launch
+                        // Still the same connection, untouched since the probe began?
+                        if (entries[entry.id] !== entry || entry.connection !== connection) return@launch
+                        if (entry.status != SessionStatus.CONNECTED || entry.generation.get() != generation) return@launch
+                        connection.disconnect() // suppresses its own onDisconnected
+                        handleDisconnected(entry.id, clean = false)
+                    }
+                }
+                SessionStatus.RECONNECTING -> if (entry.waitingToRetry) {
+                    entry.backoffJob?.cancel()
+                    entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry, firstDelayMs = 0) }
+                }
+                else -> {}
+            }
+        }
+    }
+
     /** Exponential backoff, capped, for as long as [entries] still holds this id and nothing else has intervened. */
-    private suspend fun reconnectWithBackoff(entry: Entry) {
+    private suspend fun reconnectWithBackoff(entry: Entry, firstDelayMs: Long = reconnectInitialDelayMs) {
         var delayMs = reconnectInitialDelayMs
+        var wait = firstDelayMs
         while (true) {
-            delay(delayMs)
+            entry.waitingToRetry = true
+            try {
+                delay(wait)
+            } finally {
+                entry.waitingToRetry = false
+            }
             if (entries[entry.id] !== entry) return // closed, or replaced by a manual reconnect
             if (entry.status != SessionStatus.RECONNECTING) return
             entry.connection.disconnect() // the old, dead connection - freshen up before retrying it
@@ -450,6 +502,7 @@ class SessionManager(
                 publish()
             }
             delayMs = (delayMs * 2).coerceAtMost(RECONNECT_MAX_DELAY_MS)
+            wait = delayMs
         }
     }
 
@@ -469,6 +522,7 @@ class SessionManager(
                         it.connectedAtElapsedRealtime,
                         it.spec.hostId,
                         it.status == SessionStatus.CONNECTED && it.agentKeys.isNotEmpty() && !it.agentRefused,
+                        if (it.status == SessionStatus.FAILED) it.connection.connectTrace else null,
                     )
                 }
     }

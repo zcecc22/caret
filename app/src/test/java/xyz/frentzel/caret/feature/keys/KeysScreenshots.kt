@@ -1,5 +1,10 @@
 package xyz.frentzel.caret.feature.keys
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import xyz.frentzel.caret.testing.openedScreenshot
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.runBlocking
@@ -75,4 +80,68 @@ class KeysScreenshots {
         type = CredentialType.PRIVATE_KEY.name, label = label, keystoreAlias = null, secretIv = null,
         secretCiphertext = null, passphraseIv = null, passphraseCiphertext = null, publicKeyText = publicKey, createdAt = 0,
     )
+
+    @Test
+    fun empty() {
+        val credentials = SqliteCredentialDao(db)
+        val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        compose.screenshot("keys-empty") {
+            KeysScreen(
+                onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+            )
+        }
+    }
+
+    /** The two sample keys, unused by any host, so "Remove unused keys" shows too. */
+    private fun withKeys(name: String, popup: Boolean = false, act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit) {
+        val credentials = SqliteCredentialDao(db)
+        runBlocking {
+            credentials.insert(key("Laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI"))
+        }
+        val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        compose.openedScreenshot(name, popup = popup, act = act) {
+            KeysScreen(
+                onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+            )
+        }
+    }
+
+    @Test
+    fun addMenu() = withKeys("keys-add-menu", popup = true) { onNodeWithContentDescription("Add key").performClick() }
+
+    @Test
+    fun generate() = withKeys("dialog-generate-key") {
+        onNodeWithContentDescription("Add key").performClick()
+        onNodeWithText("Generate a key").performClick()
+    }
+
+    @Test
+    fun import() = withKeys("dialog-import-key") {
+        onNodeWithContentDescription("Add key").performClick()
+        onNodeWithText("Import a key").performClick()
+    }
+
+    @Test
+    fun keyMenu() = withKeys("keys-key-menu", popup = true) { onNodeWithContentDescription("More for Laptop").performClick() }
+
+    @Test
+    fun rename() = withKeys("dialog-rename-key") {
+        onNodeWithContentDescription("More for Laptop").performClick()
+        onNodeWithText("Rename").performClick()
+    }
+
+    @Test
+    fun delete() = withKeys("dialog-delete-key") {
+        onNodeWithContentDescription("More for Laptop").performClick()
+        onNodeWithText("Delete").performClick()
+    }
+
+    @Test
+    fun removeUnused() = withKeys("dialog-remove-unused") {
+        waitUntil(5_000) { onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("More options").performClick()
+        onNodeWithText("Remove unused keys").performClick()
+    }
 }

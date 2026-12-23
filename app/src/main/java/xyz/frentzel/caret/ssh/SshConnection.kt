@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import android.os.SystemClock
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipData
@@ -49,6 +50,7 @@ private const val READ_BUFFER_SIZE = 4096
 private const val BELL_CHANNEL_ID = "bell"
 private const val BELL_NOTIFICATION_ID = 2
 private const val BELL_VIBRATION_MS = 150L
+private const val BELL_MIN_INTERVAL_MS = 1_000L
 
 /**
  * One SSH connection driving one [TerminalEmulator]. Owns the client and its shell plus the
@@ -62,7 +64,8 @@ private const val BELL_VIBRATION_MS = 150L
  *
  * [onDisconnected] fires once from the reader coroutine when the shell's input stream ends:
  * `clean = true` for a normal EOF, `clean = false` for an `IOException`, covering network loss and
- * the keepalive giving up. It is suppressed when [disconnect] came first.
+ * the keepalive giving up (no reply to SshTimings.keepAliveMaxMissed keepalives in a row). It is
+ * suppressed when [disconnect] came first.
  */
 open class SshConnection(
     private val scope: CoroutineScope,
@@ -251,6 +254,7 @@ open class SshConnection(
         agentKeys: List<AgentKey> = emptyList(),
     ) {
         cursorStyleOverride = cursorStyle
+        val tracer = ConnectTracer()
         withContext(Dispatchers.IO) {
             // Connect + authenticate is shared with RemoteExec's one-shot commands. Everything
             // below (PTY, shell, reader loop) is interactive-only.
@@ -267,8 +271,11 @@ open class SshConnection(
                     signOwner = this@SshConnection,
                     checkOpen = ::ensureOpen,
                     onHopClient = { diallingHops += it },
+                    tracer = tracer,
                 ).also { diallingHops.clear() }
             } catch (t: Throwable) {
+                tracer.fail(t)
+                connectTrace = tracer.snapshot()
                 // The chain tears down its own hops, but `ssh` is ours: after a rejected password or
                 // host key it is still connected, with a live transport and keepalive thread, until
                 // Retry or closing the tab got round to disconnect().
@@ -284,6 +291,7 @@ open class SshConnection(
                 ensureOpen()
                 val agent = if (agentKeys.isEmpty()) null else agentHandlerFor(agentKeys.toList(), host)
                 val newShell = ssh.openShell(PtySpec("xterm-256color", cols, rows), agent)
+                tracer.done(ConnectStep.SHELL)
                 shell = newShell
                 ensureOpen()
 
@@ -350,11 +358,19 @@ open class SshConnection(
                     }
                 }
             } catch (t: Throwable) {
+                tracer.fail(t)
+                connectTrace = tracer.snapshot()
                 disconnect()
                 throw t
             }
+            connectTrace = tracer.snapshot()
         }
     }
+
+    /** How far the last [connect] got, step by step: shown when it failed. */
+    @Volatile
+    var connectTrace: ConnectTrace? = null
+        private set
 
     // Set up before the shell opens: the backend may hand over a channel the moment the server
     // accepts the request. A disconnect() racing this is caught by connect()'s ensureOpen().
@@ -483,8 +499,13 @@ open class SshConnection(
         if (text.isNotEmpty() && ::emulator.isInitialized) emulator.paste(text)
     }
 
-    // A plain SharedPreferences read, so no dispatcher hop despite running on Main.
+    private val bellThrottle = BellThrottle(BELL_MIN_INTERVAL_MS)
+
+    // A plain SharedPreferences read, so no dispatcher hop despite running on Main. At most one
+    // bell a second: a burst of BELs (cat of a binary file, a failing loop) would otherwise vibrate
+    // or post a notification for every one.
     override fun onBell() {
+        if (!bellThrottle.allow(SystemClock.elapsedRealtime())) return
         when (BellPreferences.get(context)) {
             BellMode.SILENT -> {}
             BellMode.VIBRATE -> vibrateForBell()
@@ -568,6 +589,10 @@ open class SshConnection(
      * socket is never closed: the app drops the session from its UI while the server keeps the TCP
      * connection and its shell alive indefinitely.
      */
+    /** Whether the server still answers; see [SshClient.probe]. False once disconnected. */
+    internal open suspend fun probe(timeoutMs: Long): Boolean =
+        if (closing.get()) false else withContext(Dispatchers.IO) { ssh.probe(timeoutMs) }
+
     open fun disconnect() {
         closing.set(true)
         readerJob?.cancel()
@@ -605,4 +630,16 @@ internal fun bannerForTerminal(banner: String): String {
         .filter { it == '\n' || it == '\t' || !it.isISOControl() }
     if (text.isBlank()) return ""
     return text.removeSuffix("\n").replace("\n", "\r\n") + "\r\n"
+}
+
+/** Lets one event through per [minIntervalMs]; the rest of a burst is dropped. Not thread-safe. */
+internal class BellThrottle(private val minIntervalMs: Long) {
+    private var last: Long? = null
+
+    fun allow(now: Long): Boolean {
+        val previous = last
+        if (previous != null && now - previous < minIntervalMs) return false
+        last = now
+        return true
+    }
 }

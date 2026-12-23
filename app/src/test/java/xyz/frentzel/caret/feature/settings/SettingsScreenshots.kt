@@ -1,5 +1,10 @@
 package xyz.frentzel.caret.feature.settings
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import xyz.frentzel.caret.testing.openedScreenshot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.BeforeClass
@@ -55,4 +60,30 @@ class SettingsScreenshots {
 
     @Test
     fun licences() = compose.screenshot("settings-licences") { LicenseScreen(onBack = {}) }
+
+    @Test
+    fun knownHostsEmpty() {
+        val file = dir.newFile("known_hosts_empty")
+        compose.screenshot("settings-known-hosts-empty") { KnownHostsScreen(knownHostsFile = file, onBack = {}) }
+    }
+
+    @Test
+    fun terminalLower() = compose.screenshot("settings-terminal-lower", beforeCapture = {
+        compose.onNodeWithText("Bell").performScrollTo()
+    }) { TerminalSettingsScreen(onBack = {}) }
+
+    @Test
+    fun fontMenu() = compose.openedScreenshot("settings-font-menu", popup = true, act = {
+        onNodeWithText("Font family").performClick()
+    }) { TerminalSettingsScreen(onBack = {}) }
+
+    @Test
+    fun forgetHost() {
+        val file = dir.newFile("known_hosts").apply {
+            writeText("prod.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI\n")
+        }
+        compose.openedScreenshot("dialog-forget-host-key", act = {
+            onNodeWithContentDescription("Forget this key").performClick()
+        }) { KnownHostsScreen(knownHostsFile = file, onBack = {}) }
+    }
 }

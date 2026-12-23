@@ -22,7 +22,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -68,7 +69,7 @@ import xyz.frentzel.caret.feature.keys.keyDescription
 import xyz.frentzel.caret.feature.keys.rememberHardwareLevels
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.feature.home.nextGroupColor
-import xyz.frentzel.caret.feature.settings.SettingsRadioGroup
+import xyz.frentzel.caret.feature.settings.SettingsPicker
 import xyz.frentzel.caret.feature.settings.SettingsSectionHeader
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.AuthMethod
@@ -486,7 +487,7 @@ fun AddEditHostScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Failed to save host"
+                error = e.message ?: "Failed to save server"
             } finally {
                 saving = false
             }
@@ -546,16 +547,16 @@ fun AddEditHostScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard changes?") },
-            text = { Text("Your changes to this host haven't been saved.") },
+            text = { Text("Your changes to this server haven't been saved.") },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
+                TextButton(colors = destructiveButtonColors(), onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
     }
 
     ScreenScaffold(
-        title = if (existing == null) "Add host" else "Edit host",
+        title = if (existing == null) "Add server" else "Edit server",
         onBack = ::leave,
         modifier = modifier,
         // Save in the bar, always in reach on a long form; back is Cancel, with the unsaved-changes check.
@@ -583,6 +584,7 @@ fun AddEditHostScreen(
                 val group = groups.firstOrNull { it.id == groupId }
                 PickerRow(
                     title = "Group",
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     value = {
                         if (group == null) DimText("No group") else GroupChoice(group)
                     },
@@ -649,8 +651,9 @@ fun AddEditHostScreen(
                     )
                 }
                 Column {
-                    SettingsRadioGroup(
-                        label = null,
+                    SettingsPicker(
+                        title = "Sign in with",
+                        modifier = Modifier.padding(horizontal = 16.dp),
                         options = AuthKind.entries.filter {
                             it != AuthKind.STORED_KEY || storedKeysOrNull == null ||
                                     loginKeys.isNotEmpty() || authKind == AuthKind.STORED_KEY
@@ -765,6 +768,7 @@ fun AddEditHostScreen(
                     AuthKind.GENERATE_KEY -> {
                         PickerRow(
                             title = "Algorithm",
+                            modifier = Modifier.padding(horizontal = 16.dp),
                             value = { DimText(generateAlgorithm.label) },
                         ) { dismiss ->
                             GeneratedKeyAlgorithm.entries.forEach { algorithm ->
@@ -812,7 +816,7 @@ fun AddEditHostScreen(
 
                     AuthKind.KEYBOARD_INTERACTIVE ->
                         Text(
-                            "The server will prompt for whatever it needs (password, TOTP code, ...) when connecting.",
+                            "The server will prompt for whatever it needs (password, TOTP code, …) when connecting.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                 }
@@ -820,6 +824,7 @@ fun AddEditHostScreen(
                 if (authKind != AuthKind.KEYBOARD_INTERACTIVE && authKind != AuthKind.STORED_KEY) {
                     SettingsSwitch(
                         title = "Require biometric unlock",
+                        modifier = Modifier.padding(horizontal = 16.dp),
                         description =
                             if (keepExistingCredential) {
                                 "Enter the password or key again to change this."
@@ -902,10 +907,13 @@ fun AddEditHostScreen(
 
                 CollapsibleSection("Appearance") {
                     Text("Colour", style = MaterialTheme.typography.labelLarge)
+                    // Nine swatches: two even rows (5 + 4), not a row of seven and two stragglers.
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
+                        maxItemsInEachRow = 5,
                     ) {
                         ColorSwatch(
                             argb = null,
@@ -922,7 +930,7 @@ fun AddEditHostScreen(
                             )
                         }
                     }
-                    DimText("Marks this host in the list. Blank follows its group's colour.")
+                    DimText("Marks this server in the list. Blank follows its group's colour.")
                 }
 
                 if (existing != null) {
@@ -937,7 +945,7 @@ fun AddEditHostScreen(
                         )
                     }
                 } else {
-                    DimText("Key enrolment appears here once the host is saved.")
+                    DimText("Key enrolment appears here once the server is saved.")
                 }
 
             }

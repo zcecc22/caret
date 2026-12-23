@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.testing.testBackend
 import android.content.Context
 import xyz.frentzel.caret.core.db.dao.HostDao
@@ -120,13 +121,27 @@ private class FakeSshConnection(
         disconnectCalls++
     }
 
+    @Volatile
+    var probeResult = true
+
+    @Volatile
+    var probes = 0
+
+    override suspend fun probe(timeoutMs: Long): Boolean {
+        probes++
+        return probeResult
+    }
 }
 
 class SessionManagerTest {
 
     private val notices = CopyOnWriteArrayList<String>()
 
-    private fun newManager(tempDir: File, hostDao: EmptyHostDao = EmptyHostDao()): SessionManager {
+    private fun newManager(
+        tempDir: File,
+        hostDao: EmptyHostDao = EmptyHostDao(),
+        networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
+    ): SessionManager {
         val context = FakeContext(tempDir)
         return SessionManager(
             context,
@@ -135,6 +150,7 @@ class SessionManagerTest {
             KeyboardInteractiveGate(),
             NoopSessionAlerts(context, notices),
             testBackend,
+            networkMonitor,
         )
     }
 
@@ -647,6 +663,90 @@ class SessionManagerTest {
             "expected the second backoff gap (${secondGapMs}ms) to be roughly double the first (${firstGapMs}ms)",
             secondGapMs >= firstGapMs * 1.5,
         )
+    }
+
+    /** A manager whose connections are [FakeSshConnection]s, each connecting as soon as it is asked. */
+    private inner class Rig(tempDir: File, networkMonitor: NetworkMonitor = NetworkMonitor.NONE) {
+        val connections = CopyOnWriteArrayList<FakeSshConnection>()
+        @Volatile var connectOnce = true
+        val manager = newManager(tempDir, networkMonitor = networkMonitor).apply {
+            connectionFactory = { id ->
+                FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir))
+                    .also { if (connectOnce) it.connectGate.complete(Unit); connections += it }
+            }
+        }
+    }
+
+    @Test
+    fun networkChange_probesConnectedSessions_andADeadOneReconnects() {
+        val tempDir = createTempDir()
+        var onChange: () -> Unit = {}
+        val rig = Rig(tempDir, NetworkMonitor { callback -> onChange = callback; AutoCloseable {} })
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        val first = rig.connections.single()
+        first.probeResult = false
+        rig.connectOnce = false // the reconnect stays in flight, so RECONNECTING can be seen
+
+        onChange() // the monitor's callback, as the Android one calls it
+
+        waitUntil(message = "a dead connection was not dropped") { summaryOf(rig.manager, id).status == SessionStatus.RECONNECTING }
+        assertEquals(1, first.probes)
+        assertTrue("the dead connection was not closed", first.disconnectCalls >= 1)
+    }
+
+    @Test
+    fun networkChange_leavesAHealthySessionAlone() {
+        val rig = Rig(createTempDir())
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        rig.manager.onNetworkChanged()
+        waitUntil(message = "never probed") { rig.connections.single().probes == 1 }
+        Thread.sleep(100)
+        assertEquals(SessionStatus.CONNECTED, summaryOf(rig.manager, id).status)
+        assertEquals(1, rig.connections.size)
+        assertEquals(0, rig.connections.single().disconnectCalls)
+    }
+
+    @Test
+    fun networkChange_cutsAReconnectBackoffShort() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 60_000
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        assertEquals(SessionStatus.RECONNECTING, summaryOf(rig.manager, id).status)
+        Thread.sleep(100)
+        assertEquals("retried before the backoff", 1, rig.connections.size)
+
+        rig.manager.onNetworkChanged()
+
+        waitUntil(timeoutMs = 2_000, message = "the backoff was not cut short") {
+            summaryOf(rig.manager, id).status == SessionStatus.CONNECTED && rig.connections.size == 2
+        }
+    }
+
+    @Test
+    fun networkChange_leavesAFailedSessionForTheUser() {
+        val rig = Rig(createTempDir())
+        rig.manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(createTempDir())).also {
+                it.connectError = java.net.ConnectException("refused")
+                it.connectGate.complete(Unit)
+                rig.connections += it
+            }
+        }
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never failed") { summaryOf(rig.manager, id).status == SessionStatus.FAILED }
+        rig.manager.onNetworkChanged()
+        Thread.sleep(100)
+        assertEquals(SessionStatus.FAILED, summaryOf(rig.manager, id).status)
+        assertEquals(1, rig.connections.size)
+        assertEquals(0, rig.connections.single().probes)
     }
 }
 

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +47,7 @@ fun QuickConnectSavedHostDialog(
     AlertDialog(
         modifier = modifier,
         onDismissRequest = onCancel,
-        title = { Text(if (single != null) "Use saved host?" else "Several saved hosts match") },
+        title = { Text(if (single != null) "Use saved server?" else "Several saved hosts match") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MachineText(

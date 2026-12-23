@@ -91,23 +91,13 @@ fun HostTile(
                     onLongClickLabel = "Host options",
                 ),
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 HostBadge(displayName, accent)
                 Spacer(Modifier.weight(1f))
-                Box {
-                    IconButton(
-                        onClick = {
-                            menuPage = HostMenuPage.MAIN
-                            menuExpanded = true
-                        },
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_sym_more_vert),
-                            contentDescription = "More options for $displayName",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                // No ⋮ on every tile: long-press opens the menu (TalkBack offers it as "Host options").
+                // The empty box anchors the menu at the tile's top-right corner.
+                Box(Modifier.size(1.dp)) {
                     HostMenu(
                         expanded = menuExpanded,
                         page = menuPage,
@@ -188,7 +178,7 @@ private fun HostMenu(
                         }
                     },
                     trailingIcon = {
-                        if (target.current) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Current")
+                        if (target.current) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Current", tint = MaterialTheme.colorScheme.primary)
                     },
                     onClick = { onMoveTo(target) },
                 )

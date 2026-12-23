@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HostBadge(name: String, accent: Color?, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val colors = MaterialTheme.colorScheme
-    val fill = accent?.copy(alpha = 0.18f) ?: colors.surfaceContainerHigh
+    val fill = accent?.copy(alpha = 0.18f) ?: colors.surfaceContainerHighest
     val ink = accent ?: colors.onSurface
     Box(
         modifier = modifier

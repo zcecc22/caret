@@ -1,5 +1,13 @@
 package xyz.frentzel.caret.feature.host
 
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithText
+import xyz.frentzel.caret.testing.openedScreenshot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlinx.coroutines.runBlocking
+import xyz.frentzel.caret.testing.SampleData
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.After
@@ -61,5 +69,59 @@ class HostEditorScreenshots {
                 credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
             )
         }
+    }
+
+    @Test
+    fun existingHost() {
+        val app = RuntimeEnvironment.getApplication()
+        val credentials = SqliteCredentialDao(db)
+        val hosts = SqliteHostDao(db)
+        val saved = runBlocking {
+            val keyId = credentials.insert(SampleData.key(0, "Laptop", SampleData.ED25519))
+            val id = hosts.insert(SampleData.host(0, "Production", "prod.example.com", "deploy").copy(credentialId = keyId))
+            hosts.getById(id)!!
+        }
+        val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        val enrolment = KeyEnrolment(RemoteExec(app, testBackend, HostVerificationGate(), KeyboardInteractiveGate()))
+        compose.screenshot("host-editor-existing", beforeCapture = {
+            compose.onNodeWithContentDescription("Connection").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Appearance").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Connection").performScrollTo()
+        }) {
+            AddEditHostScreen(
+                existing = saved, hostDao = hosts, credentialVault = vault, keyFormats = testBackend.keyFormats,
+                credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
+            )
+        }
+    }
+
+    private fun newEditor(name: String, popup: Boolean = false, act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        val credentials = SqliteCredentialDao(db)
+        val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        val enrolment = KeyEnrolment(RemoteExec(app, testBackend, HostVerificationGate(), KeyboardInteractiveGate()))
+        compose.openedScreenshot(name, popup = popup, act = act) {
+            AddEditHostScreen(
+                existing = null, hostDao = SqliteHostDao(db), credentialVault = vault, keyFormats = testBackend.keyFormats,
+                credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
+            )
+        }
+    }
+
+    @Test
+    fun signInMenu() = newEditor("host-editor-sign-in-menu", popup = true) {
+        onNodeWithText("Sign in with").performScrollTo().performClick()
+    }
+
+    @Test
+    fun newGroup() = newEditor("dialog-new-group") {
+        onNodeWithText("Group").performScrollTo().performClick()
+        onNodeWithText("+ New group").performClick()
+    }
+
+    @Test
+    fun discard() = newEditor("dialog-discard-changes") {
+        onNodeWithText("Hostname").performTextInput("prod.example.com")
+        onNodeWithContentDescription("Back").performClick()
     }
 }

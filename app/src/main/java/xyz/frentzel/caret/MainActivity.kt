@@ -10,7 +10,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.TextButton
 import android.Manifest
 import android.content.Intent
@@ -427,7 +427,7 @@ class MainActivity : ComponentActivity() {
                             val name = host.label?.takeIf { it.isNotBlank() } ?: host.hostname
                             connectSavedResolved(
                                 host,
-                                notice = "No keys to forward for $name. Pick one in host settings."
+                                notice = "No keys to forward for $name. Pick one in the server's settings."
                                     .takeIf { host.agentForwarding },
                             )
                         } else {
@@ -532,7 +532,7 @@ class MainActivity : ComponentActivity() {
                             Log.w(TAG, "saving the quick-connect host failed", e)
                             reportError(
                                 "Connected, but the host and password could not be saved: ${e.message ?: "unknown error"}",
-                                title = "Couldn't save host",
+                                title = "Couldn't save server",
                             )
                         }
                     }
@@ -626,7 +626,7 @@ class MainActivity : ComponentActivity() {
                                             onDeleteHost = { host ->
                                                 scope.launch {
                                                     deleteHostWithCleanup(host, hostDao, credentialDao)
-                                                        ?.let { reportError(it, title = "Couldn't delete host") }
+                                                        ?.let { reportError(it, title = "Couldn't delete server") }
                                                 }
                                             },
                                             onDuplicateHost = { host ->
@@ -661,7 +661,6 @@ class MainActivity : ComponentActivity() {
                                             sessionManager = sessionManager,
                                             hosts = hosts,
                                             onNewSession = { goHome() },
-                                            onBack = { popBack() },
                                             initialSessionId = targetSessionId,
                                             modifier = Modifier.weight(1f),
                                         )

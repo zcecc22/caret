@@ -27,7 +27,7 @@ keys, certificates and agent forwarding done properly.
 ## Screenshots
 
 <p>
-  <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, session tabs above and the key row below">
+  <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, edge to edge, with the session pill and key row below">
   <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: search, open sessions with a live preview of each screen, and servers as tiles in groups">
   <img src="docs/screenshots/host-editor.png" width="200" alt="The host editor for a new server">
   <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
@@ -37,6 +37,32 @@ keys, certificates and agent forwarding done properly.
 Rendered by the app's own UI tests with sample servers and keys. The sessions are real SSH
 connections to Caret's test server, with scripted shell output. The key row sits above the
 system keyboard, which the tests can't draw.
+
+<!-- gallery:start -->
+<details>
+<summary>All screens (50)</summary>
+
+<table>
+<tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open sessions"><br><sub>Servers, with open sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers in groups"><br><sub>Servers in groups</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-search.png" width="240" alt="Search that also connects to user@host"><br><sub>Search that also connects to user@host</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/home-collapsed-group.png" width="240" alt="A collapsed group"><br><sub>A collapsed group</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-sort-menu.png" width="240" alt="Sorting servers"><br><sub>Sorting servers</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/home-host-menu.png" width="240" alt="A server’s menu (long-press)"><br><sub>A server’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-session-menu.png" width="240" alt="An open session’s menu (long-press)"><br><sub>An open session’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-group-menu.png" width="240" alt="A group’s menu"><br><sub>A group’s menu</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-edit-group.png" width="240" alt="Editing a group"><br><sub>Editing a group</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-group.png" width="240" alt="Deleting a group"><br><sub>Deleting a group</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-host.png" width="240" alt="Deleting a server"><br><sub>Deleting a server</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live session"><br><sub>A live session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the pill in the key row"><br><sub>Sessions, from the pill in the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-hardware-keyboard.png" width="240" alt="With a hardware keyboard"><br><sub>With a hardware keyboard</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-new-group.png" width="240" alt="A new group, from the editor"><br><sub>A new group, from the editor</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No keys yet"><br><sub>No keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a key"><br><sub>Adding a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a key"><br><sub>Generating a key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a key"><br><sub>Importing a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A key’s menu"><br><sub>A key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a key"><br><sub>Renaming a key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a key"><br><sub>Deleting a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing unused keys"><br><sub>Removing unused keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings"><br><sub>Settings</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-terminal.png" width="240" alt="Terminal settings"><br><sub>Terminal settings</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-terminal-lower.png" width="240" alt="Terminal settings: key row and bell"><br><sub>Terminal settings: key row and bell</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Trusted host keys"><br><sub>Trusted host keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted host keys yet"><br><sub>No trusted host keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a host key"><br><sub>Forgetting a host key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-licences.png" width="240" alt="Licences"><br><sub>Licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new host key"><br><sub>Trusting a new host key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed host key"><br><sub>A changed host key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-quick-connect-password.png" width="240" alt="Quick connect: password"><br><sub>Quick connect: password</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-quick-connect-saved.png" width="240" alt="Quick connect: a saved server matches"><br><sub>Quick connect: a saved server matches</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-agent-forwarding.png" width="240" alt="Agent forwarding"><br><sub>Agent forwarding</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security key: touch"><br><sub>Security key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security key: PIN"><br><sub>Security key: PIN</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a security key"><br><sub>Keys stored on a security key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+</table>
+</details>
+<!-- gallery:end -->
 
 ## Features
 
@@ -54,11 +80,15 @@ system keyboard, which the tests can't draw.
 - Key enrolment: generate a key, install it in the host's `authorized_keys`, replace the saved
   credential. The private key never leaves the device.
 - Dropped connections reconnect on their own, and stop retrying when the server refuses the login
-  or the host key changes. Caret opens a plain login shell: for a session that survives drops, run
+  or the host key changes. A connection that silently died (a NAT timeout, Wi-Fi to cellular) is
+  noticed within a minute by keepalives that expect an answer, and at once when the phone's
+  network changes. A failed connection shows which step failed: reaching the server, the secure
+  channel, the host key, signing in, or the shell. Caret opens a plain login shell: for a session that survives drops, run
   tmux or screen yourself, from your shell profile or `RemoteCommand` in `~/.ssh/config`.
 - One home screen: search that also connects to `user@host`, open sessions as live previews, and
   servers as tiles in groups. Keys and settings are a tap away; there is no tab bar.
-- A single key row: `ESC TAB S+TAB CTRL ALT PASTE ← → ↑ ↓` and a keyboard toggle.
+- No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
+  starts with a session pill that opens the open sessions, search, bell, logging and close.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
 
@@ -189,16 +219,19 @@ Caret also builds on:
   the platform's SQLite (with an integrity-checked schema), a hand-wired container, the platform
   `BiometricPrompt`, Material Symbols and an in-app log binding. Platform crypto providers come
   first, Bouncy Castle only for what the platform lacks.
-- **Reliability:** biometric prompts serialised (two quick confirmations no longer fail a
-  signature), jump hosts closed when a tab closes, refused reconnects stop retrying, and
-  end-to-end tests against an in-JVM server and the real OpenSSH `sshd`.
+- **Reliability:** dead connections noticed (both SSH libraries' default keepalive expects no
+  answer, so a silently dropped session stayed "connected" for many minutes), sessions probed when
+  the network changes, a 15 s connect timeout, biometric prompts serialised (two quick
+  confirmations no longer fail a signature), jump hosts closed when a tab closes, refused
+  reconnects stop retrying, and end-to-end tests against an in-JVM server, the real OpenSSH
+  `sshd` and a faulty network (silent drops, resets, unanswered connects).
 - **Terminal engine and build:** Termux's current engine taken unmodified as a pinned
   dependency instead of a frozen copy, and every dependency checked against a SHA-256 at build
   time.
 - **Design:** Selenized Dark throughout, a single key row, one terminal profile, a new icon.
 - **Removed:** scripts and automation, widgets and tiles, SFTP and the remote editor, port
   forwarding, the reachability probe, config import/export, the fold/split layout, themes, the
-tmux-backed resilient session (run tmux or screen on the server instead),
+  tmux-backed resilient session (run tmux or screen on the server instead),
   billing, and upstream's store and release tooling (replaced by a tag-driven GitHub release).
 
 ## Terminal engine

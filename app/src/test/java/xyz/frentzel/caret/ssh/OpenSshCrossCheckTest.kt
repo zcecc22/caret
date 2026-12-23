@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.withTimings
+import xyz.frentzel.caret.ssh.port.SshTimings
+import xyz.frentzel.caret.testing.FaultyLink
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import xyz.frentzel.caret.testing.EachBackend
@@ -36,6 +39,9 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
 
     @get:Rule
     val dir = TemporaryFolder()
+
+    @get:Rule
+    val link = FaultyLink { sshd.port }
 
     private val gate = HostVerificationGate()
     private val trust = HostKeyAnswerer(gate)
@@ -136,5 +142,45 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * OpenSSH answers `keepalive@openssh.com` with SSH_MSG_REQUEST_FAILURE. That answer must count
+     * as alive: a client that waited for a success would drop every healthy idle session.
+     */
+    @Test
+    fun `an idle session stays up, as sshd's failure reply to a keepalive counts as alive`() = runBlocking {
+        sshd.authorize(key.publicKeyLine)
+        val ends = CopyOnWriteArrayList<Boolean>()
+        val connection = SshConnection(scope, FakeContext(dir.root), backend.withTimings(FAST), { ends += it })
+        try {
+            connection.connect("127.0.0.1", sshd.port, sshd.user, auth, verifierIn(dir.root, gate), cols = 80, rows = 24)
+            val deadline = System.nanoTime() + 6_000_000_000
+            while (System.nanoTime() < deadline) {
+                check(ends.isEmpty()) { "a healthy idle session ended: $ends" }
+                Thread.sleep(20)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    @Test
+    fun `a path to sshd that silently stops carrying packets ends the session`() = runBlocking {
+        sshd.authorize(key.publicKeyLine)
+        val ends = CopyOnWriteArrayList<Boolean>()
+        val connection = SshConnection(scope, FakeContext(dir.root), backend.withTimings(FAST), { ends += it })
+        try {
+            connection.connect("127.0.0.1", link.port, sshd.user, auth, verifierIn(dir.root, gate), cols = 80, rows = 24)
+            link.mode = FaultyLink.Mode.BLACKHOLE
+            waitFor(timeoutMs = 10_000, message = "a dead path to sshd was never noticed") { ends.isNotEmpty() }
+            assertEquals(listOf(false), ends.toList())
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        val FAST = SshTimings(connectTimeoutMs = 2_000, keepAliveIntervalSec = 1, keepAliveMaxMissed = 3)
     }
 }

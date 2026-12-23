@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -60,6 +63,14 @@ fun ColorSwatch(argb: Int?, description: String, selected: Boolean, onClick: () 
                 "∅",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clearAndSetSemantics {},
+            )
+        } else if (selected) {
+            // A check as well as the ring: the ring alone is faint on the lighter swatches.
+            Icon(
+                painterResource(R.drawable.ic_sym_check),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.background,
+                modifier = Modifier.size(20.dp),
             )
         }
     }

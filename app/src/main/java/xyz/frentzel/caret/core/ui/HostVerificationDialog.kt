@@ -3,7 +3,7 @@ package xyz.frentzel.caret.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -107,13 +107,16 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
                 )
                 FingerprintBlock(request.fingerprint)
                 Text(
-                    "Only continue if you're sure this change is expected. Type $MISMATCH_CONFIRM_PHRASE to proceed:",
+                    "Only continue if you're sure this change is expected.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedTextField(
                     value = confirmText,
                     onValueChange = { confirmText = it },
                     modifier = Modifier.fillMaxWidth(),
+                    // Labelled, so the empty box says what it is for and why Connect anyway waits.
+                    label = { Text("Type $MISMATCH_CONFIRM_PHRASE") },
+                    supportingText = { Text("Connect anyway unlocks once this matches.") },
                     singleLine = true,
                 )
             }

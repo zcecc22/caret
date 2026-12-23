@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,7 +33,7 @@ import xyz.frentzel.caret.ui.design.MachineText
  * Quick connect's password prompt. Nothing is written to `hosts` on this path, so it offers the one
  * auth method that suits a fast unsaved connection.
  *
- * The checkbox reads "Save host and password" because both have to happen for an unsaved target: a
+ * The checkbox reads "Save server and password" because both have to happen for an unsaved target: a
  * credential belongs to a host row - and it starts off every time. One that stayed ticked would
  * turn "save this one" into "save everything I type".
  *
@@ -101,7 +101,7 @@ fun QuickConnectPasswordDialog(
                 ) {
                     Checkbox(checked = save, onCheckedChange = null)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Save host and password")
+                        Text("Save server and password")
                         Text(
                             "Adds this to your saved hosts.",
                             style = MaterialTheme.typography.bodySmall,

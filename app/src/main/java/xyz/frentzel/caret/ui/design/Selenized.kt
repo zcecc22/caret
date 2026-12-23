@@ -45,20 +45,23 @@ object Selenized {
 }
 
 /** Material 3 roles mapped onto Selenized Dark. */
+// One UI accent: bright violet, for buttons, links, switches, selection and latched keys. Plain
+// violet is 4.3:1 on bg_0, under WCAG's 4.5:1 for text; bright violet is 5.1:1 (AccentContrastTest).
+// Cyan and magenta stay in the terminal (ANSI) and the logo.
 val SelenizedColorScheme: ColorScheme = darkColorScheme(
-    primary = Selenized.cyan,
+    primary = Selenized.brViolet,
     onPrimary = Selenized.bg0,
     primaryContainer = Selenized.bg2,
-    onPrimaryContainer = Selenized.brCyan,
+    onPrimaryContainer = Selenized.brViolet,
     inversePrimary = Selenized.bg0,
     secondary = Selenized.blue,
     onSecondary = Selenized.bg0,
     secondaryContainer = Selenized.bg2,
     onSecondaryContainer = Selenized.fg1,
-    tertiary = Selenized.magenta,
+    tertiary = Selenized.brViolet,
     onTertiary = Selenized.bg0,
     tertiaryContainer = Selenized.bg2,
-    onTertiaryContainer = Selenized.brMagenta,
+    onTertiaryContainer = Selenized.brViolet,
     error = Selenized.red,
     onError = Selenized.bg0,
     errorContainer = Selenized.bg2,
@@ -80,6 +83,7 @@ val SelenizedColorScheme: ColorScheme = darkColorScheme(
     surfaceContainerLowest = Selenized.bg0,
     surfaceContainerLow = Selenized.bg1,
     surfaceContainer = Selenized.bg1,
-    surfaceContainerHigh = Selenized.bg2,
+    // Dialogs sit on bg_1: on bg_2 even body text (fg_0) is under 4:1. bg_2 is for caps and wells.
+    surfaceContainerHigh = Selenized.bg1,
     surfaceContainerHighest = Selenized.bg2,
 )

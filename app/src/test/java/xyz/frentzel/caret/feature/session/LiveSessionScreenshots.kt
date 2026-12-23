@@ -1,5 +1,18 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.testing.saveDialog
+import xyz.frentzel.caret.ui.design.CaretTheme
+import android.content.res.Configuration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.Dispatchers
@@ -97,34 +110,120 @@ class LiveSessionScreenshots {
         trust.close()
     }
 
-    @Test
-    fun terminal() {
+    private val hosts = listOf(host(1, "Production"), host(2, "Raspberry Pi"))
+
+    /** Two connected sessions, Production selected; returns Production's id. */
+    private fun twoSessions(): Long {
         // What CaretApplication does at startup: new emulators take the Selenized palette.
         TerminalScheme.applyAsDefault()
         server.passwords["alice"] = "hunter2"
         val login = AuthMethod.Password("hunter2")
         val prod = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", login, hostId = 1))
         val pi = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", login, hostId = 2))
-        // The screen starts only the tab it shows; the other is started here, as switching to it would.
-        manager.beginConnectIfNeeded(prod, 48, 30, 8, 16)
-        waitFor(message = "the first session never connected") { status(prod) == SessionStatus.CONNECTED }
+        // The screen starts only the tab it shows, at its measured size; the background one is
+        // started here, as switching to it would. Pi's shell is the server's first, Production's second.
         manager.beginConnectIfNeeded(pi, 48, 30, 8, 16)
-        waitFor(message = "the second session never connected") { status(pi) == SessionStatus.CONNECTED }
-        val hosts = listOf(host(1, "Production"), host(2, "Raspberry Pi"))
+        waitFor(message = "the background session never connected") { status(pi) == SessionStatus.CONNECTED }
+        server.awaitShell(0)
+        return prod
+    }
 
-        compose.screenshot(
-            "terminal-session",
-            beforeCapture = {
-                // The selected session is the first opened, so its shell is the first one the server started.
-                server.awaitShell(0).send("\u001b[2J\u001b[H$OUTPUT")
-                val emulator = manager.summaries.value.first { it.id == prod }.connection!!.emulator
-                waitFor(message = "output never reached the screen") {
-                    runBlocking(Dispatchers.Main) { emulator.screen.transcriptText.contains("403") }
-                }
-            },
-        ) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, onBack = {}, hosts = hosts, initialSessionId = prod)
+    /** Sends [text] to Production's shell (the second the server started) and waits until [marker] shows. */
+    private fun print(prod: Long, text: String, marker: String) {
+        waitFor(message = "the shown session never connected") { status(prod) == SessionStatus.CONNECTED }
+        server.awaitShell(1).send(text)
+        val emulator = manager.summaries.value.first { it.id == prod }.connection!!.emulator
+        waitFor(message = "output never reached the screen") {
+            runBlocking(Dispatchers.Main) { emulator.screen.transcriptText.contains(marker) }
         }
+    }
+
+    private fun shot(name: String, prod: Long, beforeCapture: () -> Unit) =
+        compose.screenshot(name, beforeCapture = beforeCapture) {
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+        }
+
+    @Test
+    fun terminal() {
+        val prod = twoSessions()
+        shot("terminal-session", prod) { print(prod, "\u001b[2J\u001b[H$OUTPUT", "403") }
+    }
+
+    @Test
+    fun search() {
+        val prod = twoSessions()
+        shot("terminal-search", prod) {
+            print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")
+            openSearch()
+            compose.onNodeWithContentDescription("Search scrollback").performTextInput("GET")
+        }
+    }
+
+    @Test
+    fun scrolledBack() {
+        val prod = twoSessions()
+        shot("terminal-scrolled-back", prod) {
+            val log = (1..120).joinToString("\r\n") { "line $it of the build log: compiling module $it" }
+            print(prod, "$log\r\n$PROMPT", "line 120 ")
+            compose.onRoot().performTouchInput { swipeDown(startY = centerY - 400f, endY = centerY + 400f, durationMillis = 800) }
+        }
+    }
+
+    @Test
+    fun hardwareKeyboard() {
+        SessionLayoutPreferences.setHideKeyBarWithKeyboard(RuntimeEnvironment.getApplication(), true)
+        val prod = twoSessions()
+        compose.screenshot("terminal-hardware-keyboard", beforeCapture = { print(prod, "\u001b[2J\u001b[H$OUTPUT", "403") }) {
+            // A phone with a keyboard attached. Robolectric's qualifiers can't set hardKeyboardHidden.
+            val attached = Configuration(LocalConfiguration.current).apply {
+                keyboard = Configuration.KEYBOARD_QWERTY
+                hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
+            }
+            CompositionLocalProvider(LocalConfiguration provides attached) {
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+            }
+        }
+    }
+
+    @Test
+    fun failed() {
+        TerminalScheme.applyAsDefault()
+        // A port nobody listens on: the connection is refused at once.
+        val closed = java.net.ServerSocket(0).use { it.localPort }
+        val id = manager.openSession(
+            ConnectionSpec("127.0.0.1", closed, "alice", AuthMethod.Password("hunter2"), hostId = 1),
+        )
+        compose.screenshot("terminal-failed", beforeCapture = {
+            waitFor(message = "the session never failed") { status(id) == SessionStatus.FAILED }
+        }) {
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = id)
+        }
+    }
+
+    /** Opens the session sheet from the pill in the key row. */
+    private fun openSheet() {
+        compose.onNodeWithContentDescription("Production, live, 2 sessions").performClick()
+        compose.waitForIdle()
+    }
+
+    /** Opens scrollback search the way a user does: pill, then Search. */
+    private fun openSearch() {
+        openSheet()
+        compose.onNodeWithText("Search").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun sessionSheet() {
+        val prod = twoSessions()
+        compose.setContent {
+            CaretTheme {
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+            }
+        }
+        print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")
+        openSheet()
+        compose.saveDialog("terminal-session-sheet", cropToSheet = true)
     }
 
     private fun status(id: Long) = manager.summaries.value.first { it.id == id }.status

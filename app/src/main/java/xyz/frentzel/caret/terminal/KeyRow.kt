@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -41,9 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
 
 /**
  * The single key row under the terminal: [RowKey] in order, then a keyboard toggle pinned at the
@@ -68,6 +65,7 @@ fun KeyRow(
     keyboardVisible: Boolean,
     onKeyboardToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
     Row(
@@ -77,6 +75,10 @@ fun KeyRow(
             .background(MaterialTheme.colorScheme.surfaceContainer),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            // Fixed like the toggle: the session pill never scrolls away with the keys.
+            Box(Modifier.fillMaxHeight().padding(start = KeyStripPadding, top = 5.dp, bottom = 5.dp)) { leading() }
+        }
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
             val keys = RowKey.entries
             val cellWidth = maxOf(MinCellWidth, (maxWidth - KeyStripPadding * 2) / keys.size)
@@ -159,10 +161,10 @@ private fun KeyCell(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
-            // A rounded cap on the strip; a latched modifier is tinted magenta, the brand accent.
-            .padding(horizontal = 1.5.dp, vertical = 5.dp)
+            // A rounded cap on the strip; a latched modifier is tinted in the accent.
+            .padding(horizontal = 1.dp, vertical = 5.dp)
             .clip(KeyShape)
-            .background(if (active) colors.tertiary.copy(alpha = 0.22f) else colors.surfaceContainerHigh)
+            .background(if (active) colors.tertiary.copy(alpha = 0.22f) else colors.surfaceContainerHighest)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
@@ -171,7 +173,14 @@ private fun KeyCell(
                 if (repeatedThisPress[0]) {
                     repeatedThisPress[0] = false
                 } else {
-                    haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    // A latching key (^ ⌥) says which way it went, so an armed Ctrl can be felt.
+                    haptics.performHapticFeedback(
+                        when (latched) {
+                            null -> HapticFeedbackType.KeyboardTap
+                            true -> HapticFeedbackType.ToggleOff
+                            false -> HapticFeedbackType.ToggleOn
+                        },
+                    )
                     onTap()
                 }
             }
@@ -181,15 +190,30 @@ private fun KeyCell(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = key.label,
-            // 11sp and no tracking: on a phone a cell is ~36dp, and PASTE has to fit inside its cap.
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp),
-            fontFamily = ChromeMonoFontFamily,
-            color = if (active) colors.tertiary else colors.onSurface,
-            maxLines = 1,
+        Icon(
+            painterResource(key.icon()),
+            contentDescription = null,
+            tint = if (active) colors.tertiary else colors.onSurface,
+            modifier = Modifier.size(KeyIconSize),
         )
     }
+}
+
+/**
+ * Every key is a vector icon, so all draw at one size and weight on any phone: text glyphs like ⇥
+ * fall back to whatever font has them and come out small. Material Symbols, plus Caret's own ⎋.
+ */
+private fun RowKey.icon(): Int = when (this) {
+    RowKey.ESC -> R.drawable.ic_key_escape
+    RowKey.TAB -> R.drawable.ic_sym_keyboard_tab
+    RowKey.SHIFT_TAB -> R.drawable.ic_sym_keyboard_tab_rtl
+    RowKey.CTRL -> R.drawable.ic_sym_keyboard_control_key
+    RowKey.ALT -> R.drawable.ic_sym_keyboard_option_key
+    RowKey.PASTE -> R.drawable.ic_sym_content_paste
+    RowKey.LEFT -> R.drawable.ic_sym_key_left
+    RowKey.RIGHT -> R.drawable.ic_sym_key_right
+    RowKey.UP -> R.drawable.ic_sym_key_up
+    RowKey.DOWN -> R.drawable.ic_sym_key_down
 }
 
 /**
@@ -218,15 +242,18 @@ private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
 /** The toggle on its own, floating over the terminal while a physical keyboard hides the row. */
 @Composable
 fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        KeyboardToggle(visible = visible, onClick = onClick, modifier = Modifier.size(ToggleWidth))
+    Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        KeyboardToggle(visible = visible, onClick = onClick, modifier = Modifier.size(FloatingToggleSize))
     }
 }
 
 private val RowHeight = 44.dp
 private val KeyStripPadding = 4.dp
 private val KeyShape = RoundedCornerShape(8.dp)
-private val MinCellWidth = 40.dp
-private val ToggleWidth = 48.dp
+// Ten cells, the session pill and the toggle fit a 412dp phone; narrower screens scroll the strip.
+private val MinCellWidth = 30.dp
+private val KeyIconSize = 18.dp
+private val ToggleWidth = 40.dp
+private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
 private val DividerWidth = 1.dp

@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ui.design
 
+import xyz.frentzel.caret.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import android.os.SystemClock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -128,9 +131,17 @@ fun LiveSessionCard(
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (ended) {
-                DropdownMenuItem(text = { Text("Reconnect") }, onClick = { menuOpen = false; onReconnect() })
+                DropdownMenuItem(
+                    text = { Text("Reconnect") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_login), contentDescription = null) },
+                    onClick = { menuOpen = false; onReconnect() },
+                )
             }
-            DropdownMenuItem(text = { Text("Close") }, onClick = { menuOpen = false; onClose() })
+            DropdownMenuItem(
+                text = { Text("Close") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_close), contentDescription = null) },
+                onClick = { menuOpen = false; onClose() },
+            )
         }
     }
 }
@@ -169,7 +180,7 @@ internal fun previewLines(rows: List<String>, max: Int = SESSION_PREVIEW_LINES):
  * hours. SessionManager owns the origin, and its lifetime is the session's.
  */
 @Composable
-private fun rememberUptimeText(status: SessionStatus, connectedAt: Long?): String? {
+internal fun rememberUptimeText(status: SessionStatus, connectedAt: Long?): String? {
     if (status != SessionStatus.CONNECTED || connectedAt == null) return null
 
     var nowMillis by remember(connectedAt) { mutableLongStateOf(SystemClock.elapsedRealtime()) }

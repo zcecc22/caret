@@ -35,8 +35,7 @@ import org.apache.sshd.core.CoreModuleProperties
 import org.apache.sshd.server.channel.AbstractServerChannel
 import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import xyz.frentzel.caret.ssh.port.KEEPALIVE_INTERVAL_SECONDS
-import xyz.frentzel.caret.ssh.port.KEX_TIMEOUT_MS
+import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.PtySpec
@@ -79,7 +78,7 @@ private const val MINA_NO_MORE_METHODS = "No more authentication methods availab
  * certificates) sign for it.
  */
 internal object MinaBackend : SshBackend {
-    override fun newClient(): SshClient = MinaClient()
+    override fun newClient(timings: SshTimings): SshClient = MinaClient(timings)
 
     override val keyFormats: KeyFormats = MinaKeyFormats
 }
@@ -88,7 +87,7 @@ internal fun PublicKey.sshBlob(): ByteArray = ByteArrayBuffer().also { it.putRaw
 
 internal fun SshPublicKey.toMina(): PublicKey = ByteArrayBuffer(blob).rawPublicKey
 
-private class MinaClient : SshClient {
+private class MinaClient(private val timings: SshTimings) : SshClient {
     @Volatile private var signer: SshSigner? = null
     @Volatile private var prompter: Prompter? = null
     @Volatile private var agentHandler: AgentHandler? = null
@@ -105,7 +104,13 @@ private class MinaClient : SshClient {
         keyIdentityProvider = KeyIdentityProvider.EMPTY_KEYS_PROVIDER
         hostConfigEntryResolver = HostConfigEntryResolver.EMPTY
         serverKeyVerifier = org.apache.sshd.client.keyverifier.ServerKeyVerifier { _, _, key -> verifyHostKey(key) }
-        CoreModuleProperties.HEARTBEAT_INTERVAL.set(this, Duration.ofSeconds(KEEPALIVE_INTERVAL_SECONDS.toLong()))
+        CoreModuleProperties.HEARTBEAT_INTERVAL.set(this, Duration.ofSeconds(timings.keepAliveIntervalSec.toLong()))
+        // A keepalive that expects a reply, as SshClient requires: MINA's default heartbeat is an
+        // SSH_MSG_IGNORE that never notices a dead path. The reply wait is one interval, and the
+        // session closes after keepAliveMaxMissed unanswered requests.
+        CoreModuleProperties.HEARTBEAT_REQUEST.set(this, "keepalive@openssh.com")
+        CoreModuleProperties.HEARTBEAT_REPLY_WAIT.set(this, Duration.ofSeconds(timings.keepAliveIntervalSec.toLong()))
+        CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(this, timings.keepAliveMaxMissed)
         agentFactory = SignerAgentFactory()
         userInteraction = Interaction()
         start()
@@ -138,11 +143,38 @@ private class MinaClient : SshClient {
         checkedHost = host
         checkedPort = port
         // MINA wants the username now; it is replaced before each login.
-        val s = client.connect("caret", dialHost, dialPort).verify(TIMEOUT_MS).session
+        // MINA's own timeout says only "Failed to get operation result": give the port the
+        // SocketTimeoutException a plain socket throws, as sshj does.
+        val s = try {
+            client.connect("caret", dialHost, dialPort).verify(timings.connectTimeoutMs.toLong()).session
+        } catch (e: java.nio.channels.UnresolvedAddressException) {
+            // NIO's word for a name that doesn't resolve; the port speaks a plain socket's.
+            throw java.net.UnknownHostException(dialHost).apply { initCause(e) }
+        } catch (e: org.apache.sshd.common.SshException) {
+            if (generateSequence<Throwable>(e) { it.cause }.any { it is java.nio.channels.UnresolvedAddressException }) {
+                throw java.net.UnknownHostException(dialHost).apply { initCause(e) }
+            }
+            if (e.cause == null || e.cause is java.util.concurrent.TimeoutException || e.message?.contains("Failed to get operation result") == true) {
+                throw java.net.SocketTimeoutException("connect to $dialHost:$dialPort timed out").apply { initCause(e) }
+            }
+            throw e
+        }
         session = s
-        val events = s.waitFor(EnumSet.of(ClientSession.ClientSessionEvent.WAIT_AUTH, ClientSession.ClientSessionEvent.CLOSED), KEX_TIMEOUT_MS.toLong())
+        val events = s.waitFor(EnumSet.of(ClientSession.ClientSessionEvent.WAIT_AUTH, ClientSession.ClientSessionEvent.CLOSED), timings.kexTimeoutMs.toLong())
         if (hostKeyRefused) throw SshHostKeyRejected("Host key not accepted for $host:$port", null)
         if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events) throw IOException("Key exchange with $host:$port failed: $events")
+    }
+
+    override fun probe(timeoutMs: Long): Boolean {
+        val s = session?.takeIf { it.isOpen } ?: return false
+        // request() returns null for a failure reply, which is still an answer; it throws when
+        // nothing came back in time or the session closed.
+        // The buffer is the whole message: MINA writes neither the name nor want-reply itself.
+        val request = s.createBuffer(org.apache.sshd.common.SshConstants.SSH_MSG_GLOBAL_REQUEST).apply {
+            putString("keepalive@openssh.com")
+            putBoolean(true)
+        }
+        return runCatching { s.request("keepalive@openssh.com", request, timeoutMs); true }.getOrDefault(false)
     }
 
     override fun authPassword(username: String, password: String) =

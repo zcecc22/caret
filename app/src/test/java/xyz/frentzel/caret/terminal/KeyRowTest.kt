@@ -1,0 +1,110 @@
+package xyz.frentzel.caret.terminal
+
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import android.app.Application
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import xyz.frentzel.caret.feature.session.SessionItem
+import xyz.frentzel.caret.feature.session.SessionPill
+import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.ui.design.CaretTheme
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = PHONE)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class KeyRowTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val pressed = mutableListOf<String>()
+
+    private fun row() = compose.setContent {
+        CaretTheme {
+            KeyRow(
+                ctrlLatched = false, altLatched = false,
+                onCtrlToggle = { pressed += "ctrl" }, onAltToggle = { pressed += "alt" },
+                onSpecialKey = { code, mods -> pressed += "$code/$mods" }, onPaste = { pressed += "paste" },
+                keyboardVisible = false, onKeyboardToggle = {},
+                // The real pill, with two sessions open: the widest it gets for a two-letter name.
+                leading = { SessionPill(SessionItem(1, "Production", SessionStatus.CONNECTED), count = 2, onClick = {}) },
+            )
+        }
+    }
+
+    @Test
+    fun everyKeyFitsAPhoneWithoutScrolling() {
+        row()
+        val width = compose.onRoot().getBoundsInRoot().right
+        RowKey.entries.forEach { key ->
+            val node = compose.onNodeWithContentDescription(key.description).assertIsDisplayed()
+            assertTrue("${key.name} is cut off", node.getBoundsInRoot().right <= width - 40.dp)
+        }
+    }
+
+    @Test
+    fun keysSendWhatTheyDidBefore() {
+        row()
+        RowKey.entries.forEach { compose.onNodeWithContentDescription(it.description).performClick() }
+        val expected = RowKey.entries.map {
+            when (val a = it.action) {
+                is RowKeyAction.Special -> "${a.keyCode}/${a.extraModifiers}"
+                RowKeyAction.CtrlLatch -> "ctrl"
+                RowKeyAction.AltLatch -> "alt"
+                RowKeyAction.Paste -> "paste"
+            }
+        }
+        assertEquals(expected, pressed)
+    }
+
+    @Test
+    fun latchingKeysSayWhichWayTheyWent() {
+        val felt = mutableListOf<HapticFeedbackType>()
+        val recorder = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                felt += hapticFeedbackType
+            }
+        }
+        compose.setContent {
+            CaretTheme {
+                var ctrl by remember { mutableStateOf(false) }
+                CompositionLocalProvider(LocalHapticFeedback provides recorder) {
+                    KeyRow(
+                        ctrlLatched = ctrl, altLatched = false,
+                        onCtrlToggle = { ctrl = !ctrl }, onAltToggle = {},
+                        onSpecialKey = { _, _ -> }, onPaste = {},
+                        keyboardVisible = false, onKeyboardToggle = {},
+                    )
+                }
+            }
+        }
+        val ctrlKey = compose.onNodeWithContentDescription(RowKey.CTRL.description)
+        ctrlKey.performClick()
+        ctrlKey.performClick()
+        compose.onNodeWithContentDescription(RowKey.TAB.description).performClick()
+        assertEquals(
+            listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff, HapticFeedbackType.KeyboardTap),
+            felt,
+        )
+    }
+}

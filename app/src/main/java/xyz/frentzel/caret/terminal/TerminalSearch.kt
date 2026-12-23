@@ -3,10 +3,11 @@ package xyz.frentzel.caret.terminal
 import com.termux.terminal.TerminalEmulator
 
 /**
- * [row] indexes into the row list passed to [findMatches]. No column: nothing reads one yet, since
- * jumping to a match only needs the row - add one back when highlighting a match needs it.
+ * [row] indexes into the row list passed to [findMatches]; [col] and [length] are in characters of
+ * that row, which are cells for everything but wide (CJK, emoji) characters, so a highlight after
+ * one on the same row sits a cell early.
  */
-data class TerminalMatch(val row: Int)
+data class TerminalMatch(val row: Int, val col: Int = 0, val length: Int = 0)
 
 /**
  * Case-insensitive substring search, one [TerminalMatch] per occurrence rather than per row, so two
@@ -23,7 +24,7 @@ fun findMatches(rows: List<String>, query: String): List<TerminalMatch> {
         while (true) {
             val idx = haystack.indexOf(needle, from)
             if (idx == -1) break
-            matches += TerminalMatch(row)
+            matches += TerminalMatch(row, idx, needle.length)
             from = idx + 1
         }
     }

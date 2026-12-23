@@ -136,11 +136,11 @@ private fun ed25519RawKeyMaterial(keyPair: KeyPair): Pair<ByteArray, ByteArray> 
     val x509 = keyPair.public.encoded
     require(pkcs8.size >= ED25519_PKCS8_SEED_OFFSET + ED25519_KEY_LENGTH &&
             pkcs8.copyOfRange(ED25519_PKCS8_OID_OFFSET, ED25519_PKCS8_SEED_OFFSET).contentEquals(ED25519_PKCS8_OID_TO_SEED)) {
-        "Unexpected Ed25519 private key encoding"
+        "Unexpected Ed25519 Private Key encoding"
     }
     require(x509.size == ED25519_X509_PREFIX.size + ED25519_KEY_LENGTH &&
             x509.copyOfRange(0, ED25519_X509_PREFIX.size).contentEquals(ED25519_X509_PREFIX)) {
-        "Unexpected Ed25519 public key encoding"
+        "Unexpected Ed25519 Public Key encoding"
     }
     val seed = pkcs8.copyOfRange(ED25519_PKCS8_SEED_OFFSET, ED25519_PKCS8_SEED_OFFSET + ED25519_KEY_LENGTH)
     return seed to x509.copyOfRange(ED25519_X509_PREFIX.size, x509.size)

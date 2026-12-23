@@ -304,7 +304,7 @@ fun AddEditHostScreen(
                         if (matches || parsesAsCertificate(text)) {
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
                         } else {
-                            certificateError = "Not an OpenSSH certificate"
+                            certificateError = "Not an OpenSSH Certificate"
                         }
                     }
 
@@ -325,13 +325,13 @@ fun AddEditHostScreen(
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
                         } else if (parsesAsCertificate(text)) {
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
-                            certificateNote = "Could not confirm this certificate matches the stored key - the match is checked at connect."
+                            certificateNote = "Could not confirm this Certificate matches the stored key: the match is checked at connect."
                         } else {
-                            certificateError = "Not an OpenSSH certificate"
+                            certificateError = "Not an OpenSSH Certificate"
                         }
                     }
 
-                    else -> certificateError = "Load the private key first."
+                    else -> certificateError = "Load the Private Key first."
                 }
             }
         }
@@ -368,7 +368,7 @@ fun AddEditHostScreen(
             Text("Certificate cleared: it belonged to the previous key.", style = MaterialTheme.typography.bodySmall)
         }
         if (importedCertificate != null) {
-            Text("Certificate loaded - offered instead of the bare key.", style = MaterialTheme.typography.bodySmall)
+            Text("Certificate loaded, offered instead of the bare key.", style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -696,7 +696,7 @@ fun AddEditHostScreen(
                         loginKeys.firstOrNull { it.id == storedKeyId }?.let { key ->
                             if (key.type == CredentialType.PRIVATE_KEY.name) {
                                 CertificateControls(key.publicKeyText)
-                                DimText("A certificate belongs to the key, so this applies to every host that uses it.")
+                                DimText("A Certificate belongs to the key, so this applies to every host that uses it.")
                             }
                         }
                     }
@@ -728,7 +728,7 @@ fun AddEditHostScreen(
                         OutlinedTextField(
                             value = importedPem,
                             onValueChange = { setImportedPem(it) },
-                            label = { Text("Or paste private key") },
+                            label = { Text("Or paste Private Key") },
                             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
@@ -796,7 +796,7 @@ fun AddEditHostScreen(
                         ) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
                         generatedKey?.let { key ->
                             Text(
-                                "Next, add this public key to ~/.ssh/authorized_keys on the server, then save:",
+                                "Next, add this Public Key to ~/.ssh/authorized_keys on the server, then save:",
                                 style = MaterialTheme.typography.bodySmall
                             )
                             MachineText(key.publicKeyLine, style = MaterialTheme.typography.bodySmall)
@@ -804,12 +804,12 @@ fun AddEditHostScreen(
                                 scope.launch {
                                     clipboard.setClipEntry(
                                         ClipEntry(
-                                            ClipData.newPlainText("public key", key.publicKeyLine)
+                                            ClipData.newPlainText("Public Key", key.publicKeyLine)
                                         )
                                     )
                                 }
                             }) {
-                                Text("Copy public key")
+                                Text("Copy Public Key")
                             }
                         }
                     }
@@ -823,7 +823,7 @@ fun AddEditHostScreen(
 
                 if (authKind != AuthKind.KEYBOARD_INTERACTIVE && authKind != AuthKind.STORED_KEY) {
                     SettingsSwitch(
-                        title = "Require biometric unlock",
+                        title = "Require Biometric Unlock",
                         modifier = Modifier.padding(horizontal = 16.dp),
                         description =
                             if (keepExistingCredential) {
@@ -844,7 +844,7 @@ fun AddEditHostScreen(
                     // rule out.
                     val jumpHost = allHosts.firstOrNull { it.id == proxyJumpHostId }
                     PickerRow(
-                        title = "Proxy jump (ProxyJump)",
+                        title = "Jump Host (ProxyJump)",
                         value = {
                             if (jumpHost == null) DimText("Connect directly") else HostChoice(jumpHost)
                         },
@@ -861,16 +861,16 @@ fun AddEditHostScreen(
                         }
                     }
                     Text(
-                        "Connects through another saved host acting as a bastion. Jump settings chain, so " +
-                                "several hops can be reached this way.",
+                        "Connects through another saved server first. If that server has its own jump " +
+                                "server, the hops chain.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     SettingsSwitch(
-                        title = "Agent forwarding",
+                        title = "Agent Forwarding",
                         description = "You confirm each key when you press Connect, and they stay forwarded " +
-                                "until you close the tab. Anything on the host running as you, and root, can " +
+                                "until you close the session. Anything on the host running as you, and root, can " +
                                 "use them while you're connected.",
                         checked = agentForwarding,
                         onCheckedChange = { agentForwarding = it },
@@ -934,7 +934,7 @@ fun AddEditHostScreen(
                 }
 
                 if (existing != null) {
-                    CollapsibleSection("Key enrolment") {
+                    CollapsibleSection("Key Enrolment") {
                         KeyEnrolmentSection(
                             host = existing,
                             credentialVault = credentialVault,
@@ -945,7 +945,7 @@ fun AddEditHostScreen(
                         )
                     }
                 } else {
-                    DimText("Key enrolment appears here once the server is saved.")
+                    DimText("Key Enrolment appears here once the server is saved.")
                 }
 
             }
@@ -1034,9 +1034,9 @@ private fun HostChoice(host: HostEntity) {
 private fun AuthKind.label(): String =
     when (this) {
         AuthKind.PASSWORD -> "Password"
-        AuthKind.STORED_KEY -> "Stored key"
-        AuthKind.IMPORT_KEY -> "Import key"
-        AuthKind.GENERATE_KEY -> "Generate key"
+        AuthKind.STORED_KEY -> "Saved key"
+        AuthKind.IMPORT_KEY -> "Import a key"
+        AuthKind.GENERATE_KEY -> "Generate a key"
         AuthKind.KEYBOARD_INTERACTIVE -> "Keyboard-interactive"
     }
 

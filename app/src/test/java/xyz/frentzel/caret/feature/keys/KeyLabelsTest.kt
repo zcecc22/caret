@@ -21,7 +21,7 @@ class KeyLabelsTest {
     @Test
     fun hardwareKeyShowsItsSecurityLevel() {
         assertEquals("ECDSA · StrongBox", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to HardwareKeyLevel.STRONGBOX)))
-        assertEquals("ECDSA · Secure hardware", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to HardwareKeyLevel.SECURE_HARDWARE)))
+        assertEquals("ECDSA · Secure Hardware", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to HardwareKeyLevel.SECURE_HARDWARE)))
     }
 
     @Test

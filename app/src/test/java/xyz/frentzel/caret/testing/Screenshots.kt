@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.testing
 
+import androidx.compose.ui.test.printToString
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,14 +32,38 @@ fun ComposeContentTestRule.screenshot(
 ) {
     assumeScreenshots()
     // On a Surface, as in the app, so text and icons get the theme's content colour.
-    setContent { CaretTheme { Surface(color = MaterialTheme.colorScheme.background, content = content) } }
+    var view: android.view.View? = null
+    setContent {
+        view = androidx.compose.ui.platform.LocalView.current
+        CaretTheme { Surface(color = MaterialTheme.colorScheme.background, content = content) }
+    }
     waitForIdle()
     beforeCapture()
     waitForIdle()
     val dir = File(System.getProperty("caret.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
-    val bitmap = onRoot().captureToImage().asAndroidBitmap()
+    val bitmap = captureDrawn(name) { view?.rootView?.invalidate() }
     File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }
+
+/**
+ * The root, once the screen has drawn: in a long run a capture sometimes lands before the first
+ * frame and saved Robolectric's bare window (all `#fafafa`, not even the theme's background), which
+ * put blank images in the gallery. Every screen paints the background, so that is the sign.
+ */
+private fun ComposeContentTestRule.captureDrawn(name: String, redraw: () -> Unit = {}): Bitmap {
+    repeat(10) {
+        val bitmap = onRoot().captureToImage().asAndroidBitmap()
+        val probes = listOf(5 to 5, bitmap.width / 2 to bitmap.height / 2, bitmap.width - 5 to bitmap.height - 5)
+        if (probes.any { (x, y) -> bitmap.getPixel(x, y) != BARE_WINDOW }) return bitmap
+        // A screen with nothing animating never asks for another frame, so ask for one.
+        runOnIdle(redraw)
+        mainClock.advanceTimeBy(100)
+        waitForIdle()
+    }
+    error("$name: the screen never drew (the capture is Robolectric's bare window)\n" + onRoot(useUnmergedTree = true).printToString())
+}
+
+private const val BARE_WINDOW = 0xFFFAFAFA.toInt()
 
 /**
  * A dialog: it lives in its own window, which a capture of the screen's root doesn't include, so

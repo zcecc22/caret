@@ -118,7 +118,7 @@ internal fun obtainPinToken(
     rpId: String?,
 ): PinToken {
     if (!authenticator.pinIsSet) {
-        throw SecurityKeyFailed("This security key has no PIN set. Set one with ssh-keygen or the YubiKey Manager first.")
+        throw SecurityKeyFailed("This Security Key has no PIN set. Set one with ssh-keygen or the YubiKey Manager first.")
     }
     var wrong = false
     while (true) {
@@ -142,7 +142,7 @@ internal class SkSignature(val flags: Int, val counter: Long, val signature: Byt
 internal fun signatureData(assertion: Assertion): SkSignature {
     val data = assertion.authenticatorData
     if (data.size < AUTH_DATA_MIN_LENGTH) {
-        throw SecurityKeyFailed("The security key returned a malformed answer (${data.size} bytes of authenticator data).")
+        throw SecurityKeyFailed("The Security Key returned a malformed answer (${data.size} bytes of authenticator data).")
     }
     var counter = 0L
     for (i in AUTH_DATA_FLAGS_OFFSET + 1 until AUTH_DATA_MIN_LENGTH) counter = (counter shl 8) or (data[i].toLong() and 0xFF)
@@ -153,18 +153,18 @@ internal fun signatureData(assertion: Assertion): SkSignature {
 internal fun describe(e: FidoException): SecurityKeyFailed {
     val message = when (e.code) {
         FidoException.NO_CREDENTIALS, FidoException.INVALID_CREDENTIAL ->
-            "This key isn't on that security key. Is it the right YubiKey?"
+            "This key isn't on that Security Key. Is it the right YubiKey?"
         FidoException.PIN_BLOCKED ->
-            "The security key's PIN is blocked after too many wrong attempts. Reset its FIDO application to use it again."
+            "The Security Key's PIN is blocked after too many wrong attempts. Reset its FIDO application to use it again."
         FidoException.PIN_AUTH_BLOCKED ->
-            "Too many wrong PINs in a row. Unplug the security key or tap it again, then retry."
-        FidoException.UV_BLOCKED -> "The security key's user verification is blocked."
-        FidoException.PIN_NOT_SET -> "This security key has no PIN set."
-        FidoException.PIN_REQUIRED -> "The security key wants its PIN."
-        FidoException.USER_ACTION_TIMEOUT, FidoException.ACTION_TIMEOUT -> "The security key wasn't touched in time."
-        FidoException.OPERATION_DENIED -> "The security key refused to sign."
-        FidoException.KEEPALIVE_CANCEL -> "Signing with the security key was cancelled."
-        else -> "The security key failed: ${e.message}"
+            "Too many wrong PINs in a row. Unplug the Security Key or tap it again, then retry."
+        FidoException.UV_BLOCKED -> "The Security Key's user verification is blocked."
+        FidoException.PIN_NOT_SET -> "This Security Key has no PIN set."
+        FidoException.PIN_REQUIRED -> "The Security Key wants its PIN."
+        FidoException.USER_ACTION_TIMEOUT, FidoException.ACTION_TIMEOUT -> "The Security Key wasn't touched in time."
+        FidoException.OPERATION_DENIED -> "The Security Key refused to sign."
+        FidoException.KEEPALIVE_CANCEL -> "Signing with the Security Key was cancelled."
+        else -> "The Security Key failed: ${e.message}"
     }
     return SecurityKeyFailed(message, e)
 }

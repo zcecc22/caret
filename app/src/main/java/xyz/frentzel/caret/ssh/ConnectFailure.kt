@@ -22,12 +22,12 @@ import java.net.UnknownHostException
 internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): String {
     e.causes().filterIsInstance<SecurityKeyRefused>().firstOrNull()?.let {
         return when (it.reason) {
-            SecurityKeyRefusal.NO_SCREEN -> "Signing in needs your security key and Caret wasn't on screen to ask for it."
-            SecurityKeyRefusal.CANCELLED -> "Signing in with the security key was cancelled."
-            SecurityKeyRefusal.TIMED_OUT -> "No security key was connected in time."
+            SecurityKeyRefusal.NO_SCREEN -> "Signing in needs your Security Key and Caret wasn't on screen to ask for it."
+            SecurityKeyRefusal.CANCELLED -> "Signing in with the Security Key was cancelled."
+            SecurityKeyRefusal.TIMED_OUT -> "No Security Key was connected in time."
         }
     }
-    e.causes().filterIsInstance<SecurityKeyFailed>().firstOrNull()?.let { return it.message ?: "The security key failed." }
+    e.causes().filterIsInstance<SecurityKeyFailed>().firstOrNull()?.let { return it.message ?: "The Security Key failed." }
     return when (e.signRefusal()) {
         SignRefusal.NO_SCREEN -> "Signing in needs your fingerprint and Caret wasn't on screen to ask."
         SignRefusal.DECLINED -> "You refused the signature."
@@ -51,7 +51,7 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
             }
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".
-        e is ConnectException -> "Could not reach the server - nothing accepted a connection on that host and port."
+        e is ConnectException -> "Could not reach the server: nothing accepted a connection on that host and port."
         e is UnknownHostException -> "Could not find that host - the name did not resolve."
         e is SocketTimeoutException -> "The server did not respond in time."
         else -> e.message ?: "Connection failed"

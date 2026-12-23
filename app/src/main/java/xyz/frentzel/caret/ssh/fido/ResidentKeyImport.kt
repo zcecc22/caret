@@ -33,7 +33,7 @@ fun downloadResidentKeys(gate: SecurityKeyGate, label: String): List<ResidentKey
     val owner = Any()
     return gate.withAuthenticator(owner, label) { authenticator ->
         if (!authenticator.supportsCredentialManagement) {
-            throw SecurityKeyFailed("This security key can't list the keys stored on it: that needs FIDO 2.1 credential management.")
+            throw SecurityKeyFailed("This Security Key can't list the keys stored on it: that needs FIDO 2.1 credential management.")
         }
         val token = obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_CREDENTIAL_MANAGEMENT, null)
         try {

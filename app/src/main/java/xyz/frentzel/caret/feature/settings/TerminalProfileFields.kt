@@ -128,7 +128,7 @@ internal fun TerminalProfileFields(
         }
 
         Text(
-            "Font size: ${profile.fontSizeSp.roundToInt()}sp",
+            "Font size: ${profile.fontSizeSp.roundToInt()} sp",
             style = MaterialTheme.typography.labelLarge
         )
         PlainSlider(
@@ -140,7 +140,7 @@ internal fun TerminalProfileFields(
         )
 
         Text(
-            "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}x",
+            "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}×",
             style = MaterialTheme.typography.labelLarge
         )
         PlainSlider(
@@ -174,7 +174,7 @@ internal fun TerminalProfileFields(
             scrollbackLines = profile.scrollbackLines,
             onCommit = { onChange(profile.copy(scrollbackLines = it)) })
         Text(
-            "Scrollback depth applies to newly-opened sessions, not ones already connected.",
+            "Applies to new sessions, not ones already open.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -228,7 +228,7 @@ internal fun ScrollbackField(scrollbackLines: Int, onCommit: (Int) -> Unit) {
             text.toIntOrNull()?.takeIf { it in SCROLLBACK_LINES_RANGE }?.let(onCommit)
         },
         label = { Text("Scrollback lines") },
-        supportingText = { Text("${SCROLLBACK_LINES_RANGE.first}-${SCROLLBACK_LINES_RANGE.last}") },
+        supportingText = { Text("%,d–%,d lines".format(SCROLLBACK_LINES_RANGE.first, SCROLLBACK_LINES_RANGE.last)) },
         isError = !inRange,
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),

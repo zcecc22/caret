@@ -118,7 +118,14 @@ fun KeyRow(
         KeyboardToggle(
             visible = keyboardVisible,
             onClick = onKeyboardToggle,
-            modifier = Modifier.width(ToggleWidth).fillMaxHeight(),
+            // A cap like the keys beside it, with the strip's own end padding.
+            modifier = Modifier
+                .width(ToggleWidth)
+                .fillMaxHeight()
+                .padding(start = 3.dp, end = KeyStripPadding, top = 5.dp, bottom = 5.dp)
+                .clip(KeyShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            iconSize = KeyIconSize,
         )
     }
 }
@@ -223,18 +230,18 @@ private fun RowKey.icon(): Int = when (this) {
  * back. The icon and the description swap with [visible].
  */
 @Composable
-private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, iconSize: Dp = IconSize) {
     Box(
         modifier = modifier
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, indication = ripple(), interactionSource = null, onClick = onClick)
             .semantics { contentDescription = if (visible) "Hide the keyboard" else "Show the keyboard" },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(if (visible) R.drawable.ic_sym_keyboard_hide else R.drawable.ic_sym_keyboard),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(iconSize),
         )
     }
 }
@@ -253,7 +260,7 @@ private val KeyShape = RoundedCornerShape(8.dp)
 // Ten cells, the session pill and the toggle fit a 412dp phone; narrower screens scroll the strip.
 private val MinCellWidth = 30.dp
 private val KeyIconSize = 18.dp
-private val ToggleWidth = 40.dp
+private val ToggleWidth = 42.dp
 private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
 private val DividerWidth = 1.dp

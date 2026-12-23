@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.terminal.SearchHighlight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import xyz.frentzel.caret.ui.design.StatusColors
@@ -331,6 +332,24 @@ internal fun SessionTabBody(
         searchMatchIndex = clamped
         val maxScrollback = emulator.screen.activeTranscriptRows
         topRow = externalRowAt(emulator, matches[clamped].row).coerceIn(-maxScrollback, 0)
+    }
+
+    // What the canvas paints for the open search: every hit, the current one in the accent. Mapped to
+    // external rows here, where the emulator is, and redrawn with each frame like the text.
+    val searchHighlights = run {
+        val emulator = terminalEmulator
+        if (!searchController.open || emulator == null || searchMatches.isEmpty()) {
+            emptyList()
+        } else {
+            searchMatches.mapIndexed { i, m ->
+                SearchHighlight(
+                    externalRowAt(emulator, m.row),
+                    m.col,
+                    m.length,
+                    if (i == searchMatchIndex) TerminalScheme.searchCurrent else TerminalScheme.searchMatch,
+                )
+            }
+        }
     }
 
     var fontSizeSp by remember { mutableStateOf(DEFAULT_TERMINAL_TEXT_SIZE_SP) }
@@ -677,6 +696,7 @@ internal fun SessionTabBody(
                     topRow = topRow,
                     selection = selectionState.selection,
                     selectionColor = selectionColor,
+                    searchHighlights = searchHighlights,
                 )
                 TerminalInputCapture(
                     focusRequester = focusRequester,
@@ -818,14 +838,14 @@ private fun ConnectChecklist(trace: ConnectTrace, error: String) {
                     if (state == StepState.FAILED) FailureReason(error)
                 }
             } else if (hop.failed) {
-                StepRow(StepState.FAILED, "Jump host", detail = hop.hostPort)
+                StepRow(StepState.FAILED, "Jump Host", detail = hop.hostPort)
                 for ((step, state) in hop.steps) {
                     StepRow(state, step.label(), indent = true)
                     if (state == StepState.FAILED) FailureReason(error, indent = true)
                 }
             } else {
                 val state = if (hop.steps.values.all { it == StepState.DONE }) StepState.DONE else StepState.NOT_REACHED
-                StepRow(state, "Jump host", detail = hop.hostPort)
+                StepRow(state, "Jump Host", detail = hop.hostPort)
             }
         }
     }
@@ -834,7 +854,7 @@ private fun ConnectChecklist(trace: ConnectTrace, error: String) {
 private fun ConnectStep.label(): String = when (this) {
     ConnectStep.REACH -> "Reach server"
     ConnectStep.SECURE_CHANNEL -> "Secure channel"
-    ConnectStep.HOST_KEY -> "Host key"
+    ConnectStep.HOST_KEY -> "Host Key"
     ConnectStep.SIGN_IN -> "Sign in"
     ConnectStep.SHELL -> "Open shell"
 }

@@ -85,6 +85,6 @@ internal class YubiKitAuthenticator(
         } catch (e: CtapException) {
             throw FidoException(e.ctapError.toInt() and 0xFF)
         } catch (e: CommandException) {
-            throw SecurityKeyFailed("The security key failed: ${e.message}", e)
+            throw SecurityKeyFailed("The Security Key failed: ${e.message}", e)
         }
 }

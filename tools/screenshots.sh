@@ -47,24 +47,25 @@ settings|Settings
 settings-terminal|Terminal settings
 settings-terminal-lower|Terminal settings: key row and bell
 settings-font-menu|Font family
-settings-known-hosts|Trusted host keys
-settings-known-hosts-empty|No trusted host keys yet
-dialog-forget-host-key|Forgetting a host key
+settings-known-hosts|Trusted Host Keys
+settings-known-hosts-empty|No trusted Host Keys yet
+dialog-forget-host-key|Forgetting a Host Key
 settings-licences|Licences
-dialog-host-key-new|Trusting a new host key
-dialog-host-key-changed|A changed host key
+dialog-host-key-new|Trusting a new Host Key
+dialog-host-key-changed|A changed Host Key
 dialog-quick-connect-password|Quick connect: password
 dialog-quick-connect-saved|Quick connect: a saved server matches
 dialog-keyboard-interactive|Keyboard-interactive login
-dialog-agent-forwarding|Agent forwarding
-dialog-security-key-touch|Security key: touch
-dialog-security-key-pin|Security key: PIN
-dialog-resident-keys|Keys stored on a security key
+dialog-agent-forwarding|Agent Forwarding
+dialog-security-key-touch|Security Key: touch
+dialog-security-key-pin|Security Key: PIN
+dialog-resident-keys|Keys stored on a Security Key
 components|Design components
 '
 
 rm -rf app/build/screenshots
-./gradlew -q testDebugUnitTest -Pcaret.screenshots --tests '*Screenshots*'
+# --rerun: the PNGs were just deleted, and an up-to-date test task would not write them again.
+./gradlew -q testDebugUnitTest -Pcaret.screenshots --tests '*Screenshots*' --rerun
 
 python3 - "$SHOTS" <<'PY'
 import os, shutil, sys

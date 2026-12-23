@@ -1,10 +1,12 @@
 package xyz.frentzel.caret.feature.settings
 
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import xyz.frentzel.caret.testing.openedScreenshot
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.BeforeClass
@@ -69,7 +71,8 @@ class SettingsScreenshots {
 
     @Test
     fun terminalLower() = compose.screenshot("settings-terminal-lower", beforeCapture = {
-        compose.onNodeWithText("Bell").performScrollTo()
+        // To the end: scrolling Bell into view alone moved the page a few pixels.
+        compose.onRoot().performTouchInput { swipeUp(durationMillis = 300) }
     }) { TerminalSettingsScreen(onBack = {}) }
 
     @Test

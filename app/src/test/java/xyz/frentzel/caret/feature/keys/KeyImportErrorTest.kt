@@ -17,7 +17,7 @@ class KeyImportErrorTest {
         val failure = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf(ppk, "wrong") }
 
         val message = keyImportErrorMessage(failure)
-        assertTrue(message, message.startsWith("Wrong passphrase"))
+        assertTrue(message, message.startsWith("Wrong Passphrase"))
         assertTrue(message, message.endsWith("[${failure.message}]"))
     }
 
@@ -26,7 +26,7 @@ class KeyImportErrorTest {
         val failure = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf("hello", null) }
 
         val message = keyImportErrorMessage(failure)
-        assertTrue(message, message.startsWith("That isn't a private key file"))
+        assertTrue(message, message.startsWith("That isn't a Private Key file"))
         assertTrue(message, message.endsWith("[${failure.message}]"))
     }
 

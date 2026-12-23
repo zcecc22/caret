@@ -119,7 +119,7 @@ fun LicenseScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         Text(
                             "The terminal-emulation engine is the Termux project's terminal-emulator " +
                                 "module (termux/termux-app), unmodified, copyright the Termux project and its " +
-                                "contributors, licensed under the GNU General Public License v3.0 only - the " +
+                                "contributors, licensed under the GNU General Public License v3.0 only, the " +
                                 "same licence as Caret itself. It is built from upstream commit " +
                                 "${BuildConfig.TERMUX_COMMIT}; see NOTICE below. Its local-shell library is " +
                                 "left out: Caret connects over SSH instead.",
@@ -180,7 +180,7 @@ fun LicenseScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         }
                         Text(
                             "Attribution for the terminal engine, plus every bundled font and " +
-                                    "third-party library and its licence - reproduced verbatim from this " +
+                                    "third-party library and its licence, reproduced verbatim from this " +
                                     "repository's own NOTICE file, not retyped, so this screen can never say " +
                                     "something different from it.",
                             style = MaterialTheme.typography.bodySmall,

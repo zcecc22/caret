@@ -149,7 +149,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - `ui/design/`: `CaretTheme` (with `CaretTypography`, `CaretShapes`), `Selenized`,
   design tokens and shared components (see Design system).
 - `res/drawable/ic_sym_*`: Material Symbols Outlined icons (Apache-2.0), tinted by `Icon`.
-- `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + magenta cursor on bg_0),
+- `res/drawable/ic_launcher_*`, `ic_stat_caret`: the icon (cyan chevron + cyan cursor on bg_0),
   filled outlines inside the 33-unit safe circle. Keep foreground and monochrome paths identical,
   and `docs/logo.svg` (the README logo) on the same paths.
 
@@ -162,11 +162,10 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 | dim_0 | `#72898f` | onSurfaceVariant, outline |
 | fg_0 | `#adbcbc` | onSurface, body text |
 | fg_1 | `#cad8d9` | emphasis, cursor |
-| br violet | `#bd96fa` | primary and tertiary: the one UI accent (buttons, links, switches, selection, latched modifiers; onPrimary = bg_0). Plain violet is under 4.5:1 on bg_0 (`AccentContrastTest`) |
-| cyan | `#41c7b9` | terminal ANSI and the icon's chevron only |
+| cyan | `#41c7b9` | primary and tertiary: the one UI accent (buttons, links, switches, selection, latched modifiers; onPrimary = bg_0), and the logo. At least 4.5:1 on bg_0 and bg_1 (`AccentContrastTest`) |
 | blue | `#4695f7` | secondary |
 | yellow | `#dbb32d` | warn |
-| magenta | `#f275be` | terminal ANSI and the icon's cursor only |
+| magenta | `#f275be` | terminal ANSI and server tags only |
 | red | `#fa5750` | error, crit |
 | green | `#75b938` | ok |
 
@@ -193,10 +192,14 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
 - Dialogs use `ui/design/AlertDialog` (body in fg_0; Material's dim_0 body is under 3:1 on bg_1,
   enforced by `tools/check-invariants.sh`). A confirm button that destroys something uses
   `destructiveButtonColors()`.
+- Technical terms are capitalised in UI text, mid-sentence too (the user's rule, 2026-12-23):
+  Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
+  Certificate, Fingerprint (a key's; not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
+  Secure Hardware, Biometric Unlock. Not in internal exception or log text.
 - Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
   machine (host keys, "on the host") and in code.
 - Surfaces on bg_2 set `contentColor` explicitly too: bg_2 is also `primaryContainer`, so Material's
-  default there is the accent (which made fingerprints violet).
+  default there is the accent (which made fingerprints the accent colour).
 - Containers on bg_1 set `contentColor = onSurface` explicitly: bg_1 is also `surfaceVariant`, so
   Material's default content colour there is dim_0.
 - Screenshots for design review: `tools/screenshots.sh` renders every `*Screenshots` test

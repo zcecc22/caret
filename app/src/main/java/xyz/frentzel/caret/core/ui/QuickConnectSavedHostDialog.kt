@@ -47,7 +47,7 @@ fun QuickConnectSavedHostDialog(
     AlertDialog(
         modifier = modifier,
         onDismissRequest = onCancel,
-        title = { Text(if (single != null) "Use saved server?" else "Several saved hosts match") },
+        title = { Text(if (single != null) "Use saved server?" else "Several saved servers match") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MachineText(

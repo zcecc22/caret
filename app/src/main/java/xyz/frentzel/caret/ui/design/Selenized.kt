@@ -45,23 +45,22 @@ object Selenized {
 }
 
 /** Material 3 roles mapped onto Selenized Dark. */
-// One UI accent: bright violet, for buttons, links, switches, selection and latched keys. Plain
-// violet is 4.3:1 on bg_0, under WCAG's 4.5:1 for text; bright violet is 5.1:1 (AccentContrastTest).
-// Cyan and magenta stay in the terminal (ANSI) and the logo.
+// One UI accent: cyan, the logo's colour, for buttons, links, switches, selection and latched keys.
+// 5.7:1 on bg_0 and 4.8:1 on bg_1, over WCAG's 4.5:1 for text (AccentContrastTest).
 val SelenizedColorScheme: ColorScheme = darkColorScheme(
-    primary = Selenized.brViolet,
+    primary = Selenized.cyan,
     onPrimary = Selenized.bg0,
     primaryContainer = Selenized.bg2,
-    onPrimaryContainer = Selenized.brViolet,
+    onPrimaryContainer = Selenized.cyan,
     inversePrimary = Selenized.bg0,
     secondary = Selenized.blue,
     onSecondary = Selenized.bg0,
     secondaryContainer = Selenized.bg2,
     onSecondaryContainer = Selenized.fg1,
-    tertiary = Selenized.brViolet,
+    tertiary = Selenized.cyan,
     onTertiary = Selenized.bg0,
     tertiaryContainer = Selenized.bg2,
-    onTertiaryContainer = Selenized.brViolet,
+    onTertiaryContainer = Selenized.cyan,
     error = Selenized.red,
     onError = Selenized.bg0,
     errorContainer = Selenized.bg2,

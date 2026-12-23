@@ -97,7 +97,7 @@ internal fun connectChainAndAuthenticate(
             onHopClient(client)
             checkOpen()
             val prev = previous
-            val hopSign = SignTarget(signOwner, "jump host ${hop.username}@${hop.hostname}")
+            val hopSign = SignTarget(signOwner, "Jump Host ${hop.username}@${hop.hostname}")
             tracer?.next()
             if (prev == null) {
                 connectAndAuthenticate(
@@ -171,7 +171,7 @@ suspend fun resolveProxyChain(target: HostEntity, hostDao: HostDao): List<HostEn
         }
         val jumpHost =
             hostDao.getById(jumpId)
-                ?: error("The proxy jump host configured for ${target.label ?: target.hostname} no longer exists.")
+                ?: error("The Jump Host configured for ${target.label ?: target.hostname} no longer exists.")
         chain += jumpHost
         current = jumpHost
     }

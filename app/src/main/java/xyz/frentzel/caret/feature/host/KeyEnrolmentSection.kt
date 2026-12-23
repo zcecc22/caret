@@ -69,7 +69,7 @@ fun KeyEnrolmentSection(
             style = MaterialTheme.typography.bodySmall,
         )
         SettingsSwitch(
-            title = "Keep in secure hardware",
+            title = "Keep in Secure Hardware",
             description = if (hardware) "Can't be exported or moved to another phone." else null,
             checked = hardware,
             onCheckedChange = { hardware = it },
@@ -101,8 +101,8 @@ fun KeyEnrolmentSection(
                                         softwareKey = null
                                     }
                                     HardwareKeyResult.NotInHardware -> {
-                                        result = "This phone can't keep SSH keys in secure hardware. Turn off " +
-                                                "\"Keep in secure hardware\" to push a normal key instead."
+                                        result = "This phone can't keep SSH keys in Secure Hardware. Turn off " +
+                                                "\"Keep in Secure Hardware\" to push a normal key instead."
                                         failed = true
                                         return@launch
                                     }
@@ -115,7 +115,7 @@ fun KeyEnrolmentSection(
                             }
                             val outcome =
                                 keyEnrolment.enroll(
-                                    "Key enrolment: ${host.username}@${host.hostname}",
+                                    "Key Enrolment: ${host.username}@${host.hostname}",
                                     host.hostname,
                                     host.port,
                                     host.username,
@@ -138,7 +138,7 @@ fun KeyEnrolmentSection(
                                 }
                             }
                         } catch (e: Exception) {
-                            result = e.message ?: "Key enrolment failed"
+                            result = e.message ?: "Key Enrolment failed"
                             failed = true
                         } finally {
                             hardwareAlias?.let { if (!handedToVault) runCatching { deleteHardwareKey(it) } }

@@ -58,10 +58,10 @@ class FailedSessionCardTest {
         compose.setContent {
             CaretTheme { FailedSessionCard(error = "Authentication failed", onRetry = {}, onClose = {}, trace = trace) }
         }
-        compose.onNodeWithContentDescription("Jump host, bastion.example.com:22, done").assertExists()
+        compose.onNodeWithContentDescription("Jump Host, bastion.example.com:22, done").assertExists()
         compose.onNodeWithContentDescription("Reach server, prod.example.com:22, done").assertExists()
         compose.onNodeWithContentDescription("Secure channel, done").assertExists()
-        compose.onNodeWithContentDescription("Host key, done").assertExists()
+        compose.onNodeWithContentDescription("Host Key, done").assertExists()
         compose.onNodeWithContentDescription("Sign in, failed").assertExists()
         compose.onNodeWithContentDescription("Open shell, not reached").assertExists()
         compose.onNodeWithText("Authentication failed").assertExists()

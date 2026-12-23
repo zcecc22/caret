@@ -69,13 +69,13 @@ fun KnownHostsScreen(
             .onSuccess { rows = it; error = null }
             .onFailure {
                 Log.w(TAG, "failed to list known_hosts", it)
-                error = "Couldn't read the trusted host keys."
+                error = "Couldn't read the trusted Host Keys."
             }
     }
 
     LaunchedEffect(Unit) { reload() }
 
-    ScreenScaffold(title = "Trusted host keys", onBack = onBack, modifier = modifier) { innerPadding ->
+    ScreenScaffold(title = "Trusted Host Keys", onBack = onBack, modifier = modifier) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             error?.let {
                 Text(
@@ -88,7 +88,7 @@ fun KnownHostsScreen(
 
             if (rows.isEmpty() && error == null) {
                 Text(
-                    "No trusted host keys yet - connecting to a new host adds one here.",
+                    "No trusted Host Keys yet. Connecting to a new server adds one here.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -105,7 +105,7 @@ fun KnownHostsScreen(
                     PillSearchField(
                         value = filter,
                         onValueChange = { filter = it },
-                        placeholder = "Host, key type or fingerprint",
+                        placeholder = "Host, Key Type or Fingerprint",
                     )
                     val query = filter.trim()
                     val shown = rows.filter { row ->

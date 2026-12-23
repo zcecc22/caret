@@ -83,7 +83,7 @@ internal fun KeyFormats.signerFor(authMethod: AuthMethod.PrivateKey, signTarget:
     val base = signerOf(decode(authMethod.privateKeyPem, authMethod.passphrase), authMethod, signTarget?.owner)
     val certificate = authMethod.certificate ?: return base
     val certificateKey = SshPublicKey.fromLine(certificate)?.takeIf { it.isCertificate }
-        ?: throw IllegalArgumentException("The certificate stored with this key isn't an OpenSSH certificate.")
+        ?: throw IllegalArgumentException("The Certificate stored with this key isn't an OpenSSH Certificate.")
     return CertificateSigner(base, certificateKey)
 }
 
@@ -93,7 +93,7 @@ internal fun signerOf(decoded: DecodedKey, authMethod: AuthMethod.PrivateKey, ow
         is DecodedKey.Software -> JcaSigner(decoded.privateKey, decoded.publicKey)
         is DecodedKey.SecurityKey -> {
             val access = authMethod.securityKey
-                ?: throw IllegalStateException("This key is on a security key, but no security key prompt is set up for it.")
+                ?: throw IllegalStateException("This key is on a Security Key, but no Security Key prompt is set up for it.")
             FidoSigner(access.gate, access.label, owner ?: access, decoded.key)
         }
     }

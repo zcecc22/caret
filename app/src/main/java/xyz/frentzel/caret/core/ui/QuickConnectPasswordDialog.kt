@@ -103,9 +103,8 @@ fun QuickConnectPasswordDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Save server and password")
                         Text(
-                            "Adds this to your saved hosts.",
+                            "Adds it to your servers.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

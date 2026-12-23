@@ -79,7 +79,7 @@ fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier) {
                         clipboard.setClipEntry(
                             ClipEntry(
                                 ClipData.newPlainText(
-                                    "host key fingerprint",
+                                    "Host Key Fingerprint",
                                     fingerprint
                                 )
                             )
@@ -93,7 +93,7 @@ fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier) {
             ) {
                 Icon(
                     painterResource(R.drawable.ic_sym_content_copy),
-                    contentDescription = "Copy fingerprint",
+                    contentDescription = "Copy Fingerprint",
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }

@@ -4,5 +4,5 @@
     <color name="selenized_bg0">#103C48</color>
     <color name="brand_icon_ground">#103C48</color>
     <color name="brand_icon_mark">#41C7B9</color>
-    <color name="brand_icon_cursor">#F275BE</color>
+    <color name="brand_icon_cursor">#41C7B9</color>
 </resources>

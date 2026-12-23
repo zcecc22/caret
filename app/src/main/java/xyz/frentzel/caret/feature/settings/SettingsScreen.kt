@@ -53,13 +53,13 @@ fun SettingsScreen(
             GroupedSection(label = "General") {
                 GroupedRow(
                     title = "Terminal",
-                    supporting = "Font, cursor, scrollback, bell and key row.",
+                    supporting = "Font, cursor, Scrollback, bell and Key Row.",
                     trailing = { Chevron() },
                     onClick = onOpenTerminalSettings,
                 )
                 GroupedRow(
-                    title = "Trusted host keys",
-                    supporting = "The host keys accepted so far, with a fingerprint to check and a way to forget one.",
+                    title = "Trusted Host Keys",
+                    supporting = "The Host Keys accepted so far, with a Fingerprint to check and a way to forget one.",
                     trailing = { Chevron() },
                     onClick = onOpenKnownHosts,
                 )

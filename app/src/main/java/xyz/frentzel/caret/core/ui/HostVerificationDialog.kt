@@ -51,7 +51,7 @@ private fun TofuDialog(request: HostVerificationRequest, modifier: Modifier = Mo
         modifier = modifier,
         // A tap outside a trust prompt must never be a yes.
         onDismissRequest = { request.decide(false) },
-        title = { Text("Trust this host key?") },
+        title = { Text("Trust this Host Key?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MachineText(
@@ -62,8 +62,7 @@ private fun TofuDialog(request: HostVerificationRequest, modifier: Modifier = Mo
                 FingerprintBlock(request.fingerprint)
                 Text(
                     "First connection to this host. Caret will remember this key and warn you if it changes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         },
@@ -96,7 +95,7 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "This doesn't match the key Caret saw last time - a server rebuild, or " +
+                    "This doesn't match the key Caret saw last time: a server rebuild, or " +
                             "someone intercepting the connection.",
                     color = MaterialTheme.colorScheme.error,
                 )

@@ -99,7 +99,7 @@ class LiveServerSecurityKeyTest(backendName: String) : EachBackend(backendName) 
         val auth = auth(credential)
         val error = runCatching { connect(auth) }.exceptionOrNull()
         assertTrue("$error", error is SshAuthFailed)
-        assertEquals("Signing in with the security key was cancelled.", describeConnectFailure(error!!, auth))
+        assertEquals("Signing in with the Security Key was cancelled.", describeConnectFailure(error!!, auth))
         assertTrue(error.makesRetryPointless())
     }
 
@@ -110,7 +110,7 @@ class LiveServerSecurityKeyTest(backendName: String) : EachBackend(backendName) 
         val auth = auth(credential)
         val error = runCatching { connect(auth) }.exceptionOrNull()!!
         assertEquals(
-            "Signing in needs your security key and Caret wasn't on screen to ask for it.",
+            "Signing in needs your Security Key and Caret wasn't on screen to ask for it.",
             describeConnectFailure(error, auth),
         )
         assertTrue(error.makesRetryPointless())

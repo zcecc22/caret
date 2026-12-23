@@ -395,9 +395,9 @@ class MainActivity : ComponentActivity() {
                                 throw e
                             } catch (e: Exception) {
                                 if (!e.isBiometricCancellation()) reportError(
-                                    "Couldn't unlock a key to forward, so this connection has no agent forwarding: " +
+                                    "Couldn't unlock a key to forward, so this connection has no Agent Forwarding: " +
                                             (e.message ?: "unknown error"),
-                                    title = "Agent forwarding is off",
+                                    title = "Agent Forwarding is off",
                                 )
                                 emptyList()
                             }

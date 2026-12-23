@@ -749,9 +749,58 @@ a failing jump host; `FailedSessionCardTest` the rows.
   CONNECTING or RECONNECTING and only on the terminal screen.
 Note (device): how each feels; the system's touch-feedback setting applies.
 
+## Tier 17: polish from a full gallery review, a cyan accent, capitalised terms
+The user asked for a deep bug search from the screenshots, for a polished, professional result.
+Every one of the 50 gallery images was reviewed (contact sheets of four). Mid-tier the user also
+asked for cyan instead of violet (the logo too), technical terms capitalised in the UI, and the
+keyboard button styled like the other keys.
+
+### [x] T17.1 Blank gallery images
+`keys-empty` and `settings-known-hosts-empty` were blank `#fafafa`: in a long run the capture
+sometimes landed before the first frame and saved Robolectric's bare window. Alone they render
+fine. `captureDrawn` now retries until the theme background shows and fails loudly otherwise.
+
+### [x] T17.2 Search highlights matches
+Search said "1 of 3" but nothing on screen showed where: it only scrolled to the row.
+`TerminalMatch` carries the column and length; `TerminalCanvas` paints every hit in translucent
+yellow and the current one in the accent (`TerminalScheme.searchMatch` / `searchCurrent`).
+Columns are characters of the row, so a hit after a wide (CJK, emoji) character on the same row
+sits a cell early.
+
+- The highlight, and the existing selection highlight, were drawn a fraction of a row high:
+  TerminalRenderer starts row 0 at `fontLineSpacingAndAscent`, not 0. Both use `rowTop` now.
+
+### [x] T17.3 Cyan accent and logo
+Primary and tertiary are Selenized cyan `#41c7b9` (5.7:1 on bg_0, 4.8:1 on bg_1, better than the
+violet; `AccentContrastTest` now asks 4.5:1 on cards and dialogs too). The logo's cursor is cyan
+like its chevron (`brand_icon_cursor`, `docs/logo.svg`).
+
+### [x] T17.4 Capitalised technical terms
+The user's rule: technical terms are capitalised in UI text, e.g. "Security Key". Applied to
+Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
+Certificate, Fingerprint (a key's, not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
+Secure Hardware and Biometric Unlock. Internal exception and log text is left alone.
+
+### [x] T17.5 Wording, contrast and small fixes from the gallery
+- Dialog prose in dim_0 on bg_1 (2.7:1) is fg_0: the new-Host-Key footer, the resident keys note,
+  "Adds it to your servers."
+- Leftover "host"/"tab": "saved hosts", "close the tab", "hosts with forwarding off", "Agent
+  Forwarding is off for this tab", and the Jump Host help ("acting as a bastion. Jump settings
+  chain").
+- "Delete Laptop?" is "Delete key?", naming the key in the body like servers and groups.
+- Sign-in options match the Keys menu: Saved key, Import a key, Generate a key.
+- " - " dashes in sentences replaced; "14 sp", "1.0×", "100–50,000 lines"; scrollback note shortened.
+- Security Key prompts: a progress bar while waiting for the key or a touch, a "PIN" label on the
+  PIN field, the server line dimmed like other dialogs' metadata.
+- `settings-terminal-lower` scrolls to the end (it had moved a few pixels).
+
+### [x] T17.6 The keyboard button is a key cap
+It was a bare icon in dim_0 beside rounded bg_2 caps. Now the same cap, icon size and colour.
+
 ## Proposed commits
 
 Committed as:
+- `fix(ui): polish from a full gallery review: search highlights, cyan accent and logo, capitalised technical terms, wording and contrast` (T17.1-T17.6)
 - `feat: reliability first (dead-peer keepalives, connect timeout, network-change probes), a connection checklist, haptics, and a full-screen gallery with one violet accent` (T15.1-T15.7, T16.1-T16.6; one commit, the tiers share files)
 - `feat(ui): a Prompt-like redesign: one home with live session cards and server tiles, sans chrome, grouped settings` (T14.1–T14.7, README screenshots)
 - `docs: add a live terminal session to the README screenshots`
@@ -773,6 +822,10 @@ Committed as:
 - `docs: add the logo, build badges and release guide, trim ISSUES.md` (T6.4 docs, Tier 7)
 
 ## Open follow-ups (for the user)
+- Touch-to-cell mapping (selection, link taps, mouse reporting) divides `y` by the line spacing
+  without the renderer's `fontLineSpacingAndAscent` offset, so a tap in the top fifth of a row
+  lands on the row above. Needs the offset passed into `TerminalSelectionState`, `TerminalGestures`
+  and the mouse report in `SessionsScreen`, then a check on a device.
 - Flaky test, MINA only: `LiveServerSessionManagerTest > exit ends the tab as disconnected and closes
   the connection [mina]` failed once in the v0.6.2 release run (2026-12-22) at the `awaitStatus` in
   line 59, then passed on rerun, 8 times locally, and 30 times under CPU load. An exit test on the

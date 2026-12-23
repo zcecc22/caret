@@ -20,7 +20,7 @@ private const val HARDWARE_ALIAS_PREFIX = "ssh_hw_"
 
 internal enum class HardwareKeyLevel(val label: String) {
     STRONGBOX("StrongBox"),
-    SECURE_HARDWARE("Secure hardware"),
+    SECURE_HARDWARE("Secure Hardware"),
     SOFTWARE("Software"),
 }
 

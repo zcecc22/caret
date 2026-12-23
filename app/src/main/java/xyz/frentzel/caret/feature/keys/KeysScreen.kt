@@ -176,15 +176,15 @@ fun KeysScreen(
                     onClick = { addMenuOpen = false; importing = true },
                 )
                 DropdownMenuItem(
-                    text = { Text("Load from security key") },
+                    text = { Text("Load from Security Key") },
                     onClick = {
                         addMenuOpen = false
                         message = null
                         scope.launch {
                             runCatching {
-                                withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your security key") }
+                                withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your Security Key") }
                             }.onSuccess { found ->
-                                if (found.isEmpty()) message = "No SSH keys are stored on that security key." else residentKeys = found
+                                if (found.isEmpty()) message = "No SSH keys are stored on that Security Key." else residentKeys = found
                             }.onFailure { message = securityKeyErrorMessage(it) }
                         }
                     },
@@ -230,8 +230,8 @@ fun KeysScreen(
                                 message = null
                                 scope.launch {
                                     key.publicKeyText?.let {
-                                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("public key", it)))
-                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message = "Public key copied."
+                                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Public Key", it)))
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message = "Public Key copied."
                                     }
                                 }
                             },
@@ -261,8 +261,8 @@ fun KeysScreen(
                     item {
                         Text(
                             "Pick a key as a server's login in the server editor. Confirm each signature asks " +
-                                "for your fingerprint every time that key signs, including through agent " +
-                                "forwarding; it applies to new connections.",
+                                "for your fingerprint every time that key signs, including through Agent " +
+                                "Forwarding; it applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -310,10 +310,10 @@ fun KeysScreen(
     if (fallbackOpen) {
         AlertDialog(
             onDismissRequest = { fallbackOpen = false },
-            title = { Text("No secure hardware") },
+            title = { Text("No Secure Hardware") },
             text = {
                 Text(
-                    "This phone can't keep SSH keys in secure hardware. " +
+                    "This phone can't keep SSH keys in Secure Hardware. " +
                         "Generate a normal key, stored encrypted in Caret's vault, instead?",
                 )
             },
@@ -432,9 +432,9 @@ fun KeysScreen(
                         listed == null -> "Checking which keys are unused…"
                         listed.isEmpty() -> "Every key is in use now. Nothing to remove."
                         else -> listed.joinToString("\n") { credentialLabel(it) } +
-                            "\n\nThese private keys are deleted from this device for good. That includes " +
-                            "keys picked only on hosts with forwarding off, and keys you haven't used yet. " +
-                            "Public keys you've already registered elsewhere stay valid."
+                            "\n\nThese Private Keys are deleted from this device for good. That includes " +
+                            "keys picked only on servers with forwarding off, and keys you haven't used yet. " +
+                            "Public Keys you've already registered elsewhere stay valid."
                     },
                 )
             },
@@ -472,11 +472,11 @@ fun KeysScreen(
         }
         AlertDialog(
             onDismissRequest = { deletingId = null },
-            title = { Text("Delete ${credentialLabel(key)}?") },
+            title = { Text("Delete key?") },
             text = {
                 Text(
                     listOfNotNull(
-                        "The private key is removed from this device. Public keys you've already registered elsewhere stay valid.",
+                        "Removes “${credentialLabel(key)}” from this device. Public Keys you've already registered elsewhere stay valid.",
                         forwardedBy?.let(::keyDeleteForwardingWarning),
                     ).joinToString("\n\n"),
                 )
@@ -624,17 +624,17 @@ private fun KeyCard(
                     onClick = onCopy,
                     enabled = key.publicKeyText != null,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.semantics { contentDescription = "Copy public key of $name" },
+                    modifier = Modifier.semantics { contentDescription = "Copy Public Key of $name" },
                 ) {
                     Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Copy public key")
+                    Text("Copy Public Key")
                 }
                 TextButton(
                     onClick = onShare,
                     enabled = key.publicKeyText != null,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.semantics { contentDescription = "Share public key of $name" },
+                    modifier = Modifier.semantics { contentDescription = "Share Public Key of $name" },
                 ) {
                     Icon(painterResource(R.drawable.ic_sym_share), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
@@ -744,7 +744,7 @@ private fun AddKeyDialog(
                     OutlinedTextField(
                         value = privateKey,
                         onValueChange = { privateKey = it; pickError = null },
-                        label = { Text("Or paste private key") },
+                        label = { Text("Or paste Private Key") },
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
@@ -763,7 +763,7 @@ private fun AddKeyDialog(
                 }
                 if (ecdsaPicked) {
                     SettingsSwitch(
-                        title = "Keep in secure hardware",
+                        title = "Keep in Secure Hardware",
                         description = if (secureHardware) "Can't be exported or moved to another phone." else null,
                         checked = secureHardware,
                         onCheckedChange = { secureHardware = it },
@@ -771,7 +771,7 @@ private fun AddKeyDialog(
                 }
                 if (!hardwareOn) {
                     SettingsSwitch(
-                        title = "Require biometric unlock",
+                        title = "Require Biometric Unlock",
                         description = "Ask for a fingerprint before this key is used.",
                         checked = requireBiometric,
                         onCheckedChange = { requireBiometric = it },

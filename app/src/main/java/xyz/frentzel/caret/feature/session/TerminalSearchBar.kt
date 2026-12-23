@@ -60,7 +60,7 @@ internal fun TerminalSearchBar(
         PillSearchField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = "Search scrollback",
+            placeholder = "Search Scrollback",
             modifier = Modifier.weight(1f),
             onSubmit = onNext.takeIf { matchCount > 0 },
         )

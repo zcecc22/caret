@@ -21,7 +21,7 @@ enum class SecurityKeyRefusal { NO_SCREEN, CANCELLED, TIMED_OUT }
  * An [IOException], like `SignatureRefused`: sshj's `putSig` turns it into a clean
  * `UserAuthException` instead of killing the transport.
  */
-class SecurityKeyRefused(val reason: SecurityKeyRefusal) : IOException("Security key: $reason")
+class SecurityKeyRefused(val reason: SecurityKeyRefusal) : IOException("Security Key: $reason")
 
 /** The key answered, but not with a signature: wrong key, PIN blocked, no PIN set. [message] is for the user. */
 class SecurityKeyFailed(message: String, cause: Throwable? = null) : IOException(message, cause)

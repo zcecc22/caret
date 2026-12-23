@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.core.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,20 +39,29 @@ fun SecurityKeyDialog(
         title = {
             Text(
                 when (prompt) {
-                    is SecurityKeyPrompt.Connect -> "Connect your security key"
-                    is SecurityKeyPrompt.Touch -> "Touch your security key"
-                    is SecurityKeyPrompt.Pin -> "Security key PIN"
+                    is SecurityKeyPrompt.Connect -> "Connect your Security Key"
+                    is SecurityKeyPrompt.Touch -> "Touch your Security Key"
+                    is SecurityKeyPrompt.Pin -> "Security Key PIN"
                 },
             )
         },
         text = {
-            Column {
-                MachineText(prompt.label, style = MaterialTheme.typography.labelMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                MachineText(
+                    prompt.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 when (prompt) {
-                    is SecurityKeyPrompt.Connect ->
+                    is SecurityKeyPrompt.Connect -> {
                         Text("Plug it in, or hold it against the back of the phone.")
-                    is SecurityKeyPrompt.Touch ->
+                        // Caret is waiting on the key, not stuck.
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    is SecurityKeyPrompt.Touch -> {
                         Text("If it blinks, touch it. Over NFC, keep holding it to the phone.")
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                     is SecurityKeyPrompt.Pin -> {
                         Text(
                             if (prompt.wrong) {
@@ -61,6 +73,7 @@ fun SecurityKeyDialog(
                         )
                         OutlinedSecureTextField(
                             state = pin,
+                            label = { Text("PIN") },
                             modifier = Modifier.fillMaxWidth(),
                             // A FIDO2 PIN can hold letters, so the full keyboard.
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

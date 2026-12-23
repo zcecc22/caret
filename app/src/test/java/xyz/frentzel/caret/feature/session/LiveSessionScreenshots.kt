@@ -155,7 +155,7 @@ class LiveSessionScreenshots {
         shot("terminal-search", prod) {
             print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")
             openSearch()
-            compose.onNodeWithContentDescription("Search scrollback").performTextInput("GET")
+            compose.onNodeWithContentDescription("Search Scrollback").performTextInput("GET")
         }
     }
 

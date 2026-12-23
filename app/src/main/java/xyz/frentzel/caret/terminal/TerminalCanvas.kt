@@ -49,6 +49,7 @@ fun TerminalCanvas(
     topRow: Int = 0,
     selection: TerminalSelection? = null,
     selectionColor: Int = 0x662196F3,
+    searchHighlights: List<SearchHighlight> = emptyList(),
 ) {
     val density = LocalDensity.current
     val renderer =
@@ -81,7 +82,7 @@ fun TerminalCanvas(
                 .clipToBounds()
                 .onSizeChanged { size -> boxSize = size },
     ) {
-        drawTerminal(emulator, renderer, frame, topRow, selection, selectionColor)
+        drawTerminal(emulator, renderer, frame, topRow, selection, selectionColor, searchHighlights)
     }
 }
 
@@ -92,6 +93,7 @@ private fun DrawScope.drawTerminal(
     topRow: Int,
     selection: TerminalSelection?,
     selectionColor: Int,
+    searchHighlights: List<SearchHighlight>,
 ) {
     @Suppress("UNUSED_EXPRESSION")
     frame.intValue
@@ -106,12 +108,45 @@ private fun DrawScope.drawTerminal(
     nativeCanvas.drawColor(backgroundColor)
     if (emulator != null) {
         renderer.render(emulator, nativeCanvas, topRow)
+        drawSearchHighlights(emulator, renderer, topRow, searchHighlights)
         if (selection != null) drawSelectionHighlight(
             emulator,
             renderer,
             topRow,
             selection.normalized(),
             selectionColor
+        )
+    }
+}
+
+/**
+ * Where TerminalRenderer draws a screen row's cells: its first row starts one line spacing plus the
+ * (negative) ascent down, not at 0, so `row * lineSpacing` put highlights a fraction of a row high.
+ */
+private fun rowTop(renderer: TerminalRenderer, screenRow: Int): Float =
+    (renderer.fontLineSpacingAndAscent + screenRow * renderer.fontLineSpacing).toFloat()
+
+/** One search hit to paint: [externalRow] in the same coordinates as `topRow`. */
+data class SearchHighlight(val externalRow: Int, val col: Int, val length: Int, val color: Int)
+
+private fun DrawScope.drawSearchHighlights(
+    emulator: TerminalEmulator,
+    renderer: TerminalRenderer,
+    topRow: Int,
+    highlights: List<SearchHighlight>,
+) {
+    if (highlights.isEmpty()) return
+    val cellWidth = renderer.fontWidth
+    val cellHeight = renderer.fontLineSpacing.toFloat()
+    for (h in highlights) {
+        val screenRow = h.externalRow - topRow
+        if (screenRow !in 0 until emulator.mRows) continue
+        val start = h.col.coerceIn(0, emulator.mColumns)
+        val end = (h.col + h.length).coerceIn(start, emulator.mColumns)
+        drawRect(
+            color = Color(h.color),
+            topLeft = Offset(start * cellWidth, rowTop(renderer, screenRow)),
+            size = Size((end - start) * cellWidth, cellHeight),
         )
     }
 }
@@ -141,7 +176,7 @@ private fun DrawScope.drawSelectionHighlight(
             if (externalRow == selection.endRow) selection.endCol + 1 else emulator.mColumns
         drawRect(
             color = highlight,
-            topLeft = Offset(startCol * cellWidth, screenRow * cellHeight),
+            topLeft = Offset(startCol * cellWidth, rowTop(renderer, screenRow)),
             size = Size((endColExclusive - startCol) * cellWidth, cellHeight),
         )
     }

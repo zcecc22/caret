@@ -87,7 +87,7 @@ class FidoSignerTest {
         serve()
         val other = SoftwareAuthenticator().create(SK_ED25519)
         val e = failure { sign(other) }
-        assertEquals("This key isn't on that security key. Is it the right YubiKey?", e.message)
+        assertEquals("This key isn't on that Security Key. Is it the right YubiKey?", e.message)
     }
 
     @Test

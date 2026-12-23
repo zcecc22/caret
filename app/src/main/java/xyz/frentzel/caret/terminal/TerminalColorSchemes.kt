@@ -22,6 +22,10 @@ object TerminalScheme {
     /** Drawn by TerminalCanvas over the text, so it is translucent: bg_2 alone would vanish on bg_0. */
     val selectionHighlight: Int = Selenized.blue.copy(alpha = 0.4f).toArgb()
 
+    /** Search hits, translucent like the selection: every match in yellow, the current one in the accent. */
+    val searchMatch: Int = Selenized.yellow.copy(alpha = 0.35f).toArgb()
+    val searchCurrent: Int = Selenized.cyan.copy(alpha = 0.55f).toArgb()
+
     fun toColorProperties(): Properties =
         Properties().apply {
             setProperty("foreground", hex(foreground))

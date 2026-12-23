@@ -12,7 +12,7 @@ class TerminalSearchTest {
         val matches = findMatches(rows, "hello")
 
         assertEquals(
-            listOf(TerminalMatch(0), TerminalMatch(1), TerminalMatch(1)),
+            listOf(TerminalMatch(0, 0, 5), TerminalMatch(1, 0, 5), TerminalMatch(1, 12, 5)),
             matches,
         )
     }

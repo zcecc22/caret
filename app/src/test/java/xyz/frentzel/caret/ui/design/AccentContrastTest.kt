@@ -28,10 +28,9 @@ class AccentContrastTest {
         assertAtLeast(4.5, scheme.onPrimary, scheme.primary, "bg_0 on the accent")
 
     @Test
-    fun `accent on cards and dialogs is at least the large-text and control bar`() {
-        // bg_1 is 4.2:1: fine for buttons' medium-weight labels and controls (3:1), short of 4.5:1.
-        assertAtLeast(3.0, scheme.primary, scheme.surfaceContainer, "accent on bg_1")
-        assertAtLeast(3.0, scheme.primary, scheme.surfaceContainerHigh, "accent on dialogs")
+    fun `accent text reads on cards and dialogs`() {
+        assertAtLeast(4.5, scheme.primary, scheme.surfaceContainer, "accent on bg_1")
+        assertAtLeast(4.5, scheme.primary, scheme.surfaceContainerHigh, "accent on dialogs")
     }
 
     @Test

@@ -36,11 +36,11 @@ internal fun securityKeyErrorMessage(e: Throwable): String? =
     when (e) {
         is SecurityKeyRefused -> when (e.reason) {
             SecurityKeyRefusal.CANCELLED -> null
-            SecurityKeyRefusal.TIMED_OUT -> "No security key was connected in time."
-            SecurityKeyRefusal.NO_SCREEN -> "Caret wasn't on screen to look for the security key."
+            SecurityKeyRefusal.TIMED_OUT -> "No Security Key was connected in time."
+            SecurityKeyRefusal.NO_SCREEN -> "Caret wasn't on screen to look for the Security Key."
         }
         is SecurityKeyFailed -> e.message
-        else -> "The security key failed: ${e.message}"
+        else -> "The Security Key failed: ${e.message}"
     }
 
 /** The resident SSH keys found on a security key; the ones already saved are shown but can't be ticked. */
@@ -55,7 +55,7 @@ internal fun ResidentKeysDialog(
     var picked by remember(found) { mutableStateOf(fresh.toSet()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Keys on the security key") },
+        title = { Text("Keys on the Security Key") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -91,9 +91,8 @@ internal fun ResidentKeysDialog(
                     }
                 }
                 Text(
-                    "Caret saves the key handle, not a secret: the key still needs the security key to sign.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Caret saves the key handle, not a secret: the key still needs the Security Key to sign.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         },

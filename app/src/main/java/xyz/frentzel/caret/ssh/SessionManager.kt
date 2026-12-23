@@ -39,7 +39,7 @@ private const val PROBE_TIMEOUT_MS = 5_000L
 private const val TAG = "SessionManager"
 
 internal const val AGENT_OFF_FOR_TAB =
-    "Agent forwarding is off for this tab. Connect from Servers to forward again."
+    "Agent Forwarding is off for this session. Connect from Servers to forward again."
 
 enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED }
 
@@ -299,7 +299,7 @@ class SessionManager(
         publish()
         if (entry.refusalNoticed) return
         entry.refusalNoticed = true
-        sessionAlerts.notice(id, entry.label, "The server refused agent forwarding. Connected without it.")
+        sessionAlerts.notice(id, entry.label, "The server refused Agent Forwarding. Connected without it.")
     }
 
     // connect() starts the reader coroutine before it returns, so a shell that ends or a socket that

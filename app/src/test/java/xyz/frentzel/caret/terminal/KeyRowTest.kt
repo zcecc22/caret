@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.terminal
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,10 +56,13 @@ class KeyRowTest {
     @Test
     fun everyKeyFitsAPhoneWithoutScrolling() {
         row()
-        val width = compose.onRoot().getBoundsInRoot().right
+        // Every cap ends before the keyboard button starts: past that, the strip scrolls and the
+        // last cap is clipped flat against the divider.
+        val toggleLeft = compose.onNodeWithContentDescription("Show the keyboard").getBoundsInRoot().left
         RowKey.entries.forEach { key ->
             val node = compose.onNodeWithContentDescription(key.description).assertIsDisplayed()
-            assertTrue("${key.name} is cut off", node.getBoundsInRoot().right <= width - 40.dp)
+            // Unclipped: a clipped cap's bounds stop at the strip's edge, which hid this.
+            assertTrue("${key.name} is cut off", node.getUnclippedBoundsInRoot().right <= toggleLeft)
         }
     }
 

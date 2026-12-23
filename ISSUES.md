@@ -796,10 +796,17 @@ Secure Hardware and Biometric Unlock. Internal exception and log text is left al
 
 ### [x] T17.6 The keyboard button is a key cap
 It was a bare icon in dim_0 beside rounded bg_2 caps. Now the same cap, icon size and colour.
+- Follow-up (the user saw an artefact by the button): widening it to 42dp pushed the ten caps a
+  few dp past a 412dp phone, so the strip scrolled and clipped the ↓ cap flat against the
+  divider. The button is 38dp, and caps may shrink to 28dp (was 30) before the strip scrolls, so
+  the pill's real font width no longer tips it. `KeyRowTest` checks unclipped bounds against the
+  button's real position (clipped bounds stop at the strip's edge and hid this), but its pill
+  renders narrower than on the real screen, so the gallery's `terminal-session` is the check.
 
 ## Proposed commits
 
 Committed as:
+- `fix(terminal): keep every key cap whole beside the keyboard button` (T17.6 follow-up)
 - `fix(ui): polish from a full gallery review: search highlights, cyan accent and logo, capitalised technical terms, wording and contrast` (T17.1-T17.6)
 - `feat: reliability first (dead-peer keepalives, connect timeout, network-change probes), a connection checklist, haptics, and a full-screen gallery with one violet accent` (T15.1-T15.7, T16.1-T16.6; one commit, the tiers share files)
 - `feat(ui): a Prompt-like redesign: one home with live session cards and server tiles, sans chrome, grouped settings` (T14.1–T14.7, README screenshots)

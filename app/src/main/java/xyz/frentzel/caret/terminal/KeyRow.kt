@@ -122,7 +122,7 @@ fun KeyRow(
             modifier = Modifier
                 .width(ToggleWidth)
                 .fillMaxHeight()
-                .padding(start = 3.dp, end = KeyStripPadding, top = 5.dp, bottom = 5.dp)
+                .padding(start = 2.dp, end = KeyStripPadding, top = 5.dp, bottom = 5.dp)
                 .clip(KeyShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             iconSize = KeyIconSize,
@@ -258,9 +258,9 @@ private val RowHeight = 44.dp
 private val KeyStripPadding = 4.dp
 private val KeyShape = RoundedCornerShape(8.dp)
 // Ten cells, the session pill and the toggle fit a 412dp phone; narrower screens scroll the strip.
-private val MinCellWidth = 30.dp
+private val MinCellWidth = 28.dp
 private val KeyIconSize = 18.dp
-private val ToggleWidth = 42.dp
+private val ToggleWidth = 38.dp
 private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
 private val DividerWidth = 1.dp

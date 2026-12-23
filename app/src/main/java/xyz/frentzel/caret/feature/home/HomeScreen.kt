@@ -64,7 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import xyz.frentzel.caret.ui.design.GroupDialog
 import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.prefs.rememberPrefState
@@ -181,7 +183,24 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SectionLabel("Open sessions")
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                        // Bleeds to the screen's edges, the margin moved into its content
+                        // padding: a card scrolled off-screen goes under the edge, not cut at the
+                        // margin.
+                        val bleed = ScreenMargin + LocalReadableInset.current
+                        LazyRow(
+                            modifier = Modifier.layout { measurable, constraints ->
+                                val extra = bleed.roundToPx()
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minWidth = constraints.minWidth + 2 * extra,
+                                        maxWidth = constraints.maxWidth + 2 * extra,
+                                    )
+                                )
+                                layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+                            },
+                            contentPadding = PaddingValues(horizontal = bleed),
+                            horizontalArrangement = Arrangement.spacedBy(TileGap),
+                        ) {
                             items(liveSessions, key = { it.id }) { session ->
                                 LiveSessionCard(
                                     name = sessionDisplayName(session.hostId, session.label, hosts),
@@ -314,7 +333,7 @@ fun HomeScreen(
             title = { Text("Delete server?") },
             text = {
                 Text(
-                    "Removes “${host.label ?: host.hostname}”. Can't be undone.",
+                    "Removes \"${host.label ?: host.hostname}\". Can't be undone.",
                 )
             },
             confirmButton = {
@@ -332,10 +351,13 @@ fun HomeScreen(
     }
 
     groupBeingEdited?.let { group ->
-        GroupEditDialog(
-            group = group,
-            onSave = {
-                onUpdateGroup(it)
+        GroupDialog(
+            title = "Edit group",
+            confirmLabel = "Save",
+            initialName = group.name,
+            initialColor = group.color,
+            onConfirm = { name, color ->
+                onUpdateGroup(group.copy(name = name, color = color))
                 groupBeingEdited = null
             },
             onDismiss = { groupBeingEdited = null },
@@ -346,7 +368,7 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { groupPendingDelete = null },
             title = { Text("Delete group?") },
-            text = { Text("Removes “${group.name}”. Its servers are kept and become ungrouped.") },
+            text = { Text("Removes \"${group.name}\". Its servers are kept and become ungrouped.") },
             confirmButton = {
                 TextButton(colors = destructiveButtonColors(), onClick = {
                     onDeleteGroup(group)
@@ -356,49 +378,6 @@ fun HomeScreen(
             dismissButton = { TextButton(onClick = { groupPendingDelete = null }) { Text("Cancel") } },
         )
     }
-}
-
-@Composable
-private fun GroupEditDialog(group: GroupEntity, onSave: (GroupEntity) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(group.name) }
-    var color by remember { mutableIntStateOf(group.color) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit group") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Eight swatches don't fit one row of 48dp targets in a dialog: two even rows of four.
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    maxItemsInEachRow = 4,
-                ) {
-                    GroupEntity.SWATCHES.forEachIndexed { i, swatch ->
-                        ColorSwatch(
-                            argb = swatch,
-                            description = GroupEntity.SWATCH_NAMES.getOrElse(i) { "Colour ${i + 1}" },
-                            selected = color == swatch,
-                            onClick = { color = swatch },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = { onSave(group.copy(name = name.trim(), color = color)) },
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 /** Live or transitioning - the only states a [HostTile] shows a marker for. */

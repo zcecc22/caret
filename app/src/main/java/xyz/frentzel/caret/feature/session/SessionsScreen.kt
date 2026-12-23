@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalEmulator
+import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.prefs.BellPreferences
 import xyz.frentzel.caret.core.prefs.rememberPrefState
@@ -88,6 +89,7 @@ import xyz.frentzel.caret.terminal.ctrlChordCode
 import xyz.frentzel.caret.terminal.externalRowAt
 import xyz.frentzel.caret.terminal.findMatches
 import xyz.frentzel.caret.terminal.FloatingKeyboardToggle
+import xyz.frentzel.caret.terminal.TerminalSideInset
 import xyz.frentzel.caret.terminal.KeyRow
 import xyz.frentzel.caret.terminal.hardwareKeyCode
 import xyz.frentzel.caret.terminal.shouldHideKeyBar
@@ -135,6 +137,8 @@ fun SessionsScreen(
     // still renders, falling back to the host portion of its own identity string.
     hosts: List<HostEntity> = emptyList(),
     initialSessionId: Long? = null,
+    /** For a host without its own colour, its group's, as the server tiles show it. */
+    groups: List<GroupEntity> = emptyList(),
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     if (summaries.isEmpty()) {
@@ -199,7 +203,7 @@ fun SessionsScreen(
                 id = summary.id,
                 name = sessionDisplayName(summary.hostId, summary.label, hosts),
                 status = summary.status,
-                accent = host?.color?.let { Color(it) },
+                accent = (host?.color ?: groups.firstOrNull { it.id == host?.groupId }?.color)?.let { Color(it) },
                 agentForwarding = summary.agentForwarding,
                 connectedAt = summary.connectedAtElapsedRealtime,
                 negotiated = summary.negotiated,
@@ -612,11 +616,18 @@ internal fun SessionTabBody(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxSize()
+                .background(TerminalScheme.backgroundColor)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    // With the Key Row hidden, the pill and keyboard toggle float in a strip of
+                    // their own below the grid: over it, they hid the bottom rows (a full
+                    // screen's prompt, a long command typed at the right).
+                    .padding(bottom = if (keyBarHidden) FloatingStripHeight else 0.dp)
                     .background(TerminalScheme.backgroundColor)
+                    // Before the gestures, so touch offsets are measured from the grid's own edge.
+                    .padding(horizontal = TerminalSideInset)
                     // Preview rather than onKeyEvent: claims the event before
                     // TerminalInputCapture's BasicTextField, so Ctrl+C isn't first eaten by the
                     // field's own copy shortcut.
@@ -759,7 +770,8 @@ internal fun SessionTabBody(
                     linesBack = -topRow,
                     onClick = { topRow = 0 },
                     modifier = Modifier
-                        .align(if (keyBarHidden) Alignment.BottomCenter else Alignment.BottomEnd)
+                        // Hidden Key Row: at the strip's start, clear of the pill at its end.
+                        .align(if (keyBarHidden) Alignment.BottomStart else Alignment.BottomEnd)
                         .padding(12.dp),
                 )
             }
@@ -767,7 +779,7 @@ internal fun SessionTabBody(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(12.dp)
+                        .padding(horizontal = 12.dp, vertical = FloatingStripPadding)
                         .height(48.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -797,6 +809,8 @@ internal fun SessionTabBody(
             onKeyboardToggle = toggleKeyboard,
             modifier = Modifier.imePadding(),
             leading = pill,
+            // Connecting, failed or ended: nothing would receive the keys.
+            keysEnabled = summary.status == SessionStatus.CONNECTED,
         )
     }
 
@@ -952,6 +966,10 @@ private fun JumpToBottomBadge(linesBack: Int, onClick: () -> Unit, modifier: Mod
         )
     }
 }
+
+/** The strip under the grid that holds the floating pill and keyboard toggle (48dp) with the Key Row hidden. */
+internal val FloatingStripPadding = 6.dp
+internal val FloatingStripHeight = 48.dp + FloatingStripPadding * 2
 
 /** "Open" is offered only for an http(s) link or an IP (see [openableUri]); anything else is copy-only. */
 @Composable

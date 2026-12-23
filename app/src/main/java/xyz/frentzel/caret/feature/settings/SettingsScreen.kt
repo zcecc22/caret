@@ -1,7 +1,5 @@
 package xyz.frentzel.caret.feature.settings
 
-import xyz.frentzel.caret.ui.design.GroupedSection
-import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.ScreenScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import xyz.frentzel.caret.R
-import xyz.frentzel.caret.BuildConfig
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import java.io.File
 
@@ -49,14 +46,7 @@ fun SettingsScreen(
         ) {
             TerminalSettingsSections()
             KnownHostsSection(knownHostsFile)
-            GroupedSection(label = "About") {
-                GroupedRow(
-                    title = "Version",
-                    supporting = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    supportingIsMachineText = true,
-                )
-            }
-            LicenceSections()
+            AboutSections()
         }
     }
 }

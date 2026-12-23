@@ -37,7 +37,8 @@ class DialogScreenshots {
 
     private fun hostKey(mismatch: Boolean) = HostVerificationRequest(
         sessionId = 1, sessionLabel = "deploy@prod.example.com", hostname = "prod.example.com",
-        keyType = "ssh-ed25519", fingerprint = SampleData.ED25519_FINGERPRINT, isMismatch = mismatch, decide = {},
+        keyType = "ssh-ed25519", fingerprint = SampleData.ED25519_FINGERPRINT, isMismatch = mismatch,
+        previousFingerprints = if (mismatch) listOf(SampleData.ECDSA_FINGERPRINT) else emptyList(), decide = {},
     )
 
     @Test
@@ -58,12 +59,12 @@ class DialogScreenshots {
 
     @Test
     fun securityKeyTouch() = compose.dialogScreenshot("dialog-security-key-touch") {
-        SecurityKeyDialog(SecurityKeyPrompt.Touch("Sign in to prod.example.com"), onPin = {}, onCancel = {})
+        SecurityKeyDialog(SecurityKeyPrompt.Touch("Work Security Key, for the agent on prod.example.com"), onPin = {}, onCancel = {})
     }
 
     @Test
     fun securityKeyPin() = compose.dialogScreenshot("dialog-security-key-pin") {
-        SecurityKeyDialog(SecurityKeyPrompt.Pin("Sign in to prod.example.com", retries = 7, wrong = false), onPin = {}, onCancel = {})
+        SecurityKeyDialog(SecurityKeyPrompt.Pin("Work Security Key", retries = 7, wrong = false), onPin = {}, onCancel = {})
     }
 
     @Test

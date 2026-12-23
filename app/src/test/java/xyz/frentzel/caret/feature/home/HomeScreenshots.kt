@@ -69,7 +69,7 @@ class HomeScreenshots {
     val dir = TemporaryFolder()
 
     private val work = Group(1, "Work", Selenized.blue)
-    private val home = Group(2, "Home lab", Selenized.green)
+    private val home = Group(2, "Home lab", Selenized.orange)
     private val groups = listOf(work.entity, home.entity)
     private val hosts = listOf(
         host(1, "Production", "prod.example.com", "deploy", group = work),

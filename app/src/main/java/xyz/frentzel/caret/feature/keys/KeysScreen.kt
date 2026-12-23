@@ -77,6 +77,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.activity.ComponentActivity
@@ -262,13 +267,14 @@ fun KeysScreen(
                         )
                     }
                     item {
+                        // Inset like a grouped section's footer. Confirm Signatures explains
+                        // itself in its picker; this says only what the cards can't.
                         Text(
-                            "Pick a Key as a server's login in the server editor. Confirm Signatures asks for " +
-                                "your fingerprint when that Key signs, including through Agent Forwarding: every " +
-                                "time, or once per host for a period, which also ends when the screen turns off. " +
-                                "It applies to new connections.",
+                            "Pick a Key as a server's login in the server editor. Confirm Signatures " +
+                                "applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 }
@@ -436,9 +442,8 @@ fun KeysScreen(
                         listed == null -> "Checking which Keys are unused…"
                         listed.isEmpty() -> "Every Key is in use now. Nothing to remove."
                         else -> listed.joinToString("\n") { credentialLabel(it) } +
-                            "\n\nThese Private Keys are deleted from this device for good. That includes " +
-                            "Keys picked only on servers with forwarding off, and Keys you haven't used yet. " +
-                            "Public Keys you've already registered elsewhere stay valid."
+                            "\n\nNo server signs in with these or forwards them. Their Private Keys are deleted " +
+                            "from this device for good; Public Keys registered elsewhere stay valid."
                     },
                 )
             },
@@ -480,7 +485,7 @@ fun KeysScreen(
             text = {
                 Text(
                     listOfNotNull(
-                        "Removes “${credentialLabel(key)}” from this device. Public Keys you've already registered elsewhere stay valid.",
+                        "Removes \"${credentialLabel(key)}\" from this device. Public Keys you've already registered elsewhere stay valid.",
                         forwardedBy?.let(::keyDeleteForwardingWarning),
                     ).joinToString("\n\n"),
                 )
@@ -577,7 +582,7 @@ private fun KeyCard(
                     Text(
                         // A CA-signed key is accepted wherever that CA is trusted, not just by the
                         // hosts counted here, so the count alone understates its reach.
-                        listOf(description, usage).filter { it.isNotEmpty() }.joinToString(" · "),
+                        keySubtitle(listOf(description, usage).filter { it.isNotEmpty() }.joinToString(" · ")),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -746,8 +751,9 @@ private fun AddKeyDialog(
                 if (importing) {
                     Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Pick Key file") }
                     Text(
-                        "OpenSSH (including -sk Keys from ssh-keygen), PEM/PKCS#8 or PuTTY .ppk.",
+                        KEY_FILE_FORMATS,
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = privateKey,
@@ -820,3 +826,16 @@ private fun Modifier.pullUp(amount: Dp) = layout { measurable, constraints ->
     val shift = amount.roundToPx()
     layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
 }
+
+/** The import hint, the same in Keys and the server editor. */
+internal const val KEY_FILE_FORMATS = "OpenSSH (including -sk Keys from ssh-keygen), PEM/PKCS#8 or PuTTY .ppk."
+
+/** The card's subtitle with its Key Type (`ssh-ed25519`, `ecdsa-sha2-nistp256`, `sk-…`) in mono, as machine text; the rest in sans. */
+internal fun keySubtitle(text: String): AnnotatedString = buildAnnotatedString {
+    text.split(" · ").forEachIndexed { i, part ->
+        if (i > 0) append(" · ")
+        if (KEY_TYPE.matches(part)) withStyle(SpanStyle(fontFamily = ChromeMonoFontFamily)) { append(part) } else append(part)
+    }
+}
+
+private val KEY_TYPE = Regex("^(ssh|ecdsa|sk|rsa)-[A-Za-z0-9@.-]+$")

@@ -15,6 +15,6 @@ data class GroupEntity(
         val SWATCHES: List<Int> = Selenized.tagAccents.map { it.toArgb() }
 
         /** So TalkBack names a colour instead of reading an index. */
-        val SWATCH_NAMES = listOf("Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Violet", "Magenta")
+        val SWATCH_NAMES = listOf("Orange", "Yellow", "Cyan", "Blue", "Violet", "Magenta")
     }
 }

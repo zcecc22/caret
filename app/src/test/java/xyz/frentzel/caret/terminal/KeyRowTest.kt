@@ -41,9 +41,10 @@ class KeyRowTest {
 
     private val pressed = mutableListOf<String>()
 
-    private fun row() = compose.setContent {
+    private fun row(keysEnabled: Boolean = true) = compose.setContent {
         CaretTheme {
             KeyRow(
+                keysEnabled = keysEnabled,
                 ctrlLatched = false, altLatched = false,
                 onCtrlToggle = { pressed += "ctrl" }, onAltToggle = { pressed += "alt" },
                 onSpecialKey = { code, mods -> pressed += "$code/$mods" }, onPaste = { pressed += "paste" },
@@ -52,6 +53,14 @@ class KeyRowTest {
                 leading = { SessionPill(SessionItem(1, "Production", SessionStatus.CONNECTED), count = 2, onClick = {}) },
             )
         }
+    }
+
+    @Test
+    fun withTheSessionNotConnected_theKeysSendNothing() {
+        row(keysEnabled = false)
+        compose.onNodeWithContentDescription(RowKey.TAB.description).performClick()
+        compose.onNodeWithContentDescription(RowKey.LEFT.description).performClick()
+        assertTrue("sent $pressed", pressed.isEmpty())
     }
 
     @Test

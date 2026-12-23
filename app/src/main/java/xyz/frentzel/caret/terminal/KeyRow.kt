@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.terminal
 
+import androidx.compose.ui.draw.alpha
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import android.view.ViewConfiguration
@@ -76,6 +77,8 @@ fun KeyRow(
     onKeyboardToggle: () -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    /** False while the session isn't connected: the keys dim and send nothing; the pill and toggle still work. */
+    keysEnabled: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -98,7 +101,8 @@ fun KeyRow(
                     .weight(1f)
                     .fillMaxHeight()
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = KeyStripPadding),
+                    .padding(start = KeyStripPadding)
+                    .alpha(if (keysEnabled) 1f else DisabledKeyAlpha),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 keys.forEach { key ->
@@ -112,7 +116,7 @@ fun KeyRow(
                         latched = latched,
                         width = cellWidth,
                         onTap = {
-                            when (val action = key.action) {
+                            if (keysEnabled) when (val action = key.action) {
                                 is RowKeyAction.Special -> onSpecialKey(action.keyCode, action.extraModifiers)
                                 RowKeyAction.CtrlLatch -> onCtrlToggle()
                                 RowKeyAction.AltLatch -> onAltToggle()
@@ -120,7 +124,7 @@ fun KeyRow(
                             }
                         },
                         onRepeat = (key.action as? RowKeyAction.Special)
-                            ?.takeIf { it.repeats }
+                            ?.takeIf { it.repeats && keysEnabled }
                             ?.let { action -> { onSpecialKey(action.keyCode, action.extraModifiers) } },
                     )
                 }
@@ -293,6 +297,7 @@ fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
 }
 
 internal val KeyRowHeight = 44.dp
+private const val DisabledKeyAlpha = 0.38f
 private val KeyStripPadding = 4.dp
 private val KeyShape = RoundedCornerShape(8.dp)
 // Ten keys and the keyboard button, eleven cells, fit beside the session pill on a 412dp phone;

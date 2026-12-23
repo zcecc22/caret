@@ -41,6 +41,7 @@ import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.NoopSessionAlerts
 import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.assumeScreenshots
 import xyz.frentzel.caret.testing.screenshot
@@ -110,7 +111,11 @@ class LiveSessionScreenshots {
         trust.close()
     }
 
-    private val hosts = listOf(host(1, "Production"), host(2, "Raspberry Pi"))
+    // Coloured as Home shows them (SampleData): Production by its group, the Pi by its own colour.
+    private val hosts = listOf(
+        host(1, "Production").copy(groupId = SampleData.work.id),
+        host(2, "Raspberry Pi").copy(color = SampleData.hosts.first { it.id == 5L }.color),
+    )
 
     /** Two connected sessions, Production selected; returns Production's id. */
     private fun twoSessions(): Long {
@@ -140,7 +145,7 @@ class LiveSessionScreenshots {
 
     private fun shot(name: String, prod: Long, beforeCapture: () -> Unit) =
         compose.screenshot(name, beforeCapture = beforeCapture) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
         }
 
     @Test
@@ -180,7 +185,7 @@ class LiveSessionScreenshots {
                 hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
             }
             CompositionLocalProvider(LocalConfiguration provides attached) {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
             }
         }
     }
@@ -196,7 +201,7 @@ class LiveSessionScreenshots {
         compose.screenshot("terminal-failed", beforeCapture = {
             waitFor(message = "the session never failed") { status(id) == SessionStatus.FAILED }
         }) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = id)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = id)
         }
     }
 
@@ -218,7 +223,7 @@ class LiveSessionScreenshots {
         val prod = twoSessions()
         compose.setContent {
             CaretTheme {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
             }
         }
         print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")

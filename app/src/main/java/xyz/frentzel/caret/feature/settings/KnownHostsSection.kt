@@ -103,8 +103,13 @@ fun KnownHostsSection(knownHostsFile: File) {
     pendingRemoval?.let { row ->
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
-            title = { Text("Forget this Key?") },
-            text = { Text("The next connection will prompt to trust it again.") },
+            title = { Text("Forget this Host Key?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MachineText("${row.hostDisplay}  ${row.keyType}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("The next connection to it asks you to trust it again.")
+                }
+            },
             confirmButton = {
                 TextButton(colors = destructiveButtonColors(), onClick = {
                     pendingRemoval = null
@@ -116,7 +121,7 @@ fun KnownHostsSection(knownHostsFile: File) {
                             }
                             .onFailure {
                                 Log.w(TAG, "failed to remove known_hosts entry", it)
-                                error = "Couldn't remove that Key."
+                                error = "Couldn't remove that Host Key."
                             }
                     }
                 }) { Text("Forget") }
@@ -147,7 +152,7 @@ private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
                     )
                 }
                 IconButton(onClick = onRemove) {
-                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget this Key")
+                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget the Host Key for ${row.hostDisplay}")
                 }
             }
             FingerprintBlock(fingerprint = row.fingerprint, modifier = Modifier.padding(end = 12.dp))

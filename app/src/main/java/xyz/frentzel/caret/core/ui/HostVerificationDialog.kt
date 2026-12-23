@@ -95,7 +95,7 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "This doesn't match the Key Caret saw last time: a server rebuild, or " +
+                    "This doesn't match the Host Key Caret saw last time: a server rebuild, or " +
                             "someone intercepting the connection.",
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -104,7 +104,10 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FingerprintBlock(request.fingerprint)
+                // Both, so there is something to compare with what the server's admin reports.
+                request.previousFingerprints.forEach { previous -> CaptionedFingerprint("Trusted before", previous) }
+                if (request.previousFingerprints.isEmpty()) FingerprintBlock(request.fingerprint)
+                else CaptionedFingerprint("Presented now", request.fingerprint)
                 Text(
                     "Only continue if you're sure this change is expected.",
                     style = MaterialTheme.typography.bodySmall,
@@ -130,4 +133,12 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
         },
         dismissButton = { TextButton(onClick = { request.decide(false) }) { Text("Cancel (recommended)") } },
     )
+}
+
+@Composable
+private fun CaptionedFingerprint(caption: String, fingerprint: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FingerprintBlock(fingerprint)
+    }
 }

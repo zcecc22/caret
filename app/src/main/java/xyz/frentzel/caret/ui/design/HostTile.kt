@@ -93,6 +93,9 @@ fun HostTile(
             Row(verticalAlignment = Alignment.Top) {
                 HostBadge(displayName, accent)
                 Spacer(Modifier.weight(1f))
+                // Beside the badge, not under the address: a third line made a live tile taller
+                // than the others in its grid row.
+                if (liveStatus != null) StatusMarker(liveStatus, Modifier.align(Alignment.CenterVertically))
                 // No ⋮ on every tile: long-press opens the menu (TalkBack offers it as "Host options").
                 // The empty box anchors the menu at the tile's top-right corner.
                 Box(Modifier.size(1.dp)) {
@@ -127,7 +130,6 @@ fun HostTile(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (liveStatus != null) StatusMarker(liveStatus, Modifier.padding(top = 6.dp))
             }
         }
     }

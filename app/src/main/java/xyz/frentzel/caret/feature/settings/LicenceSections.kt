@@ -1,6 +1,10 @@
 package xyz.frentzel.caret.feature.settings
 
 import xyz.frentzel.caret.BuildConfig
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
+import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.GroupedSection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +61,7 @@ internal const val SOURCE_REPOSITORY_URL = "https://github.com/zcecc22/caret"
  * instead of depending on a network fetch.
  */
 @Composable
-fun LicenceSections() {
+fun AboutSections() {
     val resources = LocalResources.current
 
     // Read once per composition: fixed text blobs, and nothing worth re-reading off disk each time
@@ -73,57 +77,18 @@ fun LicenceSections() {
     var licenseExpanded by rememberSaveable { mutableStateOf(false) }
     var noticeExpanded by rememberSaveable { mutableStateOf(false) }
 
-    GroupedSection(label = "Licences") {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Caret", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Caret is a fork of Shellwave (github.com/LordOfPolls/Shellwave), copyright the " +
-                        "Shellwave contributors, whose work it builds on. It is not affiliated with or " +
-                        "endorsed by Shellwave. " +
-                        "It is free software: you can redistribute it and/or modify it under the " +
-                        "terms of the GNU General Public License version 3 (GPLv3) as published by the " +
-                        "Free Software Foundation. It is distributed WITHOUT ANY WARRANTY, without even " +
-                        "the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. " +
-                        "The full licence text is reproduced below.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
+    var licencesExpanded by rememberSaveable { mutableStateOf(false) }
 
-    // The app's strongest compliance obligation, so it gets its own card ahead of the general
-    // third-party list instead of being one more entry inside the reproduced NOTICE text.
-    GroupedSection {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Terminal engine", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "The terminal-emulation engine is the Termux project's terminal-emulator " +
-                    "module (termux/termux-app), unmodified, copyright the Termux project and its " +
-                    "contributors, licensed under the GNU General Public License v3.0 only, the " +
-                    "same licence as Caret itself. It is built from upstream commit " +
-                    "${BuildConfig.TERMUX_COMMIT}; see NOTICE below. Its local-shell library is " +
-                    "left out: Caret connects over SSH instead.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-
-    GroupedSection {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Source code", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "GPLv3 requires that anyone who receives this app also be told how to get the " +
-                        "corresponding source code for the exact version they're running:",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+    // Version, where the source is (GPLv3 §6: always in sight, not behind a tap), and the
+    // licences folded into one row: open, they took up half of Settings.
+    GroupedSection(label = "About") {
+        GroupedRow(
+            title = "Version",
+            supporting = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            supportingIsMachineText = true,
+        )
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Source code", style = MaterialTheme.typography.bodyLarge)
             Text(
                 buildAnnotatedString {
                     withLink(
@@ -139,73 +104,132 @@ fun LicenceSections() {
                     ) { append(SOURCE_REPOSITORY_URL) }
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace
+                fontFamily = ChromeMonoFontFamily,
             )
-        }
-    }
-
-    GroupedSection {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    "Third-party notices",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    noticeExpanded = !noticeExpanded
-                }) { Text(if (noticeExpanded) "Hide" else "Show") }
-            }
             Text(
-                "Attribution for the terminal engine, plus every bundled Font and " +
-                        "third-party library and its licence, reproduced verbatim from this " +
-                        "repository's own NOTICE file, not retyped, so this screen can never say " +
-                        "something different from it.",
+                "The corresponding source for every version, as GPLv3 requires.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (noticeExpanded) {
+        }
+        GroupedRow(
+            title = "Licences",
+            supporting = "GPLv3, the terminal engine, third-party notices",
+            onClick = { licencesExpanded = !licencesExpanded },
+            trailing = {
+                Icon(
+                    painterResource(if (licencesExpanded) R.drawable.ic_sym_expand_less else R.drawable.ic_sym_expand_more),
+                    contentDescription = if (licencesExpanded) "Hide licences" else "Show licences",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+    }
+
+    if (licencesExpanded) {
+        GroupedSection {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Caret", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    noticeText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
+                    "Caret is a fork of Shellwave (github.com/LordOfPolls/Shellwave), copyright the " +
+                            "Shellwave contributors, whose work it builds on. It is not affiliated with or " +
+                            "endorsed by Shellwave. " +
+                            "It is free software: you can redistribute it and/or modify it under the " +
+                            "terms of the GNU General Public License version 3 (GPLv3) as published by the " +
+                            "Free Software Foundation. It is distributed WITHOUT ANY WARRANTY, without even " +
+                            "the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. " +
+                            "The full licence text is reproduced below.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
-    }
 
-    GroupedSection {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+        // The app's strongest compliance obligation, so it gets its own card ahead of the general
+        // third-party list instead of being one more entry inside the reproduced NOTICE text.
+        GroupedSection {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text("Terminal engine", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Full licence text (GPLv3)",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
+                    "The terminal-emulation engine is the Termux project's terminal-emulator " +
+                        "module (termux/termux-app), unmodified, copyright the Termux project and its " +
+                        "contributors, licensed under the GNU General Public License v3.0 only, the " +
+                        "same licence as Caret itself. It is built from upstream commit " +
+                        "${BuildConfig.TERMUX_COMMIT}; see NOTICE below. Its local-shell library is " +
+                        "left out: Caret connects over SSH instead.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = {
-                    licenseExpanded = !licenseExpanded
-                }) { Text(if (licenseExpanded) "Hide" else "Show") }
             }
-            if (licenseExpanded) {
+        }
+
+        GroupedSection {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Third-party notices",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        noticeExpanded = !noticeExpanded
+                    }) { Text(if (noticeExpanded) "Hide" else "Show") }
+                }
                 Text(
-                    licenseText,
+                    "Attribution for the terminal engine, plus every bundled Font and " +
+                            "third-party library and its licence, reproduced verbatim from this " +
+                            "repository's own NOTICE file, not retyped, so this screen can never say " +
+                            "something different from it.",
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (noticeExpanded) {
+                    Text(
+                        noticeText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+
+        GroupedSection {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Full licence text (GPLv3)",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        licenseExpanded = !licenseExpanded
+                    }) { Text(if (licenseExpanded) "Hide" else "Show") }
+                }
+                if (licenseExpanded) {
+                    Text(
+                        licenseText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
         }
     }

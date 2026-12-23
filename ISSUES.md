@@ -960,12 +960,74 @@ a row of a swipe the other way. `TerminalGesturesTouchTest`, `LiveSessionScrollT
 - Device: feel of the fling (friction 2, from 400 dp/s, capped at 8000), and tmux with the
   default Wheel speed tracking the finger.
 
+## Tier 21: bugs, clutter and missed points from a deep gallery and code review
+
+The user's request (2026-12-23): look for bugs deeply, screenshots included, catching formatting,
+clutter and missed points. All 45 gallery images were reviewed and every suspect checked in code.
+Items marked *(the user's call)* are open questions, not implemented.
+
+### [x] T21.1 Floating controls cover the terminal
+With a Physical Keyboard hiding the Key Row, the pill, keyboard toggle and jump-to-bottom badge
+floated over the grid's bottom rows. The grid now ends above a 60dp strip that holds them; the
+badge moved to the strip's start, clear of the pill. `FloatingControlsTest` (fails without the fix).
+- Device: with a real Physical Keyboard, a full screen's last row stays visible.
+
+### [x] T21.2 A changed Host Key shows what was trusted before
+The mismatch dialog showed only the new Fingerprint. `HostVerificationRequest.previousFingerprints`
+carries the plain known_hosts entries for that host and key type; the dialog shows "Trusted before"
+and "Presented now". `LiveServerHostKeyTest` asserts it on both backends.
+
+### [x] T21.3 Resident Keys rows don't repeat themselves
+With no user name the title fell back to the application, which the subtitle showed again, and the
+default `ssh:` was shown bare. `residentKeyLines`, `ResidentKeyLinesTest`.
+
+### [x] T21.4 Security Key prompts: the subtitle is prose, not machine text
+The Key's label (or "…, for the agent on host") is now sans; the fixture shows the real form. "the
+Key's FIDO2 PIN" and "before the Key locks" now name the Security Key.
+
+### [x] T21.5 The terminal clears the display cutout
+The root Scaffold's insets leave out the cutout, so sideways the first columns could sit under the
+camera. The terminal pads for `WindowInsets.displayCutout` beyond what the bars already padded.
+- Device: sideways on a phone with a cutout, column 0 is visible.
+
+### [x] T21.6 Formatting and consistency
+Open sessions row bleeds to the screen edges (cards no longer cut at the margin). LIVE sits on a
+tile's badge row, so tiles in a row keep one height. The import hint is one text in Keys and the
+server editor, dim like other hints; the Keys footer is inset like a section footer. The Key card
+sets its Key Type in mono (`keySubtitle`). "Forget this Host Key?" names the host; "Host Key" in the
+mismatch text; "Jump Host" in its help. Quotes match the straight apostrophes. New group and Edit
+group share `GroupDialog`, colours included. The Font picker draws each name in its Font. The
+session sheet's badges fall back to the group colour like the tiles (it ignored groups); the Keys
+and live-session fixtures use Home's sample servers. Not done: icons for the add-Key menu (no
+fitting Material Symbols in the project; it would need new icon files).
+
+### [x] T21.7 Clutter and missed points
+Shorter help: Agent Forwarding (the risk in one sentence), Allow Legacy Algorithms, Wheel speed,
+the Keys footer, and Remove unused Keys (it claimed use was tracked; it isn't). "Unused" is now
+"Not on any server", and usage counts say servers, not hosts. The server editor asks Hostname,
+Port and Username first, then Label and Group; "This host has no saved…" says server. The Key Row
+dims and sends nothing while the session isn't connected; the pill and toggle still work
+(`KeyRowTest`). Checked, no change: the session card's menu already adds Reconnect once a session
+ends; the jump-to-bottom badge already has a full content description; the pill's count is the
+number of sessions (the failed picture had one); Generate a Key offers Secure Hardware only for
+ECDSA; the lighter Appearance header was the press highlight captured after the tap.
+
+### [x] T21.8 Three calls (the user's, 2026-12-23: all three)
+- The terminal keeps `TerminalSideInset` (4dp) on each side, applied before the gestures so touch
+  offsets are measured from the grid; the Settings estimate subtracts it.
+- About is one group: Version, the source URL (always in sight, for GPLv3 §6), and a Licences row
+  that opens the Caret, terminal engine, third-party and GPLv3 texts. The separate Source code card
+  is gone; Settings stays one page.
+- Server and group colours are six: orange, yellow, cyan, blue, violet, magenta. Red and green
+  read as failed and live. A colour already saved stays; the pickers no longer offer it.
+
 ## Proposed commits
 
 Not yet committed:
 - (nothing)
 
 Committed as:
+- `fix(ui): a deep gallery review: floating controls below the grid, old and new Host Key Fingerprints, cutout padding, Security Key and resident Key labels, consistent hints, wording, group colours and shorter help; a 4dp terminal inset, licences folded into About, no red or green tags` (T21.1-T21.8)
 - `fix(terminal): scrolling that works in tmux: fast swipes no longer lost to the input field, a Wheel speed setting, arrows on the alternate screen, momentum` (T20.1-T20.4)
 - `feat(ui): one-page Settings, alphabetical Servers without search or sort, drag-to-speed-up arrows, no Agent Forwarding prompt, the keyboard waits for the session, no gap under the Key Row, Key capitalised, Inconsolata by default, columns × rows in Settings, Signatures confirmed once per host for a chosen period` (T19.1-T19.10)
 - `feat(ssh): post-quantum key exchange everywhere (ML-KEM proven, sntrup761 added), a hardened algorithm policy with a per-server legacy switch, and the negotiated algorithms in the session sheet` (T18.1-T18.5)

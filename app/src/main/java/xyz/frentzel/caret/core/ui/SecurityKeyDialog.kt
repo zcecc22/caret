@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import xyz.frentzel.caret.ssh.fido.SecurityKeyPrompt
-import xyz.frentzel.caret.ui.design.MachineText
 
 /**
  * What [xyz.frentzel.caret.ssh.fido.SecurityKeyGate] is waiting for: a key to be connected, a
@@ -47,7 +46,8 @@ fun SecurityKeyDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MachineText(
+                // The Key's own label (and, for the agent, the host asking): words, so the UI sans.
+                Text(
                     prompt.label,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -65,9 +65,9 @@ fun SecurityKeyDialog(
                     is SecurityKeyPrompt.Pin -> {
                         Text(
                             if (prompt.wrong) {
-                                "Wrong PIN. ${prompt.retries} attempts left before the Key locks."
+                                "Wrong PIN. ${prompt.retries} attempts left before the Security Key locks."
                             } else {
-                                "Enter the Key's FIDO2 PIN. ${prompt.retries} attempts left."
+                                "Enter the Security Key's PIN. ${prompt.retries} attempts left."
                             },
                             color = if (prompt.wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )

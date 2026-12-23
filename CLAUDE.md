@@ -6,7 +6,7 @@
 `LICENSE`, `NOTICE` and the README. The branch is `main`. Remotes:
 `github` (`git@github.com:zcecc22/caret.git`, runs CI and releases) and `origin` (the user's own git
 server). **Never push to upstream Shellwave.**
-Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `LicenseScreen.kt`).
+Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `feature/settings/LicenceSections.kt`).
 
 The README, `NOTICE` and the licence screen credit Shellwave for the foundation and say Caret is
 not affiliated with it; the README and `NOTICE` also say, in one line, that Caret is developed with
@@ -181,6 +181,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 Accents also: magenta `#f275be`, orange `#ed8649`, violet `#af88eb`; bright variants
 `#ff665c #84c747 #ebc13d #58a3ff #ff84cd #53d6c7 #fd9456 #bd96fa`.
 Terminal ANSI 0–7: bg_1 red green yellow blue magenta cyan dim_0; 8–15: bg_2 + bright accents + fg_1.
+Server and group colours are six tag accents (`Selenized.tagAccents`): orange, yellow, cyan, blue,
+violet, magenta. No red or green: beside a server they read as failed and live (the user's call,
+2026-12-23). The terminal grid keeps `TerminalSideInset` (4dp) on each side.
 
 Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons or branding):
 - One root, no tab bar: Home ("Servers") holds open sessions as `LiveSessionCard`s, recents, and

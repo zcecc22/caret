@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.settings
 
+import androidx.compose.ui.text.font.FontFamily
 import xyz.frentzel.caret.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
@@ -96,6 +97,8 @@ internal fun <T> SettingsPicker(
     labelOf: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    /** A face per option to draw its name in (the Font picker); null keeps the UI sans. */
+    fontOf: (T) -> FontFamily? = { null },
 ) {
     PickerRow(
         title = title,
@@ -106,7 +109,7 @@ internal fun <T> SettingsPicker(
     ) { dismiss ->
         options.forEach { option ->
             DropdownMenuItem(
-                text = { Text(labelOf(option)) },
+                text = { Text(labelOf(option), fontFamily = fontOf(option)) },
                 onClick = { dismiss(); onSelect(option) },
                 trailingIcon = if (option == selected) {
                     { Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }

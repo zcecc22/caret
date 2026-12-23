@@ -1,6 +1,13 @@
 package xyz.frentzel.caret.terminal
 
+import androidx.compose.ui.unit.dp
 import kotlin.math.max
+
+/**
+ * Space on either side of the grid, so column 0 isn't against the screen's edge or its rounded
+ * corners. The live terminal pads by it and the settings' estimate subtracts it.
+ */
+val TerminalSideInset = 4.dp
 
 /** A terminal's size in character cells. */
 data class TerminalGrid(val columns: Int, val rows: Int)

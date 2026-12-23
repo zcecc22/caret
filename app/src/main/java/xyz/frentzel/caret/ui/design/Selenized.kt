@@ -41,7 +41,8 @@ object Selenized {
     )
 
     /** Accent choices offered for host and group tags. */
-    val tagAccents: List<Color> = listOf(red, orange, yellow, green, cyan, blue, violet, magenta)
+    // No red or green: beside a server they read as failed and live (the status colours).
+    val tagAccents: List<Color> = listOf(orange, yellow, cyan, blue, violet, magenta)
 }
 
 /** Material 3 roles mapped onto Selenized Dark. */

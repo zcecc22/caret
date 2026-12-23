@@ -81,10 +81,10 @@ internal fun ResidentKeysDialog(
                     ) {
                         Checkbox(checked = ticked, onCheckedChange = null, enabled = !saved)
                         Column {
-                            Text(key.userName?.takeIf { it.isNotBlank() } ?: key.application)
+                            val (title, detail) = residentKeyLines(key.userName, key.application, key.type)
+                            Text(title)
                             MachineText(
-                                listOfNotNull(key.application, key.type.substringBefore('@'), "already saved".takeIf { saved })
-                                    .joinToString(" · "),
+                                listOfNotNull(detail, "already saved".takeIf { saved }).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -101,4 +101,16 @@ internal fun ResidentKeysDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * A resident key's row: its user name, else its application, as the title; the subtitle says only
+ * what the title doesn't (the application if it isn't the title, and not a bare default `ssh:`),
+ * then the Key Type.
+ */
+internal fun residentKeyLines(userName: String?, application: String, type: String): Pair<String, String> {
+    val user = userName?.takeIf { it.isNotBlank() }
+    val title = user ?: application
+    val app = application.takeIf { user != null && it != "ssh:" }
+    return title to listOfNotNull(app, type.substringBefore('@')).joinToString(" · ")
 }

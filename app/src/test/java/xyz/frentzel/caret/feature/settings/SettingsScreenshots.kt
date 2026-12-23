@@ -52,7 +52,7 @@ class SettingsScreenshots {
             if (text != null) {
                 // Down to the end first, then back up: scrolling a node into view from below
                 // leaves it at the top edge, from above at the bottom one.
-                compose.onNodeWithText("Full licence text (GPLv3)").performScrollTo()
+                compose.onNodeWithText("Licences").performScrollTo()
                 compose.onNodeWithText(text).performScrollTo()
             }
         }) { SettingsScreen(onBack = {}, knownHostsFile = file) }
@@ -80,6 +80,6 @@ class SettingsScreenshots {
     @Test
     fun forgetHost() = compose.openedScreenshot("dialog-forget-host-key", act = {
         onNodeWithText("prod.example.com").performScrollTo()
-        onAllNodesWithContentDescription("Forget this Key")[0].performClick()
+        onAllNodesWithContentDescription("Forget the Host Key", substring = true)[0].performClick()
     }) { SettingsScreen(onBack = {}, knownHostsFile = knownHostsFile()) }
 }

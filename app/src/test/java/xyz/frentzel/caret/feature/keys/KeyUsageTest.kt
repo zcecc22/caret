@@ -28,7 +28,7 @@ class KeyUsageTest {
 
     @Test
     fun `a key nothing touches is unused`() {
-        assertEquals("Unused", keyUsageSummary(1, listOf(host(1), host(2, forwarding = true, keyIds = listOf(7)))))
+        assertEquals("Not on any server", keyUsageSummary(1, listOf(host(1), host(2, forwarding = true, keyIds = listOf(7)))))
     }
 
     @Test
@@ -38,17 +38,17 @@ class KeyUsageTest {
             host(2, forwarding = true, keyIds = listOf(1, 5)),
             host(3, forwarding = true, keyIds = listOf(1)),
         )
-        assertEquals("Login for 1 host · Forwarded to 2 hosts", keyUsageSummary(1, hosts))
+        assertEquals("Login for 1 server · Forwarded to 2 servers", keyUsageSummary(1, hosts))
     }
 
     @Test
     fun `forwarding alone is not reported as unused`() {
-        assertEquals("Forwarded to 1 host", keyUsageSummary(1, listOf(host(1, forwarding = true, keyIds = listOf(1)))))
+        assertEquals("Forwarded to 1 server", keyUsageSummary(1, listOf(host(1, forwarding = true, keyIds = listOf(1)))))
     }
 
     @Test
     fun `a host with forwarding switched off does not forward its picked keys`() {
-        assertEquals("Unused", keyUsageSummary(1, listOf(host(1, forwarding = false, keyIds = listOf(1)))))
+        assertEquals("Not on any server", keyUsageSummary(1, listOf(host(1, forwarding = false, keyIds = listOf(1)))))
     }
 
     @Test

@@ -32,6 +32,8 @@ data class HostVerificationRequest(
     val keyType: String,
     val fingerprint: String,
     val isMismatch: Boolean,
+    /** On a mismatch, the Fingerprints known_hosts trusted for this host and key type; empty if only a CA did. */
+    val previousFingerprints: List<String> = emptyList(),
     val decide: (accept: Boolean) -> Unit,
 )
 
@@ -64,7 +66,8 @@ class HostVerificationGate {
         hostname: String,
         keyType: String,
         fingerprint: String,
-        isMismatch: Boolean
+        isMismatch: Boolean,
+        previousFingerprints: List<String> = emptyList(),
     ): Boolean =
         runBlocking {
             val deferred = CompletableDeferred<Boolean>()
@@ -76,7 +79,8 @@ class HostVerificationGate {
                     hostname,
                     keyType,
                     fingerprint,
-                    isMismatch
+                    isMismatch,
+                    previousFingerprints,
                 ) { accepted ->
                     if (inFlight.remove(attemptToken) != null) {
                         _pending.update { m -> m - attemptToken }
@@ -173,7 +177,12 @@ open class TofuKnownHostsVerifier(
             hostname,
             key.type,
             key.sha256Fingerprint,
-            isMismatch = true
+            isMismatch = true,
+            // What was trusted before, so the dialog can show both: a Fingerprint alone can't be
+            // compared with anything.
+            previousFingerprints = synchronized(entries) {
+                entries.filter { it.isPlain && it.appliesTo(key.type, hostname) }.mapNotNull { it.key?.sha256Fingerprint }.distinct()
+            },
         )
         if (accepted) persist(hostname, key, revokeSuperseded = true)
         return accepted

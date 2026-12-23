@@ -1,11 +1,13 @@
 package xyz.frentzel.caret.feature.settings
 
+import androidx.compose.ui.text.font.Font
 import android.content.Context
 import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.terminal.terminalGrid
 import xyz.frentzel.caret.terminal.TerminalRenderer
 import xyz.frentzel.caret.terminal.TerminalGrid
 import xyz.frentzel.caret.terminal.KeyRowHeight
+import xyz.frentzel.caret.terminal.TerminalSideInset
 import androidx.compose.material3.Surface
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
@@ -115,6 +117,8 @@ internal fun TerminalProfileFields(
             options = TerminalFontFamily.entries,
             selected = currentFamily,
             labelOf = { it.displayName },
+            // Each name in its own Font, so the choice is made by seeing it.
+            fontOf = { family -> family.fontRes?.let { FontFamily(Font(it)) } },
             onSelect = { family ->
                 if (family == TerminalFontFamily.CUSTOM) {
                     pickCustomFont.launch(arrayOf("*/*"))
@@ -340,6 +344,7 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     val statusBar = WindowInsets.statusBars.getTop(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
     val keyRow = with(density) { KeyRowHeight.roundToPx() }
+    val sides = with(density) { (TerminalSideInset * 2).roundToPx() }
     val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, profile.lineHeightMultiplier, density) {
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.fromStored(profile.fontFamily), profile.customFontUri)
         TerminalRenderer(with(density) { profile.fontSizeSp.sp.toPx() }.toInt(), typeface, profile.lineHeightMultiplier)
@@ -347,8 +352,8 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     if (window.width == 0 || window.height == 0) return
     val short = minOf(window.width, window.height)
     val long = maxOf(window.width, window.height)
-    val upright = terminalGrid(short, long - statusBar - navigationBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
-    val sideways = terminalGrid(long, short - statusBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
+    val upright = terminalGrid(short - sides, long - statusBar - navigationBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
+    val sideways = terminalGrid(long - sides, short - statusBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = "On this phone: ${upright.columns} columns by ${upright.rows} rows upright, " +

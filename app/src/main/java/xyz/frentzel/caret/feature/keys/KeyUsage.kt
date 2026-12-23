@@ -13,10 +13,10 @@ fun keyUsageSummary(keyId: Long, hosts: List<HostEntity>): String {
     return listOfNotNull(
         "Login for ${hostCount(login)}".takeIf { login > 0 },
         "Forwarded to ${hostCount(forwarded)}".takeIf { forwarded > 0 },
-    ).joinToString(" · ").ifEmpty { "Unused" }
+    ).joinToString(" · ").ifEmpty { "Not on any server" }
 }
 
-private fun hostCount(n: Int) = "$n ${if (n == 1) "host" else "hosts"}"
+private fun hostCount(n: Int) = "$n ${if (n == 1) "server" else "servers"}"
 
 fun unusedKeys(keys: List<CredentialEntity>, hosts: List<HostEntity>): List<CredentialEntity> =
     keys.filter { key -> hosts.none { it.credentialId == key.id } && hostsForwardingKey(key.id, hosts).isEmpty() }

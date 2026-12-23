@@ -22,8 +22,11 @@ internal object SampleData {
     /** The SHA256 fingerprint shown for [ED25519]. */
     const val ED25519_FINGERPRINT = "SHA256:SV7Ow5QYImEB/IIN1hItBJCWyjJguAdP1jqdzjBHfSo"
 
+    /** The SHA256 fingerprint shown for [ECDSA]. */
+    const val ECDSA_FINGERPRINT = "SHA256:dzc1rsxWilzIrrxrgHGzWUmqNry/leZZMpXYmxd4PmU"
+
     val work = GroupEntity(id = 1, name = "Work", color = Selenized.blue.toArgb())
-    val homeLab = GroupEntity(id = 2, name = "Home lab", color = Selenized.green.toArgb())
+    val homeLab = GroupEntity(id = 2, name = "Home lab", color = Selenized.orange.toArgb())
     val groups = listOf(work, homeLab)
 
     val hosts = listOf(

@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.host
 
+import xyz.frentzel.caret.feature.keys.KEY_FILE_FORMATS
+import xyz.frentzel.caret.ui.design.GroupDialog
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import android.content.ClipData
 import androidx.activity.compose.LocalActivity
@@ -497,31 +499,18 @@ fun AddEditHostScreen(
     }
 
     if (newGroupDialog) {
-        var name by rememberSaveable { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { newGroupDialog = false },
-            title = { Text("New group") },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    singleLine = true,
-                )
+        GroupDialog(
+            title = "New group",
+            confirmLabel = "Create",
+            initialName = "",
+            initialColor = nextGroupColor(groups),
+            onConfirm = { name, color ->
+                scope.launch {
+                    groupId = groupDao.insert(GroupEntity(name = name, color = color))
+                    newGroupDialog = false
+                }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        val typed = name.trim()
-                        scope.launch {
-                            groupId = groupDao.insert(GroupEntity(name = typed, color = nextGroupColor(groups)))
-                            newGroupDialog = false
-                        }
-                    },
-                ) { Text("Create") }
-            },
-            dismissButton = { TextButton(onClick = { newGroupDialog = false }) { Text("Cancel") } },
+            onDismiss = { newGroupDialog = false },
         )
     }
 
@@ -578,35 +567,6 @@ fun AddEditHostScreen(
                 if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
 
                 SettingsSectionHeader("Server", first = true)
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Label (optional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val group = groups.firstOrNull { it.id == groupId }
-                PickerRow(
-                    title = "Group",
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    value = {
-                        if (group == null) DimText("No group") else GroupChoice(group)
-                    },
-                ) { dismiss ->
-                    DropdownMenuItem(
-                        text = { Text("No group") },
-                        onClick = { groupId = null; dismiss() },
-                    )
-                    groups.forEach { candidate ->
-                        DropdownMenuItem(
-                            text = { GroupChoice(candidate) },
-                            onClick = { groupId = candidate.id; dismiss() },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("+ New group") },
-                        onClick = { newGroupDialog = true; dismiss() },
-                    )
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = hostname,
@@ -645,10 +605,40 @@ fun AddEditHostScreen(
                         .semantics { contentType = ContentType.Username },
                 )
 
+                // Where to connect first, how it is named and filed after.
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("Label (optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val group = groups.firstOrNull { it.id == groupId }
+                PickerRow(
+                    title = "Group",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    value = {
+                        if (group == null) DimText("No group") else GroupChoice(group)
+                    },
+                ) { dismiss ->
+                    DropdownMenuItem(
+                        text = { Text("No group") },
+                        onClick = { groupId = null; dismiss() },
+                    )
+                    groups.forEach { candidate ->
+                        DropdownMenuItem(
+                            text = { GroupChoice(candidate) },
+                            onClick = { groupId = candidate.id; dismiss() },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("+ New group") },
+                        onClick = { newGroupDialog = true; dismiss() },
+                    )
+                }
                 SettingsSectionHeader("Authentication")
                 if (!storedSecretPresent) {
                     Text(
-                        "This host has no saved Password or Key. Enter one below before connecting.",
+                        "This server has no saved Password or Key. Enter one below before connecting.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -724,10 +714,7 @@ fun AddEditHostScreen(
                         // PuTTY .ppk has always worked - sshj registers PuTTYKeyFile and the picker takes
                         // any MIME type - but nothing said so, and users asked for a feature already there.
                         // Ed25519 .ppk is the one exception, refused with its own message.
-                        Text(
-                            "OpenSSH, PEM/PKCS#8 or PuTTY .ppk.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        DimText(KEY_FILE_FORMATS)
                         OutlinedTextField(
                             value = importedPem,
                             onValueChange = { setImportedPem(it) },
@@ -864,17 +851,16 @@ fun AddEditHostScreen(
                         }
                     }
                     Text(
-                        "Connects through another saved server first. If that server has its own jump " +
-                                "server, the hops chain.",
+                        "Connects through another saved server first; its own Jump Host, if any, comes before it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     SettingsSwitch(
                         title = "Agent Forwarding",
-                        description = "The Keys picked below are forwarded every time you connect, until you " +
-                                "close the session; the session shows AGENT while they are. Anything on the host " +
-                                "running as you, and root, can use them while you're connected.",
+                        // The risk, in one sentence: the AGENT badge and per-connection detail are in the README.
+                        description = "While you're connected, anything on the host running as you, or as root, " +
+                                "can use the Keys picked below.",
                         checked = agentForwarding,
                         onCheckedChange = { agentForwarding = it },
                     )
@@ -909,8 +895,7 @@ fun AddEditHostScreen(
 
                     SettingsSwitch(
                         title = "Allow Legacy Algorithms",
-                        description = "For old servers and network gear. Adds weaker Key Exchanges, ciphers " +
-                                "and MACs; a server that offers post-quantum ones still gets those.",
+                        description = "Adds weaker Key Exchanges, ciphers and MACs for old servers and network gear.",
                         checked = allowLegacyAlgorithms,
                         onCheckedChange = { allowLegacyAlgorithms = it },
                     )
@@ -918,13 +903,13 @@ fun AddEditHostScreen(
 
                 CollapsibleSection("Appearance") {
                     Text("Colour", style = MaterialTheme.typography.labelLarge)
-                    // Nine swatches: two even rows (5 + 4), not a row of seven and two stragglers.
+                    // Seven swatches (none + six): two rows, 4 + 3, not a row of six and a straggler.
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
-                        maxItemsInEachRow = 5,
+                        maxItemsInEachRow = 4,
                     ) {
                         ColorSwatch(
                             argb = null,

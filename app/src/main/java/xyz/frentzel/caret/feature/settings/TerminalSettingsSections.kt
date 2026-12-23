@@ -45,8 +45,7 @@ fun TerminalSettingsSections() {
     }
     GroupedSection(
         label = "Sessions",
-        footer = "Wheel speed: how far a drag goes for one scroll step where the server's program takes " +
-            "the mouse, like tmux with mouse on. Match the program's own step to make the text follow your finger.",
+        footer = "Wheel speed: match the program's own scroll step (tmux with mouse on, vim) so the text follows your finger.",
     ) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             SettingsPicker(

@@ -22,6 +22,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -404,7 +407,11 @@ class MainActivity : ComponentActivity() {
                                 // already padded for. Unconsumed, it counted that bar twice and left
                                 // a strip of its height between the Key Row and the keyboard.
                                 modifier =
+                                    // The terminal also clears the display cutout, which the
+                                    // Scaffold's system-bar insets leave out: sideways, the camera
+                                    // would cover the first columns. Only what the bars didn't pad.
                                     if (fullWidth) Modifier.fillMaxSize().consumeWindowInsets(innerPadding)
+                                        .windowInsetsPadding(WindowInsets.displayCutout)
                                     else Modifier
                                         .fillMaxSize()
                                         .consumeWindowInsets(innerPadding)
@@ -495,9 +502,12 @@ class MainActivity : ComponentActivity() {
                                     is Screen.Terminal -> {
                                         val hosts by hostDao.observeAll()
                                             .collectAsState(initial = emptyList())
+                                        val groups by groupDao.observeAll()
+                                            .collectAsState(initial = emptyList())
                                         SessionsScreen(
                                             sessionManager = sessionManager,
                                             hosts = hosts,
+                                            groups = groups,
                                             onNewSession = { goHome() },
                                             initialSessionId = targetSessionId,
                                             modifier = Modifier.weight(1f),

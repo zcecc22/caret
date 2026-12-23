@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.core.db.dao.SqliteGroupDao
+import xyz.frentzel.caret.testing.SampleData
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -67,6 +69,11 @@ class KeysScreenshots {
                 ),
             )
         }
+        // The servers Home shows, all signing in with Laptop: the gallery tells one story.
+        runBlocking {
+            SampleData.groups.forEach { SqliteGroupDao(db).insert(it) }
+            SampleData.hosts.forEach { SqliteHostDao(db).insert(it) }
+        }
         val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
         compose.screenshot("keys") {
             KeysScreen(
@@ -93,7 +100,7 @@ class KeysScreenshots {
         }
     }
 
-    /** The two sample keys, unused by any host, so "Remove unused keys" shows too. */
+    /** One sample Key, on no server, so "Remove unused Keys" has something to list. */
     private fun withKeys(name: String, popup: Boolean = false, act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit) {
         val credentials = SqliteCredentialDao(db)
         runBlocking {

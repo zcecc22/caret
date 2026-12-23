@@ -71,12 +71,15 @@ class LiveServerHostKeyTest(backendName: String) : EachBackend(backendName) {
     fun `a changed key is flagged, blocked when refused, and replaces the old key when accepted`() {
         attempt { true }
         val oldLine = knownHosts.readText()
+        val oldFingerprint = sha256Fingerprint(server.hostKey.public)
         server.rotateHostKey()
 
         val (asked, error) = attempt { false }
         assertEquals(1, asked.size)
         assertTrue(asked[0].isMismatch)
         assertEquals(sha256Fingerprint(server.hostKey.public), asked[0].fingerprint)
+        // The dialog can show what was trusted before, beside what is presented now.
+        assertEquals(listOf(oldFingerprint), asked[0].previousFingerprints)
         assertTrue("$error", error is SshHostKeyRejected)
         assertEquals(oldLine, knownHosts.readText())
 

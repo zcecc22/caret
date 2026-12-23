@@ -7,6 +7,7 @@ import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 import xyz.frentzel.caret.ssh.port.SshTunnel
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 
 /** In dial order, farthest from the target first. A bastion authenticates like any other host. */
@@ -14,7 +15,9 @@ data class ProxyHop(
     val hostname: String,
     val port: Int,
     val username: String,
-    val authMethod: AuthMethod
+    val authMethod: AuthMethod,
+    /** This jump server's own Allow Legacy Algorithms setting: each hop is its own key exchange. */
+    val policy: CryptoPolicy = CryptoPolicy.MODERN,
 )
 
 /** Not the final hop, which the caller owns. Empty when no jump is configured. */
@@ -90,7 +93,7 @@ internal fun connectChainAndAuthenticate(
     try {
         var previous: SshClient? = null
         for (hop in hops) {
-            val client = backend.newClient()
+            val client = backend.newClient(policy = hop.policy)
             // Registered before it connects: a hop that gets as far as TCP or KEX and then fails
             // (refused host key, rejected auth) must be torn down with the rest, not left open.
             clients += client
@@ -194,7 +197,8 @@ suspend fun resolveProxyHops(
             host.hostname,
             host.port,
             host.username,
-            credentialVault.resolve(host.credentialId, activity)
+            credentialVault.resolve(host.credentialId, activity),
+            CryptoPolicy.of(host.allowLegacyAlgorithms),
         )
     }
 
@@ -213,5 +217,6 @@ suspend fun resolveConnectionSpec(
         authMethod,
         hostId = host.id,
         proxyHops = hops,
+        allowLegacyAlgorithms = host.allowLegacyAlgorithms,
     )
 }

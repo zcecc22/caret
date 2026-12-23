@@ -15,8 +15,6 @@ class HostDuplicationTest {
         username = "user",
         credentialId = 1L,
         lastConnectedAt = 123L,
-        connectCount = 5,
-        position = 3,
         createdAt = 0L,
         proxyJumpHostId = 4L,
         groupId = 2L,
@@ -28,8 +26,6 @@ class HostDuplicationTest {
         assertEquals(0L, copy.id)
         assertEquals("original (copy)", copy.label)
         assertNull(copy.lastConnectedAt)
-        assertEquals(0, copy.connectCount)
-        assertNull(copy.position)
         assertEquals(999L, copy.createdAt)
     }
 

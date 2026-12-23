@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.testing.testBackend
 import android.content.Context
@@ -25,7 +26,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 internal class EmptyHostDao : HostDao {
-    val countConnectCalls = AtomicInteger(0)
     val touchCalls = AtomicInteger(0)
 
     /** Makes the last-used and use-count writes throw, as a full or locked database would. */
@@ -58,12 +58,8 @@ internal class EmptyHostDao : HostDao {
         touchCalls.incrementAndGet()
     }
 
-    override suspend fun countConnect(id: Long) {
-        countConnectCalls.incrementAndGet()
-    }
 
 
-    override suspend fun setPosition(id: Long, position: Int) = TODO()
 }
 
 /**
@@ -95,6 +91,9 @@ private class FakeSshConnection(
     @Volatile
     var agentKeysSeen: List<AgentKey>? = null
 
+    @Volatile
+    var policySeen: CryptoPolicy? = null
+
     override suspend fun connect(
         host: String,
         port: Int,
@@ -110,8 +109,10 @@ private class FakeSshConnection(
         transcriptRows: Int?,
         hops: List<ProxyHop>,
         agentKeys: List<AgentKey>,
+        policy: CryptoPolicy,
     ) {
         agentKeysSeen = agentKeys
+        policySeen = policy
         connectStarted = true
         connectGate.await()
         connectError?.let { throw it }
@@ -521,9 +522,9 @@ class SessionManagerTest {
         assertEquals(null, summaryOf(manager, id).error)
     }
 
-    /** "Most used" counts reaching for a host, not network instability: a reconnect must not count. */
+    /** Every attempt, a reconnect too, updates the last-connected time the Recent row sorts by. */
     @Test
-    fun reconnectAfterDrop_countsOnceButTouchesLastConnectedEveryAttempt() {
+    fun reconnectAfterDrop_touchesLastConnectedEveryAttempt() {
         val tempDir = createTempDir()
         val hostDao = EmptyHostDao()
         val manager = newManager(tempDir, hostDao)
@@ -543,12 +544,11 @@ class SessionManagerTest {
         handleDisconnected(manager, id, clean = true)
         manager.reconnectNow(id)
         waitUntil(message = "timed out waiting for second touch") {
-            hostDao.touchCalls.get() == 2 && hostDao.countConnectCalls.get() >= 1
+            hostDao.touchCalls.get() == 2
         }
 
         assertEquals(2, factoryCalls.get())
         assertEquals(2, hostDao.touchCalls.get())
-        assertEquals(1, hostDao.countConnectCalls.get())
     }
 
     /**

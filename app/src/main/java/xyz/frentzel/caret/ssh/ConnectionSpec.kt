@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+
 /**
  * [hostId] is null for an unsaved quick-connect, and [proxyHops] is then empty, there being no
  * saved host row to carry it.
@@ -15,4 +17,8 @@ data class ConnectionSpec(
     val authMethod: AuthMethod,
     val hostId: Long?,
     val proxyHops: List<ProxyHop> = emptyList(),
-)
+    /** The saved server's Allow Legacy Algorithms; off for a quick-connect. */
+    val allowLegacyAlgorithms: Boolean = false,
+) {
+    val policy: CryptoPolicy get() = CryptoPolicy.of(allowLegacyAlgorithms)
+}

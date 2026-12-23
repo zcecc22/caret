@@ -5,6 +5,7 @@ import xyz.frentzel.caret.ssh.fido.SecurityKeyRefusal
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -44,22 +45,27 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
         e is SshAuthFailed && e.rejected ->
             when (authMethod) {
                 is AuthMethod.Password -> "Authentication failed: the server rejected that Username or Password."
-                is AuthMethod.PrivateKey -> "Authentication failed: the server rejected that Username or key."
-                is AuthMethod.HardwareKey -> "Authentication failed: the server rejected that Username or key."
+                is AuthMethod.PrivateKey -> "Authentication failed: the server rejected that Username or Key."
+                is AuthMethod.HardwareKey -> "Authentication failed: the server rejected that Username or Key."
                 // The username was already accepted, or the method would not have prompted.
                 is AuthMethod.KeyboardInteractive -> "Authentication failed: the server rejected that response."
             }
+        // The library lists both sides' algorithms, which says nothing to most people; the fix is a
+        // setting on the server, so name it.
+        e.causes().any { it is SshNegotiationFailed } ->
+            "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings."
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".
         e is ConnectException -> "Could not reach the server: nothing accepted a connection on that host and port."
-        e is UnknownHostException -> "Could not find that host - the name did not resolve."
+        e is UnknownHostException -> "Could not find that host: the name did not resolve."
         e is SocketTimeoutException -> "The server did not respond in time."
         else -> e.message ?: "Connection failed"
     }
 
 /**
  * Whether trying the same connection again can only fail the same way: the user refused or ignored
- * a signature prompt, refused the host key, the server rejected the login, or the login needs a
+ * a signature prompt, refused the host key, the server rejected the login, shares no algorithm with
+ * the policy (only a settings change helps), or the login needs a
  * security key. A fingerprint signature that could not be asked for (Caret off screen) or was
  * cancelled is not final: the next attempt may ask.
  */
@@ -70,6 +76,6 @@ internal fun Throwable.makesRetryPointless(): Boolean {
     return when (signRefusal()) {
         SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
         SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false
-        null -> causes().any { it is SshAuthFailed || it is SshHostKeyRejected }
+        null -> causes().any { it is SshAuthFailed || it is SshHostKeyRejected || it is SshNegotiationFailed }
     }
 }

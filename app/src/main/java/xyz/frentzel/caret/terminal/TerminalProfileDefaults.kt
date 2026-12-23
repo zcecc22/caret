@@ -23,7 +23,7 @@ data class TerminalProfile(
  */
 val DEFAULT_TERMINAL_PROFILE =
     TerminalProfile(
-        fontFamily = TerminalFontFamily.JETBRAINS_MONO.name,
+        fontFamily = TerminalFontFamily.INCONSOLATA.name,
         customFontUri = null,
         fontSizeSp = DEFAULT_TERMINAL_TEXT_SIZE_SP.value,
         lineHeightMultiplier = 1f,

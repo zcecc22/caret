@@ -39,7 +39,8 @@ class AppContainer(context: Context) {
 
     val vaultCrypto by lazy { VaultCrypto() }
     val biometricGate by lazy { BiometricGate() }
-    val signatureGate by lazy { SignatureGate() }
+    // elapsedRealtime keeps counting through deep sleep: an approval period is wall time, not awake time.
+    val signatureGate by lazy { SignatureGate { android.os.SystemClock.elapsedRealtime() } }
     val securityKeyGate by lazy { SecurityKeyGate() }
     val hostVerificationGate by lazy { HostVerificationGate() }
     val keyboardInteractiveGate by lazy { KeyboardInteractiveGate() }

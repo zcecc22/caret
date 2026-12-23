@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Negotiated
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +44,14 @@ class LiveServerConnectTraceTest(backendName: String) : EachBackend(backendName)
     @get:Rule
     val dir = TemporaryFolder()
 
+    /** Knows only algorithms the modern policy leaves out. */
+    @get:Rule
+    val oldServer = TestSshServer(
+        keyExchange = listOf("ecdh-sha2-nistp256"),
+        ciphers = listOf("aes128-ctr"),
+        macs = listOf("hmac-sha2-256"),
+    )
+
     private val gate = HostVerificationGate()
     @Volatile private var trustHostKeys = true
     private val trust = HostKeyAnswerer(gate) { trustHostKeys }
@@ -59,13 +69,20 @@ class LiveServerConnectTraceTest(backendName: String) : EachBackend(backendName)
         port: Int = server.port,
         password: String = "hunter2",
         hops: List<ProxyHop> = emptyList(),
+        policy: CryptoPolicy = CryptoPolicy.MODERN,
+        onConnected: (SshConnection) -> Unit = {},
     ): ConnectTrace {
         server.passwords["alice"] = "hunter2"
+        oldServer.passwords["alice"] = "hunter2"
         val connection = SshConnection(scope, FakeContext(dir.root), backend)
         try {
             runBlocking {
                 runCatching {
-                    connection.connect(host, port, "alice", AuthMethod.Password(password), verifierIn(dir.root, gate), 80, 24, hops = hops)
+                    connection.connect(
+                        host, port, "alice", AuthMethod.Password(password), verifierIn(dir.root, gate), 80, 24,
+                        hops = hops, policy = policy,
+                    )
+                    onConnected(connection)
                 }
             }
             return checkNotNull(connection.connectTrace) { "no trace recorded" }
@@ -107,6 +124,32 @@ class LiveServerConnectTraceTest(backendName: String) : EachBackend(backendName)
         } finally {
             notSsh.close()
         }
+    }
+
+    @Test
+    fun `a server with no algorithm in common fails at the secure channel`() {
+        assertEquals(steps(DONE, FAILED, NOT_REACHED, NOT_REACHED, NOT_REACHED), trace(port = oldServer.port).target!!.steps)
+    }
+
+    @Test
+    fun `the server's legacy setting reaches it, and the session reports what it negotiated`() {
+        var negotiated: Negotiated? = null
+        val trace = trace(port = oldServer.port, policy = CryptoPolicy.LEGACY, onConnected = { negotiated = it.negotiated })
+        assertEquals(steps(DONE, DONE, DONE, DONE, DONE), trace.target!!.steps)
+        assertEquals("ecdh-sha2-nistp256", negotiated?.kex)
+    }
+
+    @Test
+    fun `each jump host uses its own setting`() {
+        val modernHop = ProxyHop("127.0.0.1", oldServer.port, "alice", AuthMethod.Password("hunter2"))
+        assertEquals(steps(DONE, FAILED, NOT_REACHED, NOT_REACHED), trace(hops = listOf(modernHop)).hops.first().steps)
+
+        val legacyHop = modernHop.copy(policy = CryptoPolicy.LEGACY)
+        var negotiated: Negotiated? = null
+        val trace = trace(hops = listOf(legacyHop), onConnected = { negotiated = it.negotiated })
+        assertEquals(steps(DONE, DONE, DONE, DONE, DONE), trace.target!!.steps)
+        // The target, reached through the legacy hop, still negotiates its own modern exchange.
+        assertEquals(true, negotiated?.postQuantum)
     }
 
     @Test

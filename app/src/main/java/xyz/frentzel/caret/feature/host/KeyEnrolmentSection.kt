@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.feature.host
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,7 +65,7 @@ fun KeyEnrolmentSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            "Generates a key on this device and installs it in this host's authorized_keys. You can " +
+            "Generates a Key on this device and installs it in this host's authorized_keys. You can " +
                     "then switch this host to sign in with it.",
             style = MaterialTheme.typography.bodySmall,
         )
@@ -101,8 +102,8 @@ fun KeyEnrolmentSection(
                                         softwareKey = null
                                     }
                                     HardwareKeyResult.NotInHardware -> {
-                                        result = "This phone can't keep SSH keys in Secure Hardware. Turn off " +
-                                                "\"Keep in Secure Hardware\" to push a normal key instead."
+                                        result = "This phone can't keep SSH Keys in Secure Hardware. Turn off " +
+                                                "\"Keep in Secure Hardware\" to push a normal Key instead."
                                         failed = true
                                         return@launch
                                     }
@@ -122,6 +123,7 @@ fun KeyEnrolmentSection(
                                     authMethod,
                                     publicKeyLine,
                                     hops,
+                                    CryptoPolicy.of(host.allowLegacyAlgorithms),
                                 )
                             result = outcome.message
                             failed = !outcome.success
@@ -146,7 +148,7 @@ fun KeyEnrolmentSection(
                         }
                     }
                 },
-            ) { Text("Push new key to host") }
+            ) { Text("Push new Key to host") }
 
             if ((pushedKey != null || storedHardwareKeyId != null) && !switched) {
                 Button(
@@ -176,14 +178,14 @@ fun KeyEnrolmentSection(
                                 result = "Key installed and this host now signs in with it."
                                 failed = false
                             } catch (e: Exception) {
-                                result = e.message ?: "Could not switch this host to the new key"
+                                result = e.message ?: "Could not switch this host to the new Key"
                                 failed = true
                             } finally {
                                 busy = false
                             }
                         }
                     },
-                ) { Text("Use this key for this host") }
+                ) { Text("Use this Key for this host") }
             }
         }
         result?.let {

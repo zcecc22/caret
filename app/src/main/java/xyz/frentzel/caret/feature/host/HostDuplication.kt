@@ -10,8 +10,6 @@ fun duplicatedHost(host: HostEntity, now: Long): HostEntity =
         label = "${host.label ?: host.hostname} (copy)",
         lastConnectedAt = null,
         createdAt = now,
-        connectCount = 0,
-        position = null,
     )
 
 suspend fun duplicateHost(host: HostEntity, hostDao: HostDao) {

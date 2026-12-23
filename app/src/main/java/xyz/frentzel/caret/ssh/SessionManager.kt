@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.ssh.port.SshBackend
 import android.content.Context
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /** Shared with `RemoteExec`, so key enrolment and an interactive session trust the same known_hosts file. */
@@ -76,6 +76,8 @@ data class SessionSummary(
     val agentForwarding: Boolean = false,
     /** How far the failed attempt got; set only while [status] is FAILED. */
     val trace: ConnectTrace? = null,
+    /** What the target's key exchange settled on; set only while [status] is CONNECTED. */
+    val negotiated: Negotiated? = null,
 )
 
 /**
@@ -163,7 +165,6 @@ class SessionManager(
         // Bumped at the start of every attemptConnect() (a fresh connect or a reconnect) and again
         // by handleDisconnected(): see attemptConnect's comment on why this exists.
         val generation: AtomicLong = AtomicLong(0),
-        val connectCounted: AtomicBoolean = AtomicBoolean(false),
     )
 
     /**
@@ -354,6 +355,7 @@ class SessionManager(
                 transcriptRows = profile.scrollbackLines,
                 hops = entry.spec.proxyHops,
                 agentKeys = entry.agentKeys,
+                policy = entry.spec.policy,
             )
             if (discardIfClosed(entry)) return
             if (entry.generation.get() == myGeneration) {
@@ -405,9 +407,6 @@ class SessionManager(
         val hostId = entry.spec.hostId ?: return
         try {
             hostDao.touchLastConnected(hostId, System.currentTimeMillis())
-            // "Most used" is how often the user reaches for a host; a reconnect after a drop is
-            // not a use. compareAndSet because attempts can race on one entry.
-            if (entry.connectCounted.compareAndSet(false, true)) hostDao.countConnect(hostId)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "could not record use of host $hostId", e)
@@ -523,6 +522,7 @@ class SessionManager(
                         it.spec.hostId,
                         it.status == SessionStatus.CONNECTED && it.agentKeys.isNotEmpty() && !it.agentRefused,
                         if (it.status == SessionStatus.FAILED) it.connection.connectTrace else null,
+                        if (it.status == SessionStatus.CONNECTED) it.connection.negotiated else null,
                     )
                 }
     }

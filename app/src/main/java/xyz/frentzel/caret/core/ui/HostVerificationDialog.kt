@@ -61,7 +61,7 @@ private fun TofuDialog(request: HostVerificationRequest, modifier: Modifier = Mo
                 )
                 FingerprintBlock(request.fingerprint)
                 Text(
-                    "First connection to this host. Caret will remember this key and warn you if it changes.",
+                    "First connection to this host. Caret will remember this Key and warn you if it changes.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -95,7 +95,7 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "This doesn't match the key Caret saw last time: a server rebuild, or " +
+                    "This doesn't match the Key Caret saw last time: a server rebuild, or " +
                             "someone intercepting the connection.",
                     color = MaterialTheme.colorScheme.error,
                 )

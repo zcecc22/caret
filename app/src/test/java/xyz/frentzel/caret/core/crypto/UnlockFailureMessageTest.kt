@@ -24,6 +24,6 @@ class UnlockFailureMessageTest {
     fun `an invalidated biometric key says why and what to do`() {
         val message = unlockFailureMessage(KeyPermanentlyInvalidatedException())
         assertTrue(message.startsWith("A fingerprint was added or removed"))
-        assertTrue(message.endsWith("enter its Password or key again."))
+        assertTrue(message.endsWith("enter its Password or Key again."))
     }
 }

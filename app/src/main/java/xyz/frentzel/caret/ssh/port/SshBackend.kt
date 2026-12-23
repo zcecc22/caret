@@ -11,8 +11,8 @@ import java.io.OutputStream
  * only these types, so switching libraries is a new backend and that one line.
  */
 interface SshBackend {
-    /** A fresh, unconnected client, bounded by [timings]. */
-    fun newClient(timings: SshTimings = SshTimings.DEFAULT): SshClient
+    /** A fresh, unconnected client, bounded by [timings], offering exactly [policy]'s algorithms. */
+    fun newClient(timings: SshTimings = SshTimings.DEFAULT, policy: CryptoPolicy = CryptoPolicy.MODERN): SshClient
 
     val keyFormats: KeyFormats
 }
@@ -41,7 +41,7 @@ data class SshTimings(
 fun SshBackend.withTimings(fixed: SshTimings): SshBackend {
     val inner = this
     return object : SshBackend {
-        override fun newClient(timings: SshTimings): SshClient = inner.newClient(fixed)
+        override fun newClient(timings: SshTimings, policy: CryptoPolicy): SshClient = inner.newClient(fixed, policy)
         override val keyFormats: KeyFormats get() = inner.keyFormats
     }
 }
@@ -59,7 +59,10 @@ fun SshBackend.withTimings(fixed: SshTimings): SshBackend {
  * (LiveServerResilienceTest).
  */
 interface SshClient : Closeable {
-    /** TCP connect and key exchange; [check] decides on the host key. A refusal is [SshHostKeyRejected]. */
+    /**
+     * TCP connect and key exchange; [check] decides on the host key. A refusal is
+     * [SshHostKeyRejected]; no algorithm in common with the server is [SshNegotiationFailed].
+     */
     fun connect(host: String, port: Int, check: HostKeyCheck)
 
     /** [connect] over a `direct-tcpip` channel from another client of the same backend (ProxyJump). */
@@ -75,6 +78,9 @@ interface SshClient : Closeable {
 
     /** Whether a login succeeded. */
     val isAuthenticated: Boolean
+
+    /** What the last key exchange settled on; null before one completes. A rekey updates it. */
+    val negotiated: Negotiated?
 
     /** The server's pre-login banner, empty if none. */
     val banner: String

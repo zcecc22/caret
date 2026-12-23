@@ -25,10 +25,8 @@ private class FakeHostDao(private val hosts: Map<Long, HostEntity>) : HostDao {
     override suspend fun countOtherHostsUsingCredential(credentialId: Long, excludeHostId: Long): Int = TODO()
     override suspend fun countHostsUsingCredential(credentialId: Long): Int = TODO()
     override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
-    override suspend fun countConnect(id: Long) = TODO()
 
 
-    override suspend fun setPosition(id: Long, position: Int) = TODO()
 }
 
 /** Never reached: [FakeCredentialVault] overrides [CredentialVault.resolve]. */
@@ -39,7 +37,7 @@ private class FakeCredentialDao : CredentialDao {
     override suspend fun update(credential: CredentialEntity) = TODO()
     override suspend fun setCertificate(id: Long, certificate: String?) = TODO()
     override suspend fun setLabel(id: Long, label: String?) = TODO()
-    override suspend fun setConfirmEachSignature(id: Long, on: Boolean) = TODO()
+    override suspend fun setSignatureConfirmation(id: Long, confirmation: xyz.frentzel.caret.core.db.entities.SignatureConfirmation) = TODO()
     override suspend fun delete(credential: CredentialEntity) = TODO()
 }
 

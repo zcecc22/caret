@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import com.hierynomus.sshj.common.KeyDecryptionFailedException
 import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
 import net.schmizz.sshj.SSHClient
@@ -18,7 +19,7 @@ import xyz.frentzel.caret.ssh.port.UnsupportedKeyFormat
 internal object SshjKeyFormats : KeyFormats {
     override fun decode(text: String, passphrase: String?): DecodedKey {
         val provider = try {
-            SSHClient(sshjConfig()).loadKeys(text, null, passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) })
+            SSHClient(sshjConfig(CryptoPolicy.MODERN)).loadKeys(text, null, passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) })
         } catch (e: java.io.IOException) {
             throw translate(e)
         }

@@ -6,7 +6,8 @@ Copyright (C) 2026 the Shellwave contributors, released under the same licence.
 Changes: forked and renamed in 2026; features removed (scripts and automation, SFTP,
 port forwarding, themes, billing, the tmux resilient session); FIDO2 security keys,
 OpenSSH certificates for every key type, and Caret's own SSH layer (keys, signatures,
-known_hosts, agent protocol) in front of the SSH library; Room, Hilt and
+known_hosts, agent protocol, algorithm policy, sntrup761 post-quantum key exchange) in
+front of the SSH library; Room, Hilt and
 androidx.biometric replaced by the platform; the Termux terminal engine taken as a
 pinned dependency instead of a vendored copy, with every dependency checksum-verified;
 a Selenized Dark design system, a single key row and reliability fixes. The git
@@ -82,11 +83,16 @@ Bundled terminal fonts (module :app)
 ----------------------------------------
 Four monospace fonts are bundled under
 `app/src/main/res/font/` as selectable terminal profile fonts (a user's own `.ttf`/`.otf`,
-picked via the system file picker, is never bundled - only these four are). All four are
+picked via the system file picker, is never bundled - only these five are). All five are
 served from the Google Fonts collection as variable fonts (a single file covering the family's
-full weight range; only the default/regular instance is used here), each under the SIL Open
+full weight range, Inconsolata's also its widths; only the default/regular instance is used here), each under the SIL Open
 Font License, Version 1.1 - a different licence from this project's own GPLv3 (see `LICENSE`),
 so its full text is reproduced per font rather than merely named:
+
+  Inconsolata      -> app/src/main/res/font/inconsolata.ttf (the default)
+    https://github.com/googlefonts/Inconsolata
+    Source:  https://github.com/google/fonts/blob/main/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf
+    Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-Inconsolata.txt
 
   JetBrains Mono   -> app/src/main/res/font/jetbrains_mono.ttf
     https://github.com/JetBrains/JetBrainsMono

@@ -22,7 +22,7 @@ preferences and the Android Keystore. None of it is sent to the developer or any
   hardware-backed Keystore. Access can be gated behind biometric authentication.
 - **Trusted host keys**, so a changed server key can be detected.
 - **App preferences**, such as the terminal font and bell settings.
-- **A connection count and last-connected time per host**, used to sort the host list.
+- **The last-connected time per server**, used for the Recent row on the server list.
 
 ## Data the app transmits
 

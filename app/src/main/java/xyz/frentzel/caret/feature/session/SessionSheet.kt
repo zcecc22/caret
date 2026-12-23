@@ -1,5 +1,16 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ui.design.StatusColors
+import androidx.compose.foundation.BorderStroke
+import android.content.ClipData
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +65,8 @@ data class SessionItem(
     val accent: Color? = null,
     val agentForwarding: Boolean = false,
     val connectedAt: Long? = null,
+    /** What this session's connection negotiated; null until it is connected. */
+    val negotiated: Negotiated? = null,
 )
 
 /**
@@ -158,6 +171,7 @@ fun SessionSheet(
                 )
             }
             GroupedSection(label = "This session") {
+                sessions.firstOrNull { it.id == selectedId }?.negotiated?.let { ConnectionRow(it) }
                 GroupedRow(
                     title = "Search",
                     leading = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
@@ -217,6 +231,66 @@ private fun SessionRow(session: SessionItem, selected: Boolean, onClick: () -> U
         },
         onClick = onClick,
     )
+}
+
+/**
+ * What the connection negotiated, in mono: key exchange, cipher, MAC (only for a cipher that needs
+ * one) and host key algorithm, short names (no `-sha256`, `@openssh.com`). A Quantum-safe badge
+ * when the key exchange is a post-quantum hybrid. Tapping copies the full names, for a bug report.
+ */
+@Composable
+private fun ConnectionRow(negotiated: Negotiated) {
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val full = listOfNotNull(negotiated.kex, negotiated.cipher, negotiated.mac, negotiated.hostKey).joinToString(" · ")
+    GroupedRow(
+        title = "Connection",
+        modifier = Modifier.semantics {
+            if (negotiated.postQuantum) stateDescription = "Quantum-safe"
+        },
+        supporting = connectionSummary(negotiated),
+        supportingIsMachineText = true,
+        // Room for every name in full beside the badge: a cut host key algorithm says nothing.
+        supportingMaxLines = 4,
+        leading = { Icon(painterResource(R.drawable.ic_sym_vpn_key), contentDescription = null) },
+        trailing = if (negotiated.postQuantum) {
+            { QuantumSafeBadge(Modifier.clearAndSetSemantics {}) }
+        } else {
+            null
+        },
+        onClick = {
+            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Connection algorithms", full))) }
+            // Android 13+ confirms clipboard writes itself.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, "Algorithms copied", Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
+}
+
+/** Short algorithm names for the narrow sheet: the suffixes that only repeat what the name implies. */
+internal fun connectionSummary(negotiated: Negotiated): String =
+    listOfNotNull(negotiated.kex, negotiated.cipher, negotiated.mac, negotiated.hostKey).joinToString(" · ") { name ->
+        name.substringBefore('@').removeSuffix("-etm").replace(Regex("-sha(256|512)$"), "")
+    }
+
+@Composable
+private fun QuantumSafeBadge(modifier: Modifier = Modifier) {
+    val ok = StatusColors.ok()
+    Surface(
+        modifier = modifier,
+        shape = PillShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = ok,
+        border = BorderStroke(1.dp, ok),
+    ) {
+        Text(
+            "Quantum-safe",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
 }
 
 /** The bell mode cycles in place: one row, its value as the supporting text. */

@@ -23,7 +23,7 @@ suspend fun readKeyText(resolver: ContentResolver, uri: Uri): String =
                 if (read == -1) break
                 buffer.write(chunk, 0, read)
                 if (buffer.size() > MAX_KEY_FILE_BYTES) {
-                    throw IOException("That file is larger than 1 MB: not a key or Certificate")
+                    throw IOException("That file is larger than 1 MB: not a Key or Certificate")
                 }
             }
             buffer.toString(Charsets.UTF_8.name())

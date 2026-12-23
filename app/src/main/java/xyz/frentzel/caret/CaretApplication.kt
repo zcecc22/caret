@@ -2,6 +2,7 @@ package xyz.frentzel.caret
 
 import android.app.Application
 import xyz.frentzel.caret.core.crypto.CryptoProviders
+import xyz.frentzel.caret.ssh.forgetApprovalsOnScreenOff
 import xyz.frentzel.caret.ssh.sweepOrphanedHardwareKeys
 import xyz.frentzel.caret.terminal.TerminalScheme
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ class CaretApplication : Application() {
         CryptoProviders.install()
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(container.appForeground)
+        forgetApprovalsOnScreenOff(this, container.signatureGate)
         // Every emulator copies its colours from the engine's static template at construction, and
         // the scheme never changes, so setting it once here covers every session.
         TerminalScheme.applyAsDefault()

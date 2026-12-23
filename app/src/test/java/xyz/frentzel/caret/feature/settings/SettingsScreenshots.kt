@@ -1,12 +1,10 @@
 package xyz.frentzel.caret.feature.settings
 
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithContentDescription
 import xyz.frentzel.caret.testing.openedScreenshot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.BeforeClass
@@ -40,53 +38,48 @@ class SettingsScreenshots {
     @get:Rule
     val dir = TemporaryFolder()
 
-    @Test
-    fun settings() = compose.screenshot("settings") {
-        SettingsScreen(onBack = {}, onOpenTerminalSettings = {}, onOpenKnownHosts = {}, onOpenLicenses = {})
+    // Throwaway public keys, made for these pictures.
+    private fun knownHostsFile() = dir.newFile("known_hosts").apply {
+        writeText(
+            "prod.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI\n" +
+                "[nas.local]:2222 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=\n",
+        )
     }
 
-    @Test
-    fun terminal() = compose.screenshot("settings-terminal") { TerminalSettingsScreen(onBack = {}) }
+    /** The one Settings page, scrolled until [text] is in view. */
+    private fun at(name: String, text: String?, file: java.io.File = knownHostsFile()) =
+        compose.screenshot(name, beforeCapture = {
+            if (text != null) {
+                // Down to the end first, then back up: scrolling a node into view from below
+                // leaves it at the top edge, from above at the bottom one.
+                compose.onNodeWithText("Full licence text (GPLv3)").performScrollTo()
+                compose.onNodeWithText(text).performScrollTo()
+            }
+        }) { SettingsScreen(onBack = {}, knownHostsFile = file) }
 
     @Test
-    fun knownHosts() {
-        // Throwaway public keys, made for this picture.
-        val file = dir.newFile("known_hosts").apply {
-            writeText(
-                "prod.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI\n" +
-                    "[nas.local]:2222 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=\n",
-            )
-        }
-        compose.screenshot("settings-known-hosts") { KnownHostsScreen(knownHostsFile = file, onBack = {}) }
-    }
+    fun settings() = at("settings", null)
 
     @Test
-    fun licences() = compose.screenshot("settings-licences") { LicenseScreen(onBack = {}) }
+    fun keyRowAndBell() = at("settings-key-row-bell", "KEY ROW")
 
     @Test
-    fun knownHostsEmpty() {
-        val file = dir.newFile("known_hosts_empty")
-        compose.screenshot("settings-known-hosts-empty") { KnownHostsScreen(knownHostsFile = file, onBack = {}) }
-    }
+    fun knownHosts() = at("settings-known-hosts", "TRUSTED HOST KEYS")
 
     @Test
-    fun terminalLower() = compose.screenshot("settings-terminal-lower", beforeCapture = {
-        // To the end: scrolling Bell into view alone moved the page a few pixels.
-        compose.onRoot().performTouchInput { swipeUp(durationMillis = 300) }
-    }) { TerminalSettingsScreen(onBack = {}) }
+    fun knownHostsEmpty() = at("settings-known-hosts-empty", "TRUSTED HOST KEYS", dir.newFile("empty"))
+
+    @Test
+    fun about() = at("settings-about", "ABOUT")
 
     @Test
     fun fontMenu() = compose.openedScreenshot("settings-font-menu", popup = true, act = {
         onNodeWithText("Font family").performClick()
-    }) { TerminalSettingsScreen(onBack = {}) }
+    }) { SettingsScreen(onBack = {}, knownHostsFile = knownHostsFile()) }
 
     @Test
-    fun forgetHost() {
-        val file = dir.newFile("known_hosts").apply {
-            writeText("prod.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI\n")
-        }
-        compose.openedScreenshot("dialog-forget-host-key", act = {
-            onNodeWithContentDescription("Forget this key").performClick()
-        }) { KnownHostsScreen(knownHostsFile = file, onBack = {}) }
-    }
+    fun forgetHost() = compose.openedScreenshot("dialog-forget-host-key", act = {
+        onNodeWithText("prod.example.com").performScrollTo()
+        onAllNodesWithContentDescription("Forget this Key")[0].performClick()
+    }) { SettingsScreen(onBack = {}, knownHostsFile = knownHostsFile()) }
 }

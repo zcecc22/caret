@@ -119,6 +119,7 @@ fun GroupedRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     supportingIsMachineText: Boolean = false,
+    supportingMaxLines: Int = 2,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -148,7 +149,7 @@ fun GroupedRow(
                 if (supportingIsMachineText) {
                     MachineText(
                         supporting, style = supportingStyle, color = supportingColor,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        maxLines = supportingMaxLines, overflow = TextOverflow.Ellipsis,
                     )
                 } else {
                     Text(supporting, style = supportingStyle, color = supportingColor)

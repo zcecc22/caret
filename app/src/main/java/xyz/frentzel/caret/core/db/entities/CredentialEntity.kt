@@ -23,6 +23,8 @@ data class CredentialEntity(
     /** The `-cert.pub` text alongside a private key, if the user picked one - not secret, so plain text, not through the vault. */
     val certificate: String? = null,
     val confirmEachSignature: Boolean = false,
+    /** With [confirmEachSignature]: how long one approval covers a destination; 0 asks every time. */
+    val signaturePeriodSeconds: Int = 0,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -38,7 +40,8 @@ data class CredentialEntity(
                 publicKeyText == other.publicKeyText &&
                 createdAt == other.createdAt &&
                 certificate == other.certificate &&
-                confirmEachSignature == other.confirmEachSignature
+                confirmEachSignature == other.confirmEachSignature &&
+                signaturePeriodSeconds == other.signaturePeriodSeconds
     }
 
     override fun hashCode(): Int {
@@ -54,6 +57,7 @@ data class CredentialEntity(
         result = 31 * result + createdAt.hashCode()
         result = 31 * result + (certificate?.hashCode() ?: 0)
         result = 31 * result + confirmEachSignature.hashCode()
+        result = 31 * result + signaturePeriodSeconds
         return result
     }
 }

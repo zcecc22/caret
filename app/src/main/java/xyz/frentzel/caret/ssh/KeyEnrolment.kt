@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.core.util.posixQuote
 
 internal const val ENROLMENT_OK_MARKER = "CARET_ENROLL_OK"
@@ -34,11 +35,12 @@ class KeyEnrolment(private val remoteExec: RemoteExec) {
         authMethod: AuthMethod,
         publicKeyLine: String,
         hops: List<ProxyHop> = emptyList(),
+        policy: CryptoPolicy = CryptoPolicy.MODERN,
     ): KeyEnrolmentResult {
         val command = enrolmentCommand(publicKeyLine)
 
         val result =
-            remoteExec.runCapture(runLabel, hostname, port, username, authMethod, command, hops)
+            remoteExec.runCapture(runLabel, hostname, port, username, authMethod, command, hops, policy)
         return when {
             result.error != null -> KeyEnrolmentResult(false, result.error)
             ENROLMENT_OK_MARKER in result.stdout && ENROLMENT_FAIL_MARKER !in result.stdout ->
@@ -48,7 +50,7 @@ class KeyEnrolment(private val remoteExec: RemoteExec) {
                 KeyEnrolmentResult(
                     false,
                     buildString {
-                        append("Could not confirm the key was installed (exit ${result.exitStatus ?: "unknown"}).")
+                        append("Could not confirm the Key was installed (exit ${result.exitStatus ?: "unknown"}).")
                         if (result.stderr.isNotBlank()) append(" ").append(result.stderr.take(500))
                     },
                 )

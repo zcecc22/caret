@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.core.db
 
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -108,6 +109,8 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     public_key_text TEXT,
                     certificate TEXT,
                     ${bool("confirm_each_signature")},
+                    signature_period_seconds INTEGER NOT NULL DEFAULT 0
+                        CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()})),
                     created_at INTEGER NOT NULL
                 )
                 """,
@@ -116,8 +119,7 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     id INTEGER PRIMARY KEY,
                     name TEXT NOT NULL,
                     color INTEGER NOT NULL,
-                    ${bool("collapsed")},
-                    position INTEGER
+                    ${bool("collapsed")}
                 )
                 """,
                 """
@@ -131,9 +133,8 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     proxy_jump_host_id INTEGER REFERENCES hosts (id) ON DELETE RESTRICT,
                     group_id INTEGER REFERENCES host_groups (id) ON DELETE SET NULL,
                     color INTEGER,
-                    position INTEGER,
                     ${bool("agent_forwarding")},
-                    connect_count INTEGER NOT NULL DEFAULT 0 CHECK (connect_count >= 0),
+                    ${bool("allow_legacy_algorithms")},
                     last_connected_at INTEGER,
                     created_at INTEGER NOT NULL
                 )

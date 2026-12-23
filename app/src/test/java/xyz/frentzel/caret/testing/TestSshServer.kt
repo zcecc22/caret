@@ -67,7 +67,12 @@ fun newEcKeyPair(): KeyPair =
  * work in a temporary directory. `direct-tcpip` is accepted, so two instances chain as jump host and
  * target, and agent forwarding is accepted unless [allowAgent] is false.
  */
-class TestSshServer : ExternalResource() {
+class TestSshServer(
+    /** Only these key exchanges, ciphers and MACs, by SSH name; null keeps MINA's defaults. */
+    private val keyExchange: List<String>? = null,
+    private val ciphers: List<String>? = null,
+    private val macs: List<String>? = null,
+) : ExternalResource() {
     val passwords = java.util.concurrent.ConcurrentHashMap<String, String>()
     val authorizedKeys = CopyOnWriteArrayList<PublicKey>()
 
@@ -119,6 +124,13 @@ class TestSshServer : ExternalResource() {
             host = "127.0.0.1"
             port = 0
             keyPairProvider = KeyPairProvider { listOf(hostKey) }
+            keyExchange?.let { names ->
+                keyExchangeFactories = names.map {
+                    org.apache.sshd.server.ServerBuilder.DH2KEX.apply(checkNotNull(org.apache.sshd.common.kex.BuiltinDHFactories.fromFactoryName(it)) { it })
+                }
+            }
+            ciphers?.let { names -> cipherFactories = names.map { checkNotNull(org.apache.sshd.common.cipher.BuiltinCiphers.fromFactoryName(it)) { it } } }
+            macs?.let { names -> macFactories = names.map { checkNotNull(org.apache.sshd.common.mac.BuiltinMacs.fromFactoryName(it)) { it } } }
             userAuthFactories = listOf(
                 UserAuthPublicKeyFactory.INSTANCE,
                 ScriptedKeyboardInteractiveFactory(),

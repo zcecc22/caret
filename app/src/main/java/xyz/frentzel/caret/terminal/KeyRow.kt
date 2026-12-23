@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -27,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +39,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.indication
 
 /**
  * The single key row under the terminal: [RowKey] in order, then a keyboard toggle pinned at the
@@ -70,7 +80,7 @@ fun KeyRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(RowHeight)
+            .height(KeyRowHeight)
             .background(MaterialTheme.colorScheme.surfaceContainer),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -134,8 +144,11 @@ fun KeyRow(
 
 /**
  * One key. With [onRepeat], holding the key fires it after the system key-repeat timeout and then
- * at the repeat rate. A short tap fires once, on release; a hold that already repeated does not fire
- * again on release, or holding ↑ through five history entries would land on the sixth.
+ * at the repeat rate; dragging the finger away from the key while holding speeds the repeat up
+ * with the distance ([repeatIntervalMs]), as ShellFish does, so ← can cross a long line quickly
+ * and creep again when the finger comes back. A short tap fires once, on release; a hold that
+ * already repeated does not fire again on release, or holding ↑ through five history entries
+ * would land on the sixth.
  */
 @Composable
 private fun KeyCell(
@@ -147,21 +160,62 @@ private fun KeyCell(
 ) {
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    // Plain holder, not state: only read in the click handler, never drawn.
-    val repeatedThisPress = remember { BooleanArray(1) }
+    val scope = rememberCoroutineScope()
+    val currentTap by rememberUpdatedState(onTap)
+    val currentRepeat by rememberUpdatedState(onRepeat)
+    val tap: () -> Unit = {
+        // A latching key (^ ⌥) says which way it went, so an armed Ctrl can be felt.
+        haptics.performHapticFeedback(
+            when (latched) {
+                null -> HapticFeedbackType.KeyboardTap
+                true -> HapticFeedbackType.ToggleOff
+                false -> HapticFeedbackType.ToggleOn
+            },
+        )
+        currentTap()
+    }
 
-    if (onRepeat != null) {
-        LaunchedEffect(pressed) {
-            if (!pressed) return@LaunchedEffect
-            repeatedThisPress[0] = false
-            delay(ViewConfiguration.getKeyRepeatTimeout().toLong())
-            while (true) {
-                repeatedThisPress[0] = true
-                onRepeat()
-                delay(ViewConfiguration.getKeyRepeatDelay().toLong())
+    val press: Modifier = if (onRepeat == null) {
+        Modifier.clickable(interactionSource = interactionSource, indication = ripple(), role = Role.Button, onClick = tap)
+    } else {
+        Modifier
+            .indication(interactionSource, ripple())
+            .pointerInput(Unit) {
+                val stepPx = RepeatSpeedStep.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // Consumed throughout, so the strip's horizontal scroll never takes the drag.
+                    down.consume()
+                    val pressed = PressInteraction.Press(down.position)
+                    interactionSource.tryEmit(pressed)
+                    var dragPx = 0f
+                    var repeated = false
+                    val repeater = scope.launch {
+                        delay(ViewConfiguration.getKeyRepeatTimeout().toLong())
+                        while (isActive) {
+                            repeated = true
+                            currentRepeat?.invoke()
+                            delay(repeatIntervalMs(dragPx, stepPx, ViewConfiguration.getKeyRepeatDelay().toLong()))
+                        }
+                    }
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            dragPx = distanceOutside(change.position, size.width.toFloat(), size.height.toFloat())
+                            if (!change.pressed) break
+                        }
+                    } finally {
+                        repeater.cancel()
+                        interactionSource.tryEmit(PressInteraction.Release(pressed))
+                    }
+                    if (!repeated) tap()
+                }
             }
-        }
+            .semantics {
+                role = Role.Button
+                onClick { tap(); true }
+            }
     }
 
     val active = latched == true
@@ -174,25 +228,7 @@ private fun KeyCell(
             .padding(horizontal = 1.dp, vertical = 5.dp)
             .clip(KeyShape)
             .background(if (active) colors.tertiary.copy(alpha = 0.22f) else colors.surfaceContainerHighest)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                role = Role.Button,
-            ) {
-                if (repeatedThisPress[0]) {
-                    repeatedThisPress[0] = false
-                } else {
-                    // A latching key (^ ⌥) says which way it went, so an armed Ctrl can be felt.
-                    haptics.performHapticFeedback(
-                        when (latched) {
-                            null -> HapticFeedbackType.KeyboardTap
-                            true -> HapticFeedbackType.ToggleOff
-                            false -> HapticFeedbackType.ToggleOn
-                        },
-                    )
-                    onTap()
-                }
-            }
+            .then(press)
             .semantics {
                 contentDescription = key.description
                 if (latched != null) stateDescription = if (active) "active" else "inactive"
@@ -256,7 +292,7 @@ fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
     }
 }
 
-private val RowHeight = 44.dp
+internal val KeyRowHeight = 44.dp
 private val KeyStripPadding = 4.dp
 private val KeyShape = RoundedCornerShape(8.dp)
 // Ten keys and the keyboard button, eleven cells, fit beside the session pill on a 412dp phone;
@@ -265,3 +301,24 @@ private val MinCellWidth = 28.dp
 private val KeyIconSize = 18.dp
 private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
+
+/** How far the finger must drag from a held key for each step up in repeat speed. */
+private val RepeatSpeedStep = 24.dp
+private const val MAX_REPEAT_SPEEDUP = 8f
+private const val MIN_REPEAT_INTERVAL_MS = 8L
+
+/**
+ * The wait between repeats of a held key: the system rate ([baseMs]) while the finger is on the
+ * key, one step faster for every [stepPx] it has dragged away, at most [MAX_REPEAT_SPEEDUP] times.
+ */
+internal fun repeatIntervalMs(dragPx: Float, stepPx: Float, baseMs: Long): Long {
+    val speedup = (1f + dragPx.coerceAtLeast(0f) / stepPx).coerceAtMost(MAX_REPEAT_SPEEDUP)
+    return (baseMs / speedup).toLong().coerceAtLeast(MIN_REPEAT_INTERVAL_MS)
+}
+
+/** How far [position] lies outside a [width] by [height] box at the origin; 0 inside it. */
+internal fun distanceOutside(position: Offset, width: Float, height: Float): Float {
+    val dx = maxOf(0f, -position.x, position.x - width)
+    val dy = maxOf(0f, -position.y, position.y - height)
+    return kotlin.math.hypot(dx, dy)
+}

@@ -19,27 +19,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.BuildConfig
 import xyz.frentzel.caret.ui.design.LocalReadableInset
+import java.io.File
 
 /**
- * The Settings destination: terminal settings, trusted host keys, and About. Host key trust is per
- * host and biometric gating is per credential, so neither needs a section of its own here.
+ * Settings, all on one page: the terminal (Font, Cursor, Scrollback, Key Row, Bell), the trusted
+ * Host Keys, the version, and the licences (whose GPL card links the source). Host Key trust is per host and Biometric Unlock is per
+ * Credential, so neither needs more here.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenTerminalSettings: () -> Unit,
-    onOpenKnownHosts: () -> Unit,
-    onOpenLicenses: () -> Unit,
+    knownHostsFile: File,
     modifier: Modifier = Modifier,
 ) {
-    val uriHandler = LocalUriHandler.current
     ScreenScaffold(title = "Settings", onBack = onBack, modifier = modifier) { innerPadding ->
         Column(
             modifier = Modifier
@@ -50,34 +47,16 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            GroupedSection(label = "General") {
-                GroupedRow(
-                    title = "Terminal",
-                    supporting = "Font, Cursor, Scrollback, Bell and Key Row.",
-                    trailing = { Chevron() },
-                    onClick = onOpenTerminalSettings,
-                )
-                GroupedRow(
-                    title = "Trusted Host Keys",
-                    supporting = "The Host Keys accepted so far, with a Fingerprint to check and a way to forget one.",
-                    trailing = { Chevron() },
-                    onClick = onOpenKnownHosts,
-                )
-            }
+            TerminalSettingsSections()
+            KnownHostsSection(knownHostsFile)
             GroupedSection(label = "About") {
                 GroupedRow(
                     title = "Version",
                     supporting = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     supportingIsMachineText = true,
                 )
-                GroupedRow(
-                    title = "Source code",
-                    supporting = SOURCE_REPOSITORY_URL,
-                    supportingIsMachineText = true,
-                    onClick = { runCatching { uriHandler.openUri(SOURCE_REPOSITORY_URL) } },
-                )
-                GroupedRow(title = "Licences", trailing = { Chevron() }, onClick = onOpenLicenses)
             }
+            LicenceSections()
         }
     }
 }

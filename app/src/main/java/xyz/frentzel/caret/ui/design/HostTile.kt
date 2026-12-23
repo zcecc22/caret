@@ -62,8 +62,6 @@ fun HostTile(
     /** Row accent. Null renders the icon in the default content colour. */
     accent: Color? = null,
     /** Null in every sort mode but manual. */
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null,
     /** Empty hides "Move to group". */
     moveTargets: List<HostMoveTarget> = emptyList(),
 ) {
@@ -107,8 +105,6 @@ fun HostTile(
                         onConnect = { menuExpanded = false; onClick() },
                         onEdit = { menuExpanded = false; onEdit() },
                         onDuplicate = { menuExpanded = false; onDuplicate() },
-                        onMoveUp = onMoveUp?.let { up -> { menuExpanded = false; up() } },
-                        onMoveDown = onMoveDown?.let { down -> { menuExpanded = false; down() } },
                         onDelete = { menuExpanded = false; onDelete() },
                         onMoveTo = { target -> menuExpanded = false; target.onMove() },
                     )
@@ -148,8 +144,6 @@ private fun HostMenu(
     onConnect: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
     onDelete: () -> Unit,
     onMoveTo: (HostMoveTarget) -> Unit,
 ) {
@@ -215,20 +209,6 @@ private fun HostMenu(
                         )
                     },
                     onClick = { onPage(HostMenuPage.GROUPS) },
-                )
-            }
-            if (onMoveUp != null) {
-                DropdownMenuItem(
-                    text = { Text("Move up") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_upward), contentDescription = null) },
-                    onClick = onMoveUp,
-                )
-            }
-            if (onMoveDown != null) {
-                DropdownMenuItem(
-                    text = { Text("Move down") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_downward), contentDescription = null) },
-                    onClick = onMoveDown,
                 )
             }
             DropdownMenuItem(

@@ -9,11 +9,8 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.Card
@@ -38,26 +35,20 @@ import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.KnownHostRow
 import xyz.frentzel.caret.ssh.listKnownHosts
 import xyz.frentzel.caret.ssh.removeKnownHost
-import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.FingerprintBlock
-import xyz.frentzel.caret.ui.design.LocalReadableInset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val TAG = "KnownHostsScreen"
+private const val TAG = "KnownHostsSection"
 
 /**
- * Lists and removes trusted host keys from `known_hosts`. There is no add or edit here - the only
- * way a key gets trusted is the TOFU gate, which this screen does not touch.
+ * Lists and removes trusted Host Keys from `known_hosts`, a section of the Settings page. There is
+ * no add or edit here: the only way a key gets trusted is the TOFU gate, which this does not touch.
  */
 @Composable
-fun KnownHostsScreen(
-    knownHostsFile: File,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun KnownHostsSection(knownHostsFile: File) {
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<KnownHostRow>>(emptyList()) }
     var pendingRemoval by remember { mutableStateOf<KnownHostRow?>(null) }
@@ -75,51 +66,36 @@ fun KnownHostsScreen(
 
     LaunchedEffect(Unit) { reload() }
 
-    ScreenScaffold(title = "Trusted Host Keys", onBack = onBack, modifier = modifier) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            error?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
+    GroupedSection(label = "Trusted Host Keys") {
+        error?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        if (rows.isEmpty() && error == null) {
+            Text(
+                "No trusted Host Keys yet. Connecting to a new server adds one here.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+            )
+        } else {
+            // A filter only once the list is long enough to need one.
+            if (rows.size >= FILTER_FROM) {
+                PillSearchField(
+                    value = filter,
+                    onValueChange = { filter = it },
+                    placeholder = "Host, Key Type or Fingerprint",
+                    modifier = Modifier.padding(12.dp),
                 )
             }
-
-            if (rows.isEmpty() && error == null) {
-                Text(
-                    "No trusted Host Keys yet. Connecting to a new server adds one here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = LocalReadableInset.current)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PillSearchField(
-                        value = filter,
-                        onValueChange = { filter = it },
-                        placeholder = "Host, Key Type or Fingerprint",
-                    )
-                    val query = filter.trim()
-                    val shown = rows.filter { row ->
-                        listOf(row.hostDisplay, row.keyType, row.fingerprint)
-                            .any { it.contains(query, ignoreCase = true) }
-                    }
-                    if (shown.isNotEmpty()) {
-                        GroupedSection {
-                            shown.forEach { row ->
-                                KnownHostRowItem(row = row, onRemove = { pendingRemoval = row })
-                            }
-                        }
-                    }
-                }
+            val query = filter.trim()
+            rows.filter { row ->
+                listOf(row.hostDisplay, row.keyType, row.fingerprint).any { it.contains(query, ignoreCase = true) }
+            }.forEach { row ->
+                KnownHostRowItem(row = row, onRemove = { pendingRemoval = row })
             }
         }
     }
@@ -127,7 +103,7 @@ fun KnownHostsScreen(
     pendingRemoval?.let { row ->
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
-            title = { Text("Forget this key?") },
+            title = { Text("Forget this Key?") },
             text = { Text("The next connection will prompt to trust it again.") },
             confirmButton = {
                 TextButton(colors = destructiveButtonColors(), onClick = {
@@ -140,7 +116,7 @@ fun KnownHostsScreen(
                             }
                             .onFailure {
                                 Log.w(TAG, "failed to remove known_hosts entry", it)
-                                error = "Couldn't remove that key."
+                                error = "Couldn't remove that Key."
                             }
                     }
                 }) { Text("Forget") }
@@ -171,10 +147,12 @@ private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
                     )
                 }
                 IconButton(onClick = onRemove) {
-                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget this key")
+                    Icon(painterResource(R.drawable.ic_sym_delete), contentDescription = "Forget this Key")
                 }
             }
             FingerprintBlock(fingerprint = row.fingerprint, modifier = Modifier.padding(end = 12.dp))
         }
     }
 }
+
+private const val FILTER_FROM = 6

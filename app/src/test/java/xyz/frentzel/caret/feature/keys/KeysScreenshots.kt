@@ -109,19 +109,22 @@ class KeysScreenshots {
     }
 
     @Test
-    fun addMenu() = withKeys("keys-add-menu", popup = true) { onNodeWithContentDescription("Add key").performClick() }
+    fun addMenu() = withKeys("keys-add-menu", popup = true) { onNodeWithContentDescription("Add Key").performClick() }
 
     @Test
     fun generate() = withKeys("dialog-generate-key") {
-        onNodeWithContentDescription("Add key").performClick()
-        onNodeWithText("Generate a key").performClick()
+        onNodeWithContentDescription("Add Key").performClick()
+        onNodeWithText("Generate a Key").performClick()
     }
 
     @Test
     fun import() = withKeys("dialog-import-key") {
-        onNodeWithContentDescription("Add key").performClick()
-        onNodeWithText("Import a key").performClick()
+        onNodeWithContentDescription("Add Key").performClick()
+        onNodeWithText("Import a Key").performClick()
     }
+
+    @Test
+    fun signatureMenu() = withKeys("keys-signature-menu", popup = true) { onNodeWithText("Confirm Signatures").performClick() }
 
     @Test
     fun keyMenu() = withKeys("keys-key-menu", popup = true) { onNodeWithContentDescription("More for Laptop").performClick() }
@@ -142,6 +145,6 @@ class KeysScreenshots {
     fun removeUnused() = withKeys("dialog-remove-unused") {
         waitUntil(5_000) { onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("More options").performClick()
-        onNodeWithText("Remove unused keys").performClick()
+        onNodeWithText("Remove unused Keys").performClick()
     }
 }

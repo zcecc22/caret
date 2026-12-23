@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,7 @@ class RemoteExec(
         authMethod: AuthMethod,
         command: String,
         hops: List<ProxyHop> = emptyList(),
+        policy: CryptoPolicy = CryptoPolicy.MODERN,
     ): CaptureResult {
         val knownHosts = TofuKnownHostsVerifier(
             File(context.filesDir, KNOWN_HOSTS_FILE_NAME),
@@ -86,7 +88,7 @@ class RemoteExec(
             )
         }
         return try {
-            connectExecCapture(hostname, port, username, authMethod, command, knownHosts, hops)
+            connectExecCapture(hostname, port, username, authMethod, command, knownHosts, hops, policy)
         } finally {
             // Every caller must do this once the attempt ends, whether or not a prompt was ever
             // raised; see HostVerificationGate/KeyboardInteractiveGate's class docs.
@@ -103,9 +105,10 @@ class RemoteExec(
         command: String,
         hostKeyVerifier: HostKeyCheck,
         hops: List<ProxyHop> = emptyList(),
+        policy: CryptoPolicy = CryptoPolicy.MODERN,
     ): CaptureResult =
         withContext(Dispatchers.IO) {
-            val ssh = backend.newClient()
+            val ssh = backend.newClient(policy = policy)
             var chainResources: ProxyChainResources = ProxyChainResources(emptyList(), emptyList())
             // Every jump-host client as soon as it exists: a hop that hangs in key exchange or login
             // has to be closed by the watchdog too, or the run waits out sshj's own timeout.

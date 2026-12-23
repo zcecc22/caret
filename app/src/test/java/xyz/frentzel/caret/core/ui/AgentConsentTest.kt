@@ -1,11 +1,9 @@
 package xyz.frentzel.caret.core.ui
 
-import androidx.compose.runtime.saveable.SaverScope
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AgentConsentTest {
@@ -57,22 +55,5 @@ class AgentConsentTest {
     fun `a key the host no longer selects or that is not a private key is not offered`() {
         assertEquals(listOf(1L), offered(host(keyIds = listOf(1)), listOf(1, 2), both))
         assertEquals(emptyList<Long>(), offered(host(), listOf(1), mapOf(1L to credential(1, "PASSWORD"))))
-    }
-
-    @Test
-    fun `the saved request is ids only and round trips`() {
-        val saver = agentConsentRequestSaver(nonce = 7L)
-        val request = AgentConsentRequest(9L, listOf(1L, 2L))
-        val saved = with(saver) { SaverScope { true }.save(request) }!!
-        assertEquals(request, saver.restore(saved))
-        assertNull(with(saver) { SaverScope { true }.save(null) })
-    }
-
-    @Test
-    fun `a request saved by an earlier process is dropped`() {
-        val saved = with(agentConsentRequestSaver(nonce = 7L)) {
-            SaverScope { true }.save(AgentConsentRequest(9L, listOf(1L)))
-        }!!
-        assertNull(agentConsentRequestSaver(nonce = 8L).restore(saved))
     }
 }

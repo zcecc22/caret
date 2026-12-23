@@ -101,6 +101,6 @@ internal fun hardwareKeyLevel(alias: String): HardwareKeyLevel? {
 
 internal fun signerFor(authMethod: AuthMethod.HardwareKey): SshSigner {
     val entry = keyStore().getEntry(authMethod.alias, null) as? KeyStore.PrivateKeyEntry
-        ?: error("The hardware key \"${authMethod.label}\" is missing from this phone's Keystore. Delete it and generate a new one.")
+        ?: error("The Hardware Key \"${authMethod.label}\" is missing from this phone's Keystore. Delete it and generate a new one.")
     return JcaSigner(entry.privateKey, SshPublicKey.of(entry.certificate.publicKey))
 }

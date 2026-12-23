@@ -91,7 +91,7 @@ internal fun ResidentKeysDialog(
                     }
                 }
                 Text(
-                    "Caret saves the key handle, not a secret: the key still needs the Security Key to sign.",
+                    "Caret saves the Key handle, not a secret: the Key still needs the Security Key to sign.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

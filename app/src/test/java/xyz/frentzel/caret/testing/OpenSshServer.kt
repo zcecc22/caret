@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit
  * Without root it can only accept key logins (password and keyboard-interactive need PAM), and
  * every session runs a fixed script through `ForceCommand`, never the user's shell, so the test
  * cannot touch anything of theirs. Skips when `sshd` or `ssh-keygen` is missing; CI installs them.
+ *
+ * [extraConfig] goes at the end of `sshd_config`, for example a `KexAlgorithms` line.
  */
-class OpenSshServer : ExternalResource() {
+class OpenSshServer(private val extraConfig: String = "") : ExternalResource() {
     lateinit var dir: File
         private set
 
@@ -67,7 +69,7 @@ class OpenSshServer : ExternalResource() {
             |X11Forwarding no
             |PrintMotd no
             |LogLevel ERROR
-            |""".trimMargin(),
+            |""".trimMargin() + extraConfig.trim().let { if (it.isEmpty()) "" else "$it\n" },
         )
         process = ProcessBuilder(SSHD, "-D", "-e", "-f", File(dir, "sshd_config").path)
             .redirectErrorStream(true)

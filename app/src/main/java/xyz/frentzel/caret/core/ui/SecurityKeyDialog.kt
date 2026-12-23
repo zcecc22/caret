@@ -65,9 +65,9 @@ fun SecurityKeyDialog(
                     is SecurityKeyPrompt.Pin -> {
                         Text(
                             if (prompt.wrong) {
-                                "Wrong PIN. ${prompt.retries} attempts left before the key locks."
+                                "Wrong PIN. ${prompt.retries} attempts left before the Key locks."
                             } else {
-                                "Enter the key's FIDO2 PIN. ${prompt.retries} attempts left."
+                                "Enter the Key's FIDO2 PIN. ${prompt.retries} attempts left."
                             },
                             color = if (prompt.wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )

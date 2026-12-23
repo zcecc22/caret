@@ -30,9 +30,12 @@ data class HostEntity(
     /** Row accent override. Null falls through to the group's colour. */
     val color: Int? = null,
     /** Manual-order slot within this host's section. Null until manual order is seeded. */
-    val position: Int? = null,
-    val connectCount: Int = 0,
     val agentForwarding: Boolean = false,
+    /**
+     * Offer the older key exchanges, ciphers and MACs too ([xyz.frentzel.caret.ssh.port.CryptoPolicy.LEGACY]),
+     * for servers and network gear that know nothing newer. Off: the modern set only.
+     */
+    val allowLegacyAlgorithms: Boolean = false,
     /**
      * The keys this host may be offered through agent forwarding, in the order picked. Stored in
      * `host_agent_keys`: deleting a key removes it here too, and an id that no longer exists when the

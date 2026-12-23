@@ -69,18 +69,11 @@ import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.prefs.rememberPrefState
-import xyz.frentzel.caret.core.ui.AgentConsentRequest
-import xyz.frentzel.caret.core.ui.agentConsentRequestSaver
-import xyz.frentzel.caret.core.ui.AgentForwardingDialog
 import xyz.frentzel.caret.core.ui.offeredAgentKeys
 import xyz.frentzel.caret.core.ui.HostVerificationDialog
 import xyz.frentzel.caret.core.ui.KeyboardInteractiveDialog
 import xyz.frentzel.caret.core.ui.SecurityKeyDialog
-import xyz.frentzel.caret.core.ui.QuickConnectPasswordDialog
-import xyz.frentzel.caret.core.ui.QuickConnectSavedHostDialog
 import xyz.frentzel.caret.feature.home.HomeScreen
-import xyz.frentzel.caret.feature.home.QuickConnectTarget
-import xyz.frentzel.caret.feature.home.savedHostsMatching
 import xyz.frentzel.caret.feature.host.AddEditHostScreen
 import xyz.frentzel.caret.feature.host.deleteHostWithCleanup
 import xyz.frentzel.caret.feature.host.duplicateHost
@@ -90,10 +83,7 @@ import xyz.frentzel.caret.feature.nav.popNav
 import xyz.frentzel.caret.feature.nav.pushNav
 import xyz.frentzel.caret.core.crypto.unlockFailureMessage
 import xyz.frentzel.caret.feature.session.SessionsScreen
-import xyz.frentzel.caret.feature.settings.KnownHostsScreen
-import xyz.frentzel.caret.feature.settings.LicenseScreen
 import xyz.frentzel.caret.feature.settings.SettingsScreen
-import xyz.frentzel.caret.feature.settings.TerminalSettingsScreen
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.ssh.AgentKey
 import xyz.frentzel.caret.ssh.AuthMethod
@@ -139,39 +129,7 @@ private sealed class Screen {
 
     data object Settings : Screen()
 
-    data object TerminalSettings : Screen()
-
-
-    data object KnownHosts : Screen()
-
-    data object License : Screen()
 }
-
-/**
- * A quick-connect target that matched something already saved, waiting on the user to choose.
- *
- * The target is kept beside the matches because "Enter password" has to fall through to the
- * connection the user typed, and reparsing the box would reread text they may have edited since.
- */
-private data class SavedHostOffer(
-    val target: QuickConnectTarget,
-    val matches: List<HostEntity>,
-)
-
-private data class PendingAgentConsent(val host: HostEntity, val keys: List<CredentialEntity>)
-
-/**
- * A quick-connect password the user asked to keep, held until its session authenticates or fails.
- *
- * A type instead of three loose `var`s so a save cannot be attributed to the wrong session id and
- * write one host's password against another host's row. [password] lives here in memory and nowhere
- * else until storePassword takes it; never in saved instance state.
- */
-private data class PendingCredentialSave(
-    val sessionId: Long,
-    val target: QuickConnectTarget,
-    val password: String,
-)
 
 class MainActivity : ComponentActivity() {
 
@@ -314,21 +272,6 @@ class MainActivity : ComponentActivity() {
                 fun reportError(message: String, title: String) {
                     errorReport = title to message
                 }
-                var pendingQuickConnect by remember { mutableStateOf<QuickConnectTarget?>(null) }
-                // Plain `remember`: a question that outlived the process that asked it would be
-                // answered blind.
-                var pendingSavedHostOffer by remember { mutableStateOf<SavedHostOffer?>(null) }
-                // Plain `remember`, never `rememberSaveable`: it holds a password for as long as
-                // the attempt it belongs to, and saved instance state would put a plaintext
-                // credential somewhere the vault does not control.
-                var pendingCredentialSave by remember { mutableStateOf<PendingCredentialSave?>(null) }
-                // Only ids are saved, so the Activity being recreated (fold, rotation) does not eat
-                // the prompt. The host and keys are re-read from the database on restore and the
-                // user answers the dialog again; the saver drops it after process death.
-                var agentConsentRequest by rememberSaveable(stateSaver = agentConsentRequestSaver()) {
-                    mutableStateOf<AgentConsentRequest?>(null)
-                }
-                var pendingAgentConsent by remember { mutableStateOf<PendingAgentConsent?>(null) }
                 // Set when a specific session is tapped, rather than always landing on the first
                 // one.
                 var targetSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -344,9 +287,6 @@ class MainActivity : ComponentActivity() {
                 val screen =
                     when (navStack.lastOrNull()) {
                         "addEdit" -> Screen.AddEditHost(editingHostId.takeIf { it >= 0 })
-                        "knownHosts" -> Screen.KnownHosts
-                        "terminalSettings" -> Screen.TerminalSettings
-                        "license" -> Screen.License
                         "terminal" -> Screen.Terminal
                         "keys" -> Screen.Keys
                         "settings" -> Screen.Settings
@@ -395,7 +335,7 @@ class MainActivity : ComponentActivity() {
                                 throw e
                             } catch (e: Exception) {
                                 if (!e.isBiometricCancellation()) reportError(
-                                    "Couldn't unlock a key to forward, so this connection has no Agent Forwarding: " +
+                                    "Couldn't unlock a Key to forward, so this connection has no Agent Forwarding: " +
                                             (e.message ?: "unknown error"),
                                     title = "Agent Forwarding is off",
                                 )
@@ -427,32 +367,15 @@ class MainActivity : ComponentActivity() {
                             val name = host.label?.takeIf { it.isNotBlank() } ?: host.hostname
                             connectSavedResolved(
                                 host,
-                                notice = "No keys to forward for $name. Pick one in the server's settings."
+                                notice = "No Keys to forward for $name. Pick one in the server's settings."
                                     .takeIf { host.agentForwarding },
                             )
                         } else {
-                            agentConsentRequest = AgentConsentRequest(host.id, offered.map { it.id })
-                            pendingAgentConsent = PendingAgentConsent(host, offered)
+                            // No prompt: turning Agent Forwarding on and picking the keys in the
+                            // server's settings is the consent. The session shows AGENT while
+                            // they are offered, and each Signature still asks where the key wants it.
+                            connectSavedResolved(host, offered)
                         }
-                    }
-                }
-
-                fun clearAgentConsent() {
-                    agentConsentRequest = null
-                    pendingAgentConsent = null
-                }
-
-                LaunchedEffect(Unit) {
-                    val request = agentConsentRequest
-                    if (request == null || pendingAgentConsent != null) return@LaunchedEffect
-                    val host = hostDao.getById(request.hostId)
-                    val offered = offeredAgentKeys(host, request.keyIds, credentialDao::getById)
-                    // A tap on another host while this was reading owns the prompt now.
-                    if (agentConsentRequest != request || pendingAgentConsent != null) return@LaunchedEffect
-                    if (host == null || offered.isEmpty()) {
-                        agentConsentRequest = null
-                    } else {
-                        pendingAgentConsent = PendingAgentConsent(host, offered)
                     }
                 }
 
@@ -464,80 +387,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // The other half of the opt-in save: wait for the session the user ticked the box for to
-                // settle, and write the host and credential only if it reached CONNECTED.
-                //
-                // Waits on `sessionManager.summaries` rather than the `summaries` collected above.
-                // Keying on the collected list ran the effect against whatever snapshot composition
-                // held when the save was recorded - for the composition that sets it, the list from
-                // before `openSession` registered anything - so the session looked absent, the effect
-                // concluded it had gone, and the save was dropped. Ticked box, successful connect,
-                // nothing saved.
-                //
-                // `seen` separates "hasn't appeared yet" from "appeared and then vanished". Without
-                // it the first looks like the second and the save is dropped again.
-                val saveRequest = pendingCredentialSave
-                LaunchedEffect(saveRequest) {
-                    if (saveRequest == null) return@LaunchedEffect
-                    var seen = false
-                    val settled =
-                        sessionManager.summaries.first { list ->
-                            val summary = list.firstOrNull { it.id == saveRequest.sessionId }
-                            if (summary != null) seen = true
-                            when (summary?.status) {
-                                SessionStatus.CONNECTED, SessionStatus.FAILED, SessionStatus.DISCONNECTED -> true
-                                SessionStatus.CONNECTING, SessionStatus.RECONNECTING -> false
-                                // Absent: not registered yet, or closed after we saw it.
-                                null -> seen
-                            }
-                        }
-
-                    // Clearing `pendingCredentialSave` last is load-bearing. It is this effect's
-                    // own key, so writing to it recomposes and cancels the coroutine currently
-                    // running; clearing before the vault write cancelled `storePassword` mid-flight
-                    // and nothing was persisted. Traced on device: the effect reached CONNECTED and
-                    // then stopped. Every exit path below falls through to the single clear at the
-                    // end.
-                    val connected =
-                        settled.firstOrNull { it.id == saveRequest.sessionId }?.status == SessionStatus.CONNECTED
-                    if (connected) {
-                        // `requireBiometric = false`: a host being created right now is not
-                        // configured for biometric gating, and defaulting it on would impose a
-                        // prompt nobody asked for.
-                        val target = saveRequest.target
-                        // A Keystore or database failure here must not escape: an uncaught throw in
-                        // this effect crashed the app, with the session already connected.
-                        try {
-                            val credentialId =
-                                credentialVault.storePassword(
-                                    password = saveRequest.password,
-                                    label = "${target.username}@${target.host}",
-                                    requireBiometric = false,
-                                    activity = this@MainActivity,
-                                )
-                            hostDao.insert(
-                                HostEntity(
-                                    label = null,
-                                    hostname = target.host,
-                                    port = target.port,
-                                    username = target.username,
-                                    credentialId = credentialId,
-                                    lastConnectedAt = System.currentTimeMillis(),
-                                    createdAt = System.currentTimeMillis(),
-                                ),
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "saving the quick-connect host failed", e)
-                            reportError(
-                                "Connected, but the host and Password could not be saved: ${e.message ?: "unknown error"}",
-                                title = "Couldn't save server",
-                            )
-                        }
-                    }
-                    pendingCredentialSave = null
-                }
 
 
                 val screenContent: @Composable (PaddingValues) -> Unit = { innerPadding ->
@@ -550,8 +399,12 @@ class MainActivity : ComponentActivity() {
                             LocalReadableInset provides if (fullWidth) 0.dp else readableInset(maxWidth),
                         ) {
                             Column(
+                                // Consumed on the terminal too: the Key Row's imePadding then adds
+                                // only what the keyboard covers beyond the navigation bar this Box
+                                // already padded for. Unconsumed, it counted that bar twice and left
+                                // a strip of its height between the Key Row and the keyboard.
                                 modifier =
-                                    if (fullWidth) Modifier.fillMaxSize()
+                                    if (fullWidth) Modifier.fillMaxSize().consumeWindowInsets(innerPadding)
                                     else Modifier
                                         .fillMaxSize()
                                         .consumeWindowInsets(innerPadding)
@@ -587,25 +440,10 @@ class MainActivity : ComponentActivity() {
                                                 // The foreign key ungroups its hosts.
                                                 scope.launch { groupDao.delete(g) }
                                             },
-                                            onSetHostPositions = { hostDao.setPositions(it) },
-                                            onSetGroupPositions = { groupDao.setPositions(it) },
                                             onMoveToGroup = { host, groupId ->
-                                                scope.launch { hostDao.update(host.copy(groupId = groupId, position = null)) }
+                                                scope.launch { hostDao.update(host.copy(groupId = groupId)) }
                                             },
                                             liveSessions = summaries,
-                                            onQuickConnect = { target: QuickConnectTarget ->
-                                                // Offer the saved credential instead of asking for a
-                                                // password the vault already holds. `hosts` is the same
-                                                // observeAll() the cards are drawn from, so the offer
-                                                // can never rest on a staler list than the screen.
-                                                val matches = savedHostsMatching(target, hosts)
-                                                if (matches.isEmpty()) {
-                                                    pendingQuickConnect = target
-                                                } else {
-                                                    pendingSavedHostOffer =
-                                                        SavedHostOffer(target, matches)
-                                                }
-                                            },
                                             onOpenSession = { id ->
                                                 targetSessionId = id
                                                 openTerminal()
@@ -669,16 +507,7 @@ class MainActivity : ComponentActivity() {
                                     is Screen.Settings -> {
                                         SettingsScreen(
                                             onBack = { popBack() },
-                                            onOpenTerminalSettings = { push("terminalSettings") },
-                                            onOpenKnownHosts = { push("knownHosts") },
-                                            onOpenLicenses = { push("license") },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-
-                                    is Screen.TerminalSettings -> {
-                                        TerminalSettingsScreen(
-                                            onBack = { popBack() },
+                                            knownHostsFile = File(filesDir, KNOWN_HOSTS_FILE_NAME),
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -692,21 +521,6 @@ class MainActivity : ComponentActivity() {
                                             hostDao = hostDao,
                                             biometricGate = biometricGate,
                                             securityKeyGate = securityKeyGate,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-
-                                    is Screen.KnownHosts -> {
-                                        KnownHostsScreen(
-                                            knownHostsFile = File(filesDir, KNOWN_HOSTS_FILE_NAME),
-                                            onBack = { popBack() },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-
-                                    is Screen.License -> {
-                                        LicenseScreen(
-                                            onBack = { popBack() },
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -746,38 +560,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // Never shown alongside the password prompt: "Enter password" hands the
-                        // same target to it.
-                        pendingSavedHostOffer?.let { offer ->
-                            QuickConnectSavedHostDialog(
-                                target = offer.target,
-                                matches = offer.matches,
-                                onUseSaved = { host ->
-                                    pendingSavedHostOffer = null
-                                    connectSaved(host)
-                                },
-                                onEnterPassword = {
-                                    pendingSavedHostOffer = null
-                                    pendingQuickConnect = offer.target
-                                },
-                                onCancel = { pendingSavedHostOffer = null },
-                            )
-                        }
-
-                        pendingAgentConsent?.let { consent ->
-                            AgentForwardingDialog(
-                                hostName = consent.host.label?.takeIf { it.isNotBlank() } ?: consent.host.hostname,
-                                keys = consent.keys,
-                                onForward = { approved ->
-                                    clearAgentConsent()
-                                    connectSavedResolved(consent.host, approved)
-                                },
-                                onWithoutForwarding = {
-                                    clearAgentConsent()
-                                    connectSavedResolved(consent.host)
-                                },
-                            )
-                        }
 
                         errorReport?.let { (title, message) ->
                             AlertDialog(
@@ -788,35 +570,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        pendingQuickConnect?.let { target ->
-                            QuickConnectPasswordDialog(
-                                target = target,
-                                onCancel = { pendingQuickConnect = null },
-                                onConnect = { password, save ->
-                                    pendingQuickConnect = null
-                                    val sessionId =
-                                        sessionManager.openSession(
-                                            ConnectionSpec(
-                                                target.host,
-                                                target.port,
-                                                target.username,
-                                                AuthMethod.Password(password),
-                                                hostId = null
-                                            ),
-                                        )
-                                    // Recorded here, acted on by the LaunchedEffect below once the
-                                    // session is actually CONNECTED. Saving on the tap would
-                                    // happily persist a typo.
-                                    if (save) pendingCredentialSave =
-                                        PendingCredentialSave(sessionId, target, password)
-                                    // Quick connect goes through sessionManager directly, having a
-                                    // password to hand off, so it needs its own copy of
-                                    // openSession's landing behaviour.
-                                    targetSessionId = sessionId
-                                    openTerminal()
-                                },
-                            )
-                        }
                     }
                 }
 

@@ -33,6 +33,6 @@ class KeyImportErrorTest {
     @Test
     fun `anything else passes through untouched`() {
         assertEquals("disk on fire", keyImportErrorMessage(RuntimeException("disk on fire")))
-        assertEquals("Could not store the key", keyImportErrorMessage(RuntimeException()))
+        assertEquals("Could not store the Key", keyImportErrorMessage(RuntimeException()))
     }
 }

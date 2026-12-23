@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,7 +47,7 @@ class ConnectFailureTest {
     fun exhaustedMethods_namesTheCredentialUsed() {
         val exhausted = SshAuthFailed("Exhausted available authentication methods", null, rejected = true)
 
-        assertTrue(describeConnectFailure(exhausted, key).contains("Username or key"))
+        assertTrue(describeConnectFailure(exhausted, key).contains("Username or Key"))
         assertTrue(describeConnectFailure(exhausted, password).contains("Username or Password"))
     }
 
@@ -102,6 +103,16 @@ class ConnectFailureTest {
                 password
             ).contains("did not respond in time")
         )
+    }
+
+    @Test
+    fun noCommonAlgorithm_namesTheSettingThatFixesIt_andRetryingIsPointless() {
+        val e = java.io.IOException("connect failed", SshNegotiationFailed("Unable to reach a settlement of [a] and [b]", null))
+        assertEquals(
+            "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings.",
+            describeConnectFailure(e, password),
+        )
+        assertTrue(e.makesRetryPointless())
     }
 
     @Test

@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.core.db.entities.signatureConfirmation
+import xyz.frentzel.caret.ssh.periodText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import xyz.frentzel.caret.core.crypto.CredentialType
@@ -46,5 +48,7 @@ internal fun keyDescription(
         },
         "Security Key".takeIf { key.isSecurityKey() },
         (if (forwarded) "Certificate not forwarded" else "Certificate").takeIf { key.certificate != null },
-        "Asks on every Signature".takeIf { key.confirmEachSignature },
+        key.signatureConfirmation.takeIf { it.confirms }?.let {
+            if (it.periodSeconds == 0) "Asks on every Signature" else "Asks once per host per ${periodText(it.periodSeconds * 1000L)}"
+        },
     ).joinToString(" · ")

@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
-import xyz.frentzel.caret.feature.home.QuickConnectTarget
 import xyz.frentzel.caret.feature.keys.ResidentKeysDialog
 import xyz.frentzel.caret.ssh.HostVerificationRequest
 import xyz.frentzel.caret.ssh.KeyboardInteractivePrompt
@@ -54,28 +53,6 @@ class DialogScreenshots {
                 sessionLabel = "deploy@prod.example.com", name = "", instruction = "",
                 prompt = "Verification code:", echo = true, respond = {},
             ),
-        )
-    }
-
-    @Test
-    fun quickConnectPassword() = compose.dialogScreenshot("dialog-quick-connect-password") {
-        QuickConnectPasswordDialog(QuickConnectTarget("ops", "db.example.com", 22), onCancel = {}, onConnect = { _, _ -> })
-    }
-
-    @Test
-    fun quickConnectSavedHost() = compose.dialogScreenshot("dialog-quick-connect-saved") {
-        QuickConnectSavedHostDialog(
-            QuickConnectTarget("deploy", "prod.example.com", 22), matches = SampleData.hosts.take(1),
-            onUseSaved = {}, onEnterPassword = {}, onCancel = {},
-        )
-    }
-
-    @Test
-    fun agentForwarding() = compose.dialogScreenshot("dialog-agent-forwarding") {
-        AgentForwardingDialog(
-            hostName = "Production",
-            keys = listOf(SampleData.key(1, "Laptop", SampleData.ED25519), SampleData.key(2, "Deploy", SampleData.ECDSA)),
-            onForward = {}, onWithoutForwarding = {},
         )
     }
 

@@ -1,6 +1,17 @@
 package xyz.frentzel.caret.feature.settings
 
 import android.content.Context
+import xyz.frentzel.caret.ui.design.MachineText
+import xyz.frentzel.caret.terminal.terminalGrid
+import xyz.frentzel.caret.terminal.TerminalRenderer
+import xyz.frentzel.caret.terminal.TerminalGrid
+import xyz.frentzel.caret.terminal.KeyRowHeight
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.Intent
 import androidx.core.net.toUri
 import android.provider.OpenableColumns
@@ -138,6 +149,7 @@ internal fun TerminalProfileFields(
             steps = (FONT_SIZE_SP_RANGE.endInclusive - FONT_SIZE_SP_RANGE.start).roundToInt() - 1,
             modifier = Modifier.semantics { contentDescription = "Font size" },
         )
+        TerminalGridEstimate(profile = profile)
 
         Text(
             "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}×",
@@ -312,3 +324,59 @@ internal fun displayNameForUri(context: Context, uriString: String): String? =
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
     }.getOrNull()
+
+/**
+ * The grid a session gets on this phone with [profile], upright and sideways, from the terminal's
+ * own renderer and [terminalGrid], so it moves with the Font, size and line height as they change.
+ * The space is the window less the status and navigation bars and the Key Row, keyboard hidden.
+ * Sideways swaps the window's sides and keeps the status bar and Key Row: close, not exact, on a
+ * phone whose navigation bar moves to the side.
+ */
+@Composable
+private fun TerminalGridEstimate(profile: TerminalProfile) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val statusBar = WindowInsets.statusBars.getTop(density)
+    val navigationBar = WindowInsets.navigationBars.getBottom(density)
+    val keyRow = with(density) { KeyRowHeight.roundToPx() }
+    val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, profile.lineHeightMultiplier, density) {
+        val typeface = resolveTerminalTypeface(context, TerminalFontFamily.fromStored(profile.fontFamily), profile.customFontUri)
+        TerminalRenderer(with(density) { profile.fontSizeSp.sp.toPx() }.toInt(), typeface, profile.lineHeightMultiplier)
+    }
+    if (window.width == 0 || window.height == 0) return
+    val short = minOf(window.width, window.height)
+    val long = maxOf(window.width, window.height)
+    val upright = terminalGrid(short, long - statusBar - navigationBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
+    val sideways = terminalGrid(long, short - statusBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = "On this phone: ${upright.columns} columns by ${upright.rows} rows upright, " +
+                "${sideways.columns} by ${sideways.rows} sideways, with the keyboard hidden"
+        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GridFigure("Upright", upright, Modifier.weight(1f))
+        GridFigure("Sideways", sideways, Modifier.weight(1f))
+    }
+    Text(
+        "Columns × rows on this phone, keyboard hidden.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun GridFigure(label: String, grid: TerminalGrid, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MachineText("${grid.columns} × ${grid.rows}", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}

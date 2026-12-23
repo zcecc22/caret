@@ -59,15 +59,6 @@ interface HostDao {
     suspend fun countHostsUsingCredential(credentialId: Long): Int
 
     suspend fun touchLastConnected(id: Long, timestamp: Long)
-
-    suspend fun countConnect(id: Long)
-
-    suspend fun setPosition(id: Long, position: Int)
-
-    /** All or nothing. */
-    suspend fun setPositions(positions: Map<Long, Int>) {
-        positions.forEach { (id, position) -> setPosition(id, position) }
-    }
 }
 
 private const val BY_NAME = "ORDER BY label COLLATE NOCASE, hostname COLLATE NOCASE"
@@ -127,20 +118,6 @@ internal class SqliteHostDao(private val db: CaretDatabase) : HostDao {
             it.update(HOSTS, ContentValues().apply { put("last_connected_at", timestamp) }, "id = ?", idArg(id))
         }
     }
-
-    override suspend fun countConnect(id: Long) {
-        db.write(HOSTS) { it.execSQL("UPDATE hosts SET connect_count = connect_count + 1 WHERE id = ?", arrayOf(id)) }
-    }
-
-    override suspend fun setPosition(id: Long, position: Int) = setPositions(mapOf(id to position))
-
-    override suspend fun setPositions(positions: Map<Long, Int>) {
-        db.write(HOSTS) { sql ->
-            positions.forEach { (id, position) ->
-                sql.update(HOSTS, ContentValues().apply { put("position", position) }, "id = ?", idArg(id))
-            }
-        }
-    }
 }
 
 /** Hosts from [query], each with its agent keys in their picked order. */
@@ -179,9 +156,8 @@ private fun Cursor.toHost() =
         proxyJumpHostId = longOrNull("proxy_jump_host_id"),
         groupId = longOrNull("group_id"),
         color = intOrNull("color"),
-        position = intOrNull("position"),
-        connectCount = int("connect_count"),
         agentForwarding = bool("agent_forwarding"),
+        allowLegacyAlgorithms = bool("allow_legacy_algorithms"),
     )
 
 /** [HostEntity.agentKeyIds] goes to `host_agent_keys`, not here. */
@@ -198,7 +174,6 @@ private fun HostEntity.toValues() =
         putOrNull("proxy_jump_host_id", proxyJumpHostId)
         putOrNull("group_id", groupId)
         putOrNull("color", color)
-        putOrNull("position", position)
-        put("connect_count", connectCount)
         put("agent_forwarding", agentForwarding)
+        put("allow_legacy_algorithms", allowLegacyAlgorithms)
     }

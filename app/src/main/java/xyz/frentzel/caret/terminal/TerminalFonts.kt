@@ -18,6 +18,7 @@ private const val LOG_TAG = "TerminalFonts"
  * range, though only the regular named instance is ever requested. See /NOTICE for licences.
  */
 enum class TerminalFontFamily(val displayName: String, @FontRes val fontRes: Int?) {
+    INCONSOLATA("Inconsolata", R.font.inconsolata),
     JETBRAINS_MONO("JetBrains Mono", R.font.jetbrains_mono),
     FIRA_CODE("Fira Code", R.font.fira_code),
     SOURCE_CODE_PRO("Source Code Pro", R.font.source_code_pro),
@@ -27,7 +28,7 @@ enum class TerminalFontFamily(val displayName: String, @FontRes val fontRes: Int
 
     companion object {
         fun fromStored(name: String?): TerminalFontFamily =
-            entries.firstOrNull { it.name == name } ?: JETBRAINS_MONO
+            entries.firstOrNull { it.name == name } ?: INCONSOLATA
     }
 }
 
@@ -49,7 +50,7 @@ fun resolveTerminalTypeface(
         )
     }
     val resId =
-        (if (fontFamily == TerminalFontFamily.CUSTOM) TerminalFontFamily.JETBRAINS_MONO else fontFamily).fontRes
+        (if (fontFamily == TerminalFontFamily.CUSTOM) TerminalFontFamily.INCONSOLATA else fontFamily).fontRes
     return resId?.let { ResourcesCompat.getFont(context, it) } ?: Typeface.MONOSPACE
 }
 

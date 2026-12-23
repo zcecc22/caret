@@ -13,10 +13,8 @@ cd "$(dirname "$0")/.."
 SHOTS='
 home-sessions|Servers, with open sessions
 home-servers|Servers in groups
-home-search|Search that also connects to user@host
 home-collapsed-group|A collapsed group
 home-empty|First start
-home-sort-menu|Sorting servers
 home-host-menu|A server’s menu (long-press)
 home-session-menu|An open session’s menu (long-press)
 home-group-menu|A group’s menu
@@ -35,28 +33,25 @@ host-editor-sign-in-menu|Sign-in methods
 dialog-new-group|A new group, from the editor
 dialog-discard-changes|Leaving with unsaved changes
 keys|Keys
-keys-empty|No keys yet
-keys-add-menu|Adding a key
+keys-empty|No Keys yet
+keys-add-menu|Adding a Key
 dialog-generate-key|Generating a key
 dialog-import-key|Importing a key
-keys-key-menu|A key’s menu
+keys-key-menu|A Key’s menu
+keys-signature-menu|Confirm Signatures: every time, or once per host for a period
 dialog-rename-key|Renaming a key
 dialog-delete-key|Deleting a key
 dialog-remove-unused|Removing unused keys
-settings|Settings
-settings-terminal|Terminal settings
-settings-terminal-lower|Terminal settings: key row and bell
+settings|Settings: one page, the terminal first
+settings-key-row-bell|Settings: Key Row and Bell
 settings-font-menu|Font family
-settings-known-hosts|Trusted Host Keys
+settings-known-hosts|Settings: trusted Host Keys
 settings-known-hosts-empty|No trusted Host Keys yet
 dialog-forget-host-key|Forgetting a Host Key
-settings-licences|Licences
+settings-about|Settings: About and licences
 dialog-host-key-new|Trusting a new Host Key
 dialog-host-key-changed|A changed Host Key
-dialog-quick-connect-password|Quick connect: password
-dialog-quick-connect-saved|Quick connect: a saved server matches
 dialog-keyboard-interactive|Keyboard-interactive login
-dialog-agent-forwarding|Agent Forwarding
 dialog-security-key-touch|Security Key: touch
 dialog-security-key-pin|Security Key: PIN
 dialog-resident-keys|Keys stored on a Security Key

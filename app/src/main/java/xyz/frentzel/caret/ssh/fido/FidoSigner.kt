@@ -153,7 +153,7 @@ internal fun signatureData(assertion: Assertion): SkSignature {
 internal fun describe(e: FidoException): SecurityKeyFailed {
     val message = when (e.code) {
         FidoException.NO_CREDENTIALS, FidoException.INVALID_CREDENTIAL ->
-            "This key isn't on that Security Key. Is it the right YubiKey?"
+            "This Key isn't on that Security Key. Is it the right YubiKey?"
         FidoException.PIN_BLOCKED ->
             "The Security Key's PIN is blocked after too many wrong attempts. Reset its FIDO application to use it again."
         FidoException.PIN_AUTH_BLOCKED ->

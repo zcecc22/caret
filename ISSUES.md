@@ -815,9 +815,131 @@ It was a bare icon in dim_0 beside rounded bg_2 caps. Now the same cap, icon siz
   `ic_key_keyboard_show` (the same with the arrow flipped; Material has no keyboard_show) while it
   is down. The plain `ic_sym_keyboard` is removed.
 
+## Tier 18: post-quantum key exchange everywhere, a hardened algorithm set
+The user asked what the crypto setup misses to be best in class, and about post-quantum. Found:
+sshj's DEFAULT profile was used unchanged. It offered `mlkem768x25519-sha256` first, but nothing
+proved it negotiated, and OpenSSH 9.0 to 9.8 (most servers today: Debian 12, Ubuntu 22.04/24.04)
+only offer `sntrup761x25519-sha512`, which sshj lacks, so they got a classical exchange. The list
+also carried what ssh-audit flags. Keys, Vault, Keystore and FIDO needed no change. The user chose:
+prove ML-KEM and add sntrup761, harden with a per-server escape hatch, show what was negotiated.
+
+### [x] T18.1 Caret's algorithm policy
+`ssh/port/CryptoPolicy`: MODERN (default) and LEGACY, by SSH name. Both backends offer exactly
+those lists (`SshjConfigTest` for sshj; MINA in `LiveServerCryptoTest`). A server sharing nothing
+is `SshNegotiationFailed` (sshj's "Unable to reach a settlement", matched like its auth message;
+MINA from the exchanged proposals); the checklist marks the secure channel, the message names
+Allow Legacy Algorithms, and retrying on a backoff stops.
+
+### [x] T18.2 sntrup761x25519-sha512 for sshj
+`ssh/sshj/Sntrup761X25519Sha512.kt`, a `KeyExchangeBase` like sshj's ML-KEM one, on Bouncy
+Castle's lightweight NTRU Prime and X25519 (no JCA, no `javax.crypto.KEM`). Registered under both
+names. Its four tests fail without it and pass with it.
+
+### [x] T18.3 What was negotiated
+`SshClient.negotiated` (sshj: an `AlgorithmsVerifier`, every key exchange; MINA: the negotiated
+parameters). The session sheet's Connection row shows key exchange, cipher, MAC (only beside a
+non-AEAD cipher) and host key in short mono names, a Quantum-safe badge when hybrid, and copies
+the full names on tap.
+
+### [x] T18.4 Allow Legacy Algorithms, per server
+`hosts.allow_legacy_algorithms` (schema v1 edited in place, prerelease), a switch in the server
+editor's advanced section. Each jump host uses its own setting; through a legacy jump host the
+target still negotiates its own modern exchange (`LiveServerConnectTraceTest`).
+
+### [x] T18.5 Tests
+`LiveServerCryptoTest` (MINA's server, both backends): sntrup761 and ML-KEM end to end, AEAD
+reports no MAC, an old-algorithms server refused under MODERN and reached under LEGACY, LEGACY
+still prefers the hybrids. `OpenSshCryptoTest` (the real OpenSSH 10): ML-KEM by default, ML-KEM
+on Bouncy Castle's implementation with SunJCE removed, and sntrup761 when sshd is limited to it.
+- Device: a phone has no `javax.crypto.KEM`, so sshj reaches Bouncy Castle's ML-KEM through its
+  own fallback branch, which the JVM (that always has the API) cannot take. Connect once to an
+  OpenSSH 9.9+ server and once to a 9.0 to 9.8 server and check the sheet says Quantum-safe.
+- Not done: a test that a rekey updates `negotiated` (the port has no rekey call).
+
+Ideas, not planned: hashing new known_hosts entries; a per-server "Require post-quantum"; ML-DSA
+user keys once OpenSSH supports them.
+
+## Tier 19: less to look at, from use on a phone
+
+The user's report (2026-12-23): the connecting progress was hidden by a keyboard remembered from
+the last run; the Agent Forwarding prompt on every connect; arrows that only repeat at one speed;
+Settings spread over four screens; a search field and sort control on Servers; a gap between the
+Key Row and the keyboard; and "key" is a technical term.
+
+### [x] T19.1 The keyboard waits for the session
+Down while connecting or failed, up once, when the session connects (`SessionTabBody`); the
+activity starts with `stateHidden`, so Android no longer restores it from the last run.
+- Device: open a session and watch the progress stay visible, then the keyboard rise on connect.
+
+### [x] T19.2 No Agent Forwarding prompt
+Turning Agent Forwarding on and picking its Keys in the server's settings is the consent; the
+session shows AGENT while they are offered (session sheet, Home's live card), and a Key that
+confirms each Signature still asks, naming the host. `AgentForwardingDialog` and its saved state
+are gone; `offeredAgentKeys` still drops a deleted or de-selected Key.
+
+### [x] T19.3 Drag away from an arrow to repeat faster
+Holding ← → ↑ ↓ repeats at the system rate; dragging the finger away speeds it up, one step per
+24dp, at most 8× (never under 8 ms). A short tap sends once; a hold that repeated sends nothing on
+release. `KeyRepeatTest` (the rate) and `KeyRowTest` (holding, dragging, tapping the real row).
+- Device: feel of the speed-up, and that the strip doesn't scroll during the drag.
+
+### [x] T19.4 Settings on one page
+Terminal (preview, Font, Cursor, Scrollback), Key Row, Bell, trusted Host Keys (with the filter
+from six up), Version, and the licences, in one scrolling page; the three child screens and their
+routes are gone. The duplicate source link in About was dropped: the GPL card has it.
+
+### [x] T19.5 Servers: no search, no sort, always alphabetical
+Groups by name, servers by the name their tile shows, both ignoring case; ungrouped last. Gone:
+the search field and with it quick connect (`user@host`, its password and save-as-server
+dialogs), the sort menu, Move up/down, the `position` columns, and `connect_count`, which only
+the "Most used" sort read (schema v1 edited in place; PRIVACY.md no longer lists the count).
+
+### [x] T19.6 No gap under the Key Row
+The terminal screen didn't consume the navigation bar inset it was padded for, so the Key Row's
+`imePadding` counted that bar twice. Consumed now, as on every other screen.
+- Device: the Key Row sits directly on the keyboard, with 3-button and gesture navigation.
+
+### [x] T19.7 Key is a technical term
+Key and Keys capitalised in UI text (buttons, dialogs, messages), not in code, logs or a Key's
+default label; added to CLAUDE.md's list.
+
+### [x] T19.8 Inconsolata, the default Font
+Bundled from Google Fonts (variable, SIL OFL 1.1, 347 KB; licence in `licenses/fonts/`, credited
+in NOTICE) and the default for new installs and for an unknown or unreadable stored Font. A Font
+already picked stays.
+
+### [x] T19.9 Columns × rows under the Font size
+Settings shows the grid a session gets on this phone, upright and sideways, keyboard hidden, and
+updates as the Font, size or line height change. It measures with the terminal's own renderer and
+the same `terminalGrid` the terminal now uses (`TerminalGridTest`), from the window less the
+status and navigation bars and the Key Row.
+- Device: compare with a session's real size (`stty size`) at two Font sizes; sideways is close,
+  not exact, where the navigation bar moves to the side.
+
+### [x] T19.10 Confirm Signatures for a period
+The Key card's switch is a picker: Never, Every time, or once per host for 1, 5 or 15 minutes or
+1 hour (the user's call, 2026-12-23: per Key, the same Key and the same destination). One
+fingerprint then covers that Key's Signatures for that destination until the period ends: a
+server login, a Jump Host, or a host asking through Agent Forwarding, each its own. Another
+destination asks; a refusal starts nothing; every period ends when the screen goes off
+(`forgetApprovalsOnScreenOff`); choosing fewer prompts needs the fingerprint, like turning it off.
+The prompt says how long it will cover. The period runs on `elapsedRealtime`, which counts deep
+sleep. A changed period, or a new Key reusing a deleted one's id, starts with no approvals.
+- Schema: `credentials.signature_period_seconds` (CHECK against the listed periods).
+- Tests: `SignatureGateTest` (period, other host, refusal, every time, reset, no screen needed),
+  `ApprovalResetTest` (the real screen-off broadcast), `LiveServerSessionTest` (three agent
+  Signatures, one prompt, both backends), DAO and schema tests.
+- Device: pick 5 minutes, connect twice to one server (one prompt), then another (a prompt), then
+  turn the screen off and on and connect again (a prompt).
+
 ## Proposed commits
 
+Not yet committed:
+- (nothing)
+
 Committed as:
+- `feat(ui): one-page Settings, alphabetical Servers without search or sort, drag-to-speed-up arrows, no Agent Forwarding prompt, the keyboard waits for the session, no gap under the Key Row, Key capitalised, Inconsolata by default, columns × rows in Settings, Signatures confirmed once per host for a chosen period` (T19.1-T19.10)
+- `feat(ssh): post-quantum key exchange everywhere (ML-KEM proven, sntrup761 added), a hardened algorithm policy with a per-server legacy switch, and the negotiated algorithms in the session sheet` (T18.1-T18.5)
 - `fix(ui): key row of equal caps with a keyboard-and-arrow button, and capitalise the remaining technical terms` (T17.4, T17.6 follow-ups)
 - `fix(terminal): keep every key cap whole beside the keyboard button` (T17.6 follow-up)
 - `fix(ui): polish from a full gallery review: search highlights, cyan accent and logo, capitalised technical terms, wording and contrast` (T17.1-T17.6)

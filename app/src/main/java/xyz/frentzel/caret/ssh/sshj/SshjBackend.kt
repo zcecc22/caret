@@ -16,6 +16,9 @@ import net.schmizz.sshj.userauth.method.AuthKeyboardInteractive
 import net.schmizz.sshj.userauth.method.ChallengeResponseProvider
 import net.schmizz.sshj.userauth.password.Resource
 import xyz.frentzel.caret.ssh.port.AgentHandler
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.KeyFormats
@@ -41,15 +44,30 @@ private const val KEEPALIVE_REQUEST = "keepalive@openssh.com"
 // looks like. Kept to set SshAuthFailed.rejected; a reworded release only loses the friendlier text.
 private const val SSHJ_EXHAUSTED_MESSAGE = "Exhausted available authentication methods"
 
+// sshj's wording when the two algorithm lists share nothing (a plain TransportException, no reason
+// code). Kept to raise SshNegotiationFailed, which points the user at Allow Legacy Algorithms.
+private const val SSHJ_NO_SETTLEMENT_MESSAGE = "Unable to reach a settlement"
+
 /** [hierynomus/sshj](https://github.com/hierynomus/sshj) behind Caret's port. */
 internal object SshjBackend : SshBackend {
-    override fun newClient(timings: SshTimings): SshClient = SshjClient(timings)
+    override fun newClient(timings: SshTimings, policy: CryptoPolicy): SshClient = SshjClient(timings, policy)
 
     override val keyFormats: KeyFormats = SshjKeyFormats
 }
 
-private class SshjClient(private val timings: SshTimings) : SshClient {
-    private val ssh = SSHClient(sshjConfig())
+private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) : SshClient {
+    private val ssh = SSHClient(sshjConfig(policy))
+
+    @Volatile override var negotiated: Negotiated? = null
+        private set
+
+    init {
+        // Called on every key exchange, the first and each rekey, before keys are derived.
+        ssh.transport.addAlgorithmsVerifier {
+            negotiated = Negotiated.of(it.keyExchangeAlgorithm, it.signatureAlgorithm, it.client2ServerCipherAlgorithm, it.client2ServerMACAlgorithm)
+            true
+        }
+    }
 
     override fun connect(host: String, port: Int, check: HostKeyCheck) = hostKeyChecked(check) { ssh.connect(host, port) }
 
@@ -71,6 +89,10 @@ private class SshjClient(private val timings: SshTimings) : SshClient {
                 it is TransportException && it.disconnectReason == DisconnectReason.HOST_KEY_NOT_VERIFIABLE
             }
             if (refused) throw SshHostKeyRejected(e.message ?: "Host key not accepted", e)
+            val noSettlement = generateSequence<Throwable>(e) { it.cause }.take(10).any {
+                it.message?.startsWith(SSHJ_NO_SETTLEMENT_MESSAGE) == true
+            }
+            if (noSettlement) throw SshNegotiationFailed(e.message ?: "No common algorithm", e)
             throw e
         }
     }

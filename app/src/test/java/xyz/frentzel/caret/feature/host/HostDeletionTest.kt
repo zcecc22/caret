@@ -34,10 +34,8 @@ private class FakeHostDao(
     override suspend fun countHostsUsingCredential(credentialId: Long): Int =
         hosts.values.count { it.credentialId == credentialId }
     override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
-    override suspend fun countConnect(id: Long) = TODO()
 
 
-    override suspend fun setPosition(id: Long, position: Int) = TODO()
 }
 
 private class FakeCredentialDao(private val credentials: MutableMap<Long, CredentialEntity>) : CredentialDao {
@@ -50,7 +48,7 @@ private class FakeCredentialDao(private val credentials: MutableMap<Long, Creden
     override suspend fun update(credential: CredentialEntity) = TODO()
     override suspend fun setCertificate(id: Long, certificate: String?) = TODO()
     override suspend fun setLabel(id: Long, label: String?) = TODO()
-    override suspend fun setConfirmEachSignature(id: Long, on: Boolean) = TODO()
+    override suspend fun setSignatureConfirmation(id: Long, confirmation: xyz.frentzel.caret.core.db.entities.SignatureConfirmation) = TODO()
     override suspend fun delete(credential: CredentialEntity) {
         deleted = credential
         credentials.remove(credential.id)

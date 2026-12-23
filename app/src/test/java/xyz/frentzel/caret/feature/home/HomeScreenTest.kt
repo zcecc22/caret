@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,13 +35,12 @@ class HomeScreenTest {
             credentialId = 1, lastConnectedAt = null, createdAt = 0),
     )
     private val connected = mutableListOf<String>()
-    private val quickConnects = mutableListOf<QuickConnectTarget>()
 
     private fun show() = compose.setContent {
         CaretTheme {
             HomeScreen(
                 hosts = hosts, recents = emptyList(),
-                onQuickConnect = { quickConnects += it }, onConnectSaved = { connected += it.hostname },
+                onConnectSaved = { connected += it.hostname },
                 onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }
@@ -54,21 +54,12 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `searching filters the tiles and offers no connection for a saved name`() {
+    fun `servers are alphabetical, with no search field or sort control`() {
         show()
-        compose.onNodeWithContentDescription("Search or user@host").performTextInput("prod")
-        compose.onNodeWithText("Production").assertIsDisplayed()
-        compose.onNodeWithText("NAS").assertDoesNotExist()
-        compose.onNodeWithText("Connect to").assertDoesNotExist()
-    }
-
-    @Test
-    fun `typing user@host offers a quick connection`() {
-        show()
-        compose.onNodeWithContentDescription("Search or user@host").performTextInput("ops@db.example.com:2200")
-        // The row repeats the target; the field holds the same text, so match the row's node only.
-        compose.onAllNodesWithText("ops@db.example.com:2200").assertCountEquals(2)
-        compose.onNodeWithText("Connect to").performClick()
-        assertEquals(listOf(QuickConnectTarget("ops", "db.example.com", 2200)), quickConnects)
+        val nas = compose.onNodeWithText("NAS").fetchSemanticsNode().boundsInRoot
+        val prod = compose.onNodeWithText("Production").fetchSemanticsNode().boundsInRoot
+        assertTrue("NAS comes before Production", nas.top < prod.top || (nas.top == prod.top && nas.left < prod.left))
+        compose.onNodeWithContentDescription("Search or user@host").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sort servers").assertDoesNotExist()
     }
 }

@@ -85,7 +85,7 @@ class HomeScreenshots {
     fun empty() = compose.screenshot("home-empty") {
         HomeScreen(
             hosts = emptyList(), recents = emptyList(),
-            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+            onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
 
@@ -93,7 +93,7 @@ class HomeScreenshots {
     fun servers() = compose.screenshot("home-servers") {
         HomeScreen(
             hosts = hosts, recents = emptyList(), groups = groups,
-            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+            onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
 
@@ -106,7 +106,7 @@ class HomeScreenshots {
         compose.screenshot("home-sessions") {
             HomeScreen(
                 hosts = hosts, recents = emptyList(), groups = groups, liveSessions = sessions,
-                onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+                onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }
     }
@@ -147,34 +147,19 @@ class HomeScreenshots {
     )
 
     @Test
-    fun searching() = compose.screenshot("home-search", beforeCapture = {
-        compose.onNodeWithContentDescription("Search or user@host").performTextInput("ops@db.example.com")
-    }) {
-        HomeScreen(
-            hosts = hosts, recents = emptyList(), groups = groups,
-            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
-        )
-    }
-
-    @Test
     fun collapsedGroup() = compose.screenshot("home-collapsed-group") {
         HomeScreen(
             hosts = hosts, recents = emptyList(), groups = listOf(work.entity.copy(collapsed = true), home.entity),
-            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+            onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
 
     private val homeScreen: @androidx.compose.runtime.Composable () -> Unit = {
         HomeScreen(
             hosts = hosts, recents = emptyList(), groups = groups,
-            onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+            onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
-
-    @Test
-    fun sortMenu() = compose.openedScreenshot("home-sort-menu", popup = true, act = {
-        onNodeWithContentDescription("Sort servers").performClick()
-    }, content = homeScreen)
 
     @Test
     fun hostMenu() = compose.openedScreenshot("home-host-menu", popup = true, act = {
@@ -212,7 +197,7 @@ class HomeScreenshots {
         }) {
             HomeScreen(
                 hosts = hosts, recents = emptyList(), groups = groups, liveSessions = sessions,
-                onQuickConnect = {}, onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+                onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }
     }

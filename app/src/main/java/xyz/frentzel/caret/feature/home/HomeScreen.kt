@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import xyz.frentzel.caret.feature.session.sessionDisplayName
 import xyz.frentzel.caret.ui.design.GroupedRow
@@ -67,8 +67,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.HostListPreferences
-import xyz.frentzel.caret.core.prefs.HostSort
 import xyz.frentzel.caret.core.prefs.rememberPrefState
 import xyz.frentzel.caret.feature.host.hostDeleteBlockReason
 import xyz.frentzel.caret.ssh.SessionStatus
@@ -95,20 +93,18 @@ private val TileMinWidth = 160.dp
 private val TileGap = 12.dp
 
 /**
- * The app's start screen and the root of its navigation: a search field that also quick-connects,
- * open sessions as live cards, recents, then saved servers as tiles in groups.
+ * The app's start screen and the root of its navigation: open sessions as live cards, recents,
+ * then saved servers as tiles, alphabetical inside each group (groups alphabetical too, servers
+ * without a group last). No search and no sort: the order is always the same, so a server is
+ * always where it was.
  *
- * One lazy grid and nothing wrapping it, so the large title collapses as it scrolls. That makes the
- * hoisting load-bearing: an item scrolled out of a lazy grid leaves composition, so [searchQuery]
- * lives in the screen's scope. Inside the item lambdas it would clear whatever the user had typed.
+ * One lazy grid and nothing wrapping it, so the large title collapses as it scrolls.
  *
  * The deletion confirmation belongs here. [HostTile] only reports that the user asked. The RESTRICT
  * pre-check that names dependent hosts runs before the dialog, so a blocked delete shows its reason
  * rather than a Delete button; `MainActivity` checks again against the database.
  *
- * [recents] is recently connected saved hosts. Quick-connect history is something this app does not
- * store. A chip that merely refilled the field would ignore the host's saved credential and prompt
- * for a password, making a saved host connect worse from the shortcut than from its own card.
+ * [recents] is recently connected saved hosts.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +113,6 @@ fun HomeScreen(
     recents: List<HostEntity>,
     modifier: Modifier = Modifier,
     liveSessions: List<SessionSummary> = emptyList(),
-    onQuickConnect: (QuickConnectTarget) -> Unit,
     onConnectSaved: (HostEntity) -> Unit,
     onOpenSession: (Long) -> Unit = {},
     onReconnectSession: (Long) -> Unit = {},
@@ -131,32 +126,14 @@ fun HomeScreen(
     groups: List<GroupEntity> = emptyList(),
     onUpdateGroup: (GroupEntity) -> Unit = {},
     onDeleteGroup: (GroupEntity) -> Unit = {},
-    onSetHostPositions: suspend (Map<Long, Int>) -> Unit = {},
-    onSetGroupPositions: suspend (Map<Long, Int>) -> Unit = {},
     onMoveToGroup: (HostEntity, groupId: Long?) -> Unit = { _, _ -> },
 ) {
-    // Hoisted because a LazyColumn item leaving composition would take the user's typing with it.
     var hostPendingDelete by remember { mutableStateOf<HostEntity?>(null) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
     var groupBeingEdited by remember { mutableStateOf<GroupEntity?>(null) }
     var groupPendingDelete by remember { mutableStateOf<GroupEntity?>(null) }
-    val sort by rememberPrefState { HostListPreferences.sort(it) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val visibleHosts = hosts.filter { hostMatches(it, searchQuery) }
-    val searching = searchQuery.isNotBlank()
-    // Any text parses (a bare word is root@word), so the offer waits for an @ or for no saved
-    // server to match: typing part of a saved server's name should find it, not offer a new one.
-    val quickConnectTarget = parseQuickConnect(searchQuery)
-        ?.takeIf { '@' in searchQuery || visibleHosts.isEmpty() }
-    // Built from visibleHosts so a header's count is what is shown under it.
-    val sections = buildSections(visibleHosts, groups, sort).filter {
-        !searching || it.group == null || it.hosts.isNotEmpty()
-    }
-    // A move while filtered would renumber only the visible rows and collide with the hidden ones.
-    val movable = sort == HostSort.MANUAL && !searching
+    val sections = buildSections(hosts, groups)
     val groupIds = sections.mapNotNull { it.group?.id }
     val fullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
@@ -179,23 +156,6 @@ fun HomeScreen(
                     IconButton(onClick = onOpenSettings) {
                         Icon(painterResource(R.drawable.ic_sym_settings), contentDescription = "Settings")
                     }
-                    HostsOverflow(
-                        sort = sort,
-                        onSort = { picked ->
-                            if (picked == HostSort.MANUAL && sort != HostSort.MANUAL) {
-                                // Seeded before the pref flips, or the list renders unseeded for a frame.
-                                scope.launch {
-                                    // Unfiltered, so a search in progress doesn't leave hidden hosts unseeded.
-                                    val shown = buildSections(hosts, groups, sort)
-                                    onSetGroupPositions(positionsFor(shown.mapNotNull { it.group?.id }))
-                                    shown.forEach { onSetHostPositions(positionsFor(it.hosts.map { h -> h.id })) }
-                                    HostListPreferences.setSort(context, picked)
-                                }
-                            } else {
-                                HostListPreferences.setSort(context, picked)
-                            }
-                        },
-                    )
                 },
             )
         },
@@ -214,38 +174,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(TileGap),
             verticalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            item(key = "search", span = fullSpan) {
-                PillSearchField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search or user@host",
-                    onSubmit = quickConnectTarget?.let { target -> { onQuickConnect(target) } },
-                )
-            }
-
-            if (quickConnectTarget != null) {
-                item(key = "quickConnect", span = fullSpan) {
-                    GroupedSection {
-                        GroupedRow(
-                            title = "Connect to",
-                            supporting = quickConnectTarget.let {
-                                "${it.username}@${it.host}" + if (it.port == 22) "" else ":${it.port}"
-                            },
-                            supportingIsMachineText = true,
-                            leading = {
-                                Icon(
-                                    painterResource(R.drawable.ic_sym_login),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            },
-                            onClick = { onQuickConnect(quickConnectTarget) },
-                        )
-                    }
-                }
-            }
-
-            if (liveSessions.isNotEmpty() && !searching) {
+            if (liveSessions.isNotEmpty()) {
                 item(key = "sessions", span = fullSpan) {
                     Column(
                         modifier = Modifier.padding(top = SectionGap),
@@ -267,7 +196,7 @@ fun HomeScreen(
                 }
             }
 
-            if (recents.isNotEmpty() && !searching) {
+            if (recents.isNotEmpty()) {
                 item(key = "recents", span = fullSpan) {
                     Column(
                         modifier = Modifier.padding(top = SectionGap),
@@ -301,36 +230,26 @@ fun HomeScreen(
             if (hosts.isEmpty()) {
                 item(key = "empty", span = fullSpan) {
                     EmptyState(
-                        message = "No servers yet. Add one, or type user@host above to connect once.",
+                        message = "No servers yet.",
                         actionLabel = "Add server",
                         onAction = onAddHost,
                         modifier = Modifier.padding(top = SectionGap),
                     )
                 }
-            } else if (visibleHosts.isEmpty() && quickConnectTarget == null) {
-                item(key = "noMatch", span = fullSpan) { EmptyState(message = "No servers match \"$searchQuery\".") }
             }
 
             sections.forEachIndexed { sectionIndex, section ->
                 val group = section.group
-                val hostIds = section.hosts.map { it.id }
                 if (group != null) {
                     item(key = "group-${group.id}", span = fullSpan) {
-                        val index = groupIds.indexOf(group.id)
                         GroupHeader(
                             name = group.name,
                             accent = Color(group.color),
                             count = section.hosts.size,
-                            collapsed = group.collapsed && !searching,
+                            collapsed = group.collapsed,
                             onToggle = { onUpdateGroup(group.copy(collapsed = !group.collapsed)) },
                             onEdit = { groupBeingEdited = group },
                             onDelete = { groupPendingDelete = group },
-                            onMoveUp = if (movable && index > 0) {
-                                { scope.launch { onSetGroupPositions(positionsFor(swapped(groupIds, index, -1))) } }
-                            } else null,
-                            onMoveDown = if (movable && index < groupIds.lastIndex) {
-                                { scope.launch { onSetGroupPositions(positionsFor(swapped(groupIds, index, 1))) } }
-                            } else null,
                             modifier = Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp),
                         )
                     }
@@ -345,8 +264,8 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (group == null || searching || !group.collapsed) {
-                    itemsIndexed(section.hosts, key = { _, host -> "host-${host.id}" }) { index, host ->
+                if (group == null || !group.collapsed) {
+                    items(section.hosts, key = { host -> "host-${host.id}" }) { host ->
                         val session = liveSessions.firstOrNull { it.hostId == host.id }
                         HostTile(
                             displayName = host.label ?: host.hostname,
@@ -361,12 +280,6 @@ fun HomeScreen(
                             onEdit = { onEditHost(host) },
                             onDuplicate = { onDuplicateHost(host) },
                             accent = (host.color ?: group?.color)?.let { Color(it) },
-                            onMoveUp = if (movable && index > 0) {
-                                { scope.launch { onSetHostPositions(positionsFor(swapped(hostIds, index, -1))) } }
-                            } else null,
-                            onMoveDown = if (movable && index < hostIds.lastIndex) {
-                                { scope.launch { onSetHostPositions(positionsFor(swapped(hostIds, index, 1))) } }
-                            } else null,
                             onDelete = { hostPendingDelete = host },
                             moveTargets = if (groups.isEmpty()) emptyList() else {
                                 (listOf(null) + groups).map { target ->
@@ -492,39 +405,6 @@ private fun GroupEditDialog(group: GroupEntity, onSave: (GroupEntity) -> Unit, o
 private val TRANSITIONAL_OR_LIVE =
     setOf(SessionStatus.CONNECTED, SessionStatus.CONNECTING, SessionStatus.RECONNECTING)
 
-/** The sort order, straight from a sort button: it was the only item of a ⋮ menu. */
-@Composable
-private fun HostsOverflow(
-    sort: HostSort,
-    onSort: (HostSort) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(painterResource(R.drawable.ic_sym_sort), contentDescription = "Sort servers")
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            HostSort.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(mode.label) },
-                    trailingIcon = {
-                        if (mode == sort) {
-                            Icon(
-                                painterResource(R.drawable.ic_sym_check),
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onSort(mode)
-                    },
-                )
-            }
-        }
-    }
-}
 
 /** Shaped like a group header, with a hollow dot: it is the group of servers in no group. */
 @Composable

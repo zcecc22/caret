@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.terminal
 
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,41 @@ class KeyRowTest {
             // Unclipped: a clipped cap's bounds stop at the strip's edge, which hid this.
             assertTrue("${key.name} is cut off", node.getUnclippedBoundsInRoot().right <= toggleLeft)
         }
+    }
+
+    @Test
+    fun holdingAnArrowRepeats_andDraggingAwayRepeatsFaster() {
+        row()
+        val left = "${android.view.KeyEvent.KEYCODE_DPAD_LEFT}/0"
+        compose.mainClock.autoAdvance = false
+        val arrow = compose.onNodeWithContentDescription(RowKey.LEFT.description)
+        fun heldFor(ms: Long, drag: Float): Int {
+            pressed.clear()
+            arrow.performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(600) // past the repeat timeout
+            if (drag > 0f) arrow.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, -drag)) }
+            pressed.clear()
+            compose.mainClock.advanceTimeBy(ms)
+            val count = pressed.count { it == left }
+            pressed.clear()
+            arrow.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(100)
+            // A hold that repeated sends nothing more on release.
+            assertTrue("release sent $pressed", pressed.isEmpty())
+            return count
+        }
+        val still = heldFor(1_000, drag = 0f)
+        val dragged = heldFor(1_000, drag = 2_000f)
+        assertTrue("held still repeated $still times", still >= 5)
+        assertTrue("dragged away repeated $dragged times, still $still", dragged >= still * 3)
+    }
+
+    @Test
+    fun aShortTapOnAnArrowSendsOnce() {
+        row()
+        compose.onNodeWithContentDescription(RowKey.LEFT.description).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("${android.view.KeyEvent.KEYCODE_DPAD_LEFT}/0"), pressed)
     }
 
     @Test

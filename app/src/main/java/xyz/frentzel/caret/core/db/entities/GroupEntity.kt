@@ -9,7 +9,6 @@ data class GroupEntity(
     val name: String,
     val color: Int,
     val collapsed: Boolean = false,
-    val position: Int? = null,
 ) {
     companion object {
         /** Selenized accents as packed ARGB, in [SWATCH_NAMES] order. */

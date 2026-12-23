@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.frentzel.caret.ssh.port.AgentHandler
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshBackend
@@ -75,7 +77,13 @@ open class SshConnection(
     private val onAgentForwardingRefused: () -> Unit = {},
 ) : TerminalOutput() {
 
-    private val ssh = backend.newClient()
+    // Made by connect(), which knows the server's CryptoPolicy. One per SshConnection: a reconnect
+    // builds a new SshConnection.
+    @Volatile
+    private var client: SshClient? = null
+
+    /** What the target's key exchange settled on, once connected; see [SshClient.negotiated]. */
+    val negotiated: Negotiated? get() = client?.negotiated
     @Volatile
     private var shell: SshShell? = null
     private var readerJob: Job? = null
@@ -252,9 +260,11 @@ open class SshConnection(
         transcriptRows: Int? = null,
         hops: List<ProxyHop> = emptyList(),
         agentKeys: List<AgentKey> = emptyList(),
+        policy: CryptoPolicy = CryptoPolicy.MODERN,
     ) {
         cursorStyleOverride = cursorStyle
         val tracer = ConnectTracer()
+        val ssh = backend.newClient(policy = policy).also { client = it }
         withContext(Dispatchers.IO) {
             // Connect + authenticate is shared with RemoteExec's one-shot commands. Everything
             // below (PTY, shell, reader loop) is interactive-only.
@@ -417,8 +427,10 @@ open class SshConnection(
     private fun confirmAgentSignature(key: AgentKey): SignRefusal? {
         val approval = key.signApproval ?: return null
         if (agentKeys.isEmpty()) return SignRefusal.CANCELLED
-        return approval.gate.confirm(
+        return approval.gate.approve(
+            approval,
             this,
+            "agent $agentHost",
             SignPrompt(
                 "$agentHost wants to use ${key.label}",
                 "Forwarded SSH agent",
@@ -591,7 +603,7 @@ open class SshConnection(
      */
     /** Whether the server still answers; see [SshClient.probe]. False once disconnected. */
     internal open suspend fun probe(timeoutMs: Long): Boolean =
-        if (closing.get()) false else withContext(Dispatchers.IO) { ssh.probe(timeoutMs) }
+        if (closing.get()) false else withContext(Dispatchers.IO) { client?.probe(timeoutMs) ?: false }
 
     open fun disconnect() {
         closing.set(true)
@@ -615,7 +627,7 @@ open class SshConnection(
         val s = shell
         shell = null
         runCatching { s?.close() }
-        runCatching { ssh.close() }
+        runCatching { client?.close() }
         // After `ssh` itself, per ProxyChainResources.disconnect's ordering. A no-op with no hops.
         runCatching { chainResources.disconnect() }
         diallingHops.toList().forEach { runCatching { it.close() } }

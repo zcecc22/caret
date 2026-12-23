@@ -145,6 +145,7 @@ fun AddEditHostScreen(
     var username by rememberFormState(existing?.id) { existing?.username.orEmpty() }
     var requireBiometric by rememberFormState(existing?.id) { false }
     var agentForwarding by rememberFormState(existing?.id) { existing?.agentForwarding ?: false }
+    var allowLegacyAlgorithms by rememberFormState(existing?.id) { existing?.allowLegacyAlgorithms ?: false }
     var agentKeyIds by rememberFormState(existing?.id) {
         existing?.agentKeyIds ?: emptyList()
     }
@@ -183,7 +184,7 @@ fun AddEditHostScreen(
 
     fun showParsedKey(result: Result<String>) {
         parsedPublicKey = result.getOrNull()
-        importedKeyError = result.exceptionOrNull()?.let { it.message ?: "Could not parse key" }
+        importedKeyError = result.exceptionOrNull()?.let { it.message ?: "Could not parse Key" }
     }
 
     // Save needs the parsed public line, so parse as the key is entered rather than behind a
@@ -325,7 +326,7 @@ fun AddEditHostScreen(
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
                         } else if (parsesAsCertificate(text)) {
                             importedCertificate = text.trim(); certificateTouched = true; certificateError = null
-                            certificateNote = "Could not confirm this Certificate matches the stored key: the match is checked at connect."
+                            certificateNote = "Could not confirm this Certificate matches the stored Key: the match is checked at connect."
                         } else {
                             certificateError = "Not an OpenSSH Certificate"
                         }
@@ -365,10 +366,10 @@ fun AddEditHostScreen(
         certificateError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         certificateNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (certificateDropped) {
-            Text("Certificate cleared: it belonged to the previous key.", style = MaterialTheme.typography.bodySmall)
+            Text("Certificate cleared: it belonged to the previous Key.", style = MaterialTheme.typography.bodySmall)
         }
         if (importedCertificate != null) {
-            Text("Certificate loaded, offered instead of the bare key.", style = MaterialTheme.typography.bodySmall)
+            Text("Certificate loaded, offered instead of the bare Key.", style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -461,6 +462,7 @@ fun AddEditHostScreen(
                             color = color,
                             agentForwarding = agentForwarding,
                             agentKeyIds = agentKeyIds,
+                            allowLegacyAlgorithms = allowLegacyAlgorithms,
                         ),
                     )
                 } else {
@@ -473,10 +475,10 @@ fun AddEditHostScreen(
                             credentialId = credentialId,
                             proxyJumpHostId = proxyJumpHostId,
                             groupId = groupId,
-                            position = if (existing.groupId != groupId) null else existing.position,
                             color = color,
                             agentForwarding = agentForwarding,
                             agentKeyIds = agentKeyIds,
+                            allowLegacyAlgorithms = allowLegacyAlgorithms,
                         ),
                     )
                     if (existing.credentialId != credentialId) {
@@ -534,6 +536,7 @@ fun AddEditHostScreen(
             agentForwarding = agentForwarding,
             agentKeyIds = agentKeyIds.toSet(),
             proxyJumpHostId = proxyJumpHostId,
+            allowLegacyAlgorithms = allowLegacyAlgorithms,
         ) || password.isNotEmpty() || importedPem.isNotBlank() || generatedKey != null ||
                 certificateTouched || authKind != (originalAuthKind ?: AuthKind.PASSWORD) ||
                 (authKind == AuthKind.STORED_KEY && storedKeyId != existing?.credentialId)
@@ -645,7 +648,7 @@ fun AddEditHostScreen(
                 SettingsSectionHeader("Authentication")
                 if (!storedSecretPresent) {
                     Text(
-                        "This host has no saved Password or key. Enter one below before connecting.",
+                        "This host has no saved Password or Key. Enter one below before connecting.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -677,9 +680,9 @@ fun AddEditHostScreen(
                         if (storedKeysOrNull != null && loginKeys.isEmpty()) {
                             DimText(
                                 if (storedKeys.any { it.isSshKey() }) {
-                                    "No keys that can sign in yet. Pick Import key or Generate key instead."
+                                    "No Keys that can sign in yet. Pick Import Key or Generate Key instead."
                                 } else {
-                                    "No keys yet. Pick Import key or Generate key instead."
+                                    "No Keys yet. Pick Import Key or Generate Key instead."
                                 },
                             )
                         }
@@ -696,7 +699,7 @@ fun AddEditHostScreen(
                         loginKeys.firstOrNull { it.id == storedKeyId }?.let { key ->
                             if (key.type == CredentialType.PRIVATE_KEY.name) {
                                 CertificateControls(key.publicKeyText)
-                                DimText("A Certificate belongs to the key, so this applies to every host that uses it.")
+                                DimText("A Certificate belongs to the Key, so this applies to every host that uses it.")
                             }
                         }
                     }
@@ -717,7 +720,7 @@ fun AddEditHostScreen(
                         )
 
                     AuthKind.IMPORT_KEY -> {
-                        Button(onClick = { pickDocument.launch(arrayOf("*/*")) }) { Text("Pick key file") }
+                        Button(onClick = { pickDocument.launch(arrayOf("*/*")) }) { Text("Pick Key file") }
                         // PuTTY .ppk has always worked - sshj registers PuTTYKeyFile and the picker takes
                         // any MIME type - but nothing said so, and users asked for a feature already there.
                         // Ed25519 .ppk is the one exception, refused with its own message.
@@ -749,7 +752,7 @@ fun AddEditHostScreen(
                             // Off the main thread: an encrypted key's KDF can take seconds.
                             onClick = { scope.launch { showParsedKey(withContext(Dispatchers.Default) { parseImportedKey() }) } },
                             enabled = importedPem.isNotBlank(),
-                        ) { Text("Validate key") }
+                        ) { Text("Validate Key") }
                         // The parsed key line is machine truth; the "Parsed:" label in front of it is
                         // prose.
                         importedPublicKeyPreview?.let {
@@ -793,7 +796,7 @@ fun AddEditHostScreen(
                                     }
                                 }
                             },
-                        ) { Text(if (generatedKey == null) "Generate key" else "Generate another") }
+                        ) { Text(if (generatedKey == null) "Generate Key" else "Generate another") }
                         generatedKey?.let { key ->
                             Text(
                                 "Next, add this Public Key to ~/.ssh/authorized_keys on the server, then save:",
@@ -827,7 +830,7 @@ fun AddEditHostScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         description =
                             if (keepExistingCredential) {
-                                "Enter the Password or key again to change this."
+                                "Enter the Password or Key again to change this."
                             } else {
                                 "Ask for a fingerprint before this Credential is used."
                             },
@@ -869,9 +872,9 @@ fun AddEditHostScreen(
 
                     SettingsSwitch(
                         title = "Agent Forwarding",
-                        description = "You confirm each key when you press Connect, and they stay forwarded " +
-                                "until you close the session. Anything on the host running as you, and root, can " +
-                                "use them while you're connected.",
+                        description = "The Keys picked below are forwarded every time you connect, until you " +
+                                "close the session; the session shows AGENT while they are. Anything on the host " +
+                                "running as you, and root, can use them while you're connected.",
                         checked = agentForwarding,
                         onCheckedChange = { agentForwarding = it },
                     )
@@ -897,12 +900,20 @@ fun AddEditHostScreen(
                         }
                         if (storedKeysOrNull != null) {
                             if (privateKeys.isEmpty()) {
-                                DimText("No keys yet. Add one in Keys, from the key icon on Servers; until then nothing will be forwarded.")
+                                DimText("No Keys yet. Add one in Keys, from the Key icon on Servers; until then nothing will be forwarded.")
                             } else if (privateKeys.none { it.id in agentKeyIds }) {
-                                DimText("No keys selected: nothing will be forwarded.")
+                                DimText("No Keys selected: nothing will be forwarded.")
                             }
                         }
                     }
+
+                    SettingsSwitch(
+                        title = "Allow Legacy Algorithms",
+                        description = "For old servers and network gear. Adds weaker Key Exchanges, ciphers " +
+                                "and MACs; a server that offers post-quantum ones still gets those.",
+                        checked = allowLegacyAlgorithms,
+                        onCheckedChange = { allowLegacyAlgorithms = it },
+                    )
                 }
 
                 CollapsibleSection("Appearance") {
@@ -963,6 +974,7 @@ private data class HostFormFields(
     val agentForwarding: Boolean,
     val agentKeyIds: Set<Long>,
     val proxyJumpHostId: Long?,
+    val allowLegacyAlgorithms: Boolean,
 )
 
 private fun HostEntity?.formFields() = HostFormFields(
@@ -975,6 +987,7 @@ private fun HostEntity?.formFields() = HostFormFields(
     agentForwarding = this?.agentForwarding ?: false,
     agentKeyIds = this?.agentKeyIds?.toSet().orEmpty(),
     proxyJumpHostId = this?.proxyJumpHostId,
+    allowLegacyAlgorithms = this?.allowLegacyAlgorithms ?: false,
 )
 
 /** Swaps the comment, which may itself contain spaces, after an OpenSSH line's type and key. */
@@ -1034,9 +1047,9 @@ private fun HostChoice(host: HostEntity) {
 private fun AuthKind.label(): String =
     when (this) {
         AuthKind.PASSWORD -> "Password"
-        AuthKind.STORED_KEY -> "Saved key"
-        AuthKind.IMPORT_KEY -> "Import a key"
-        AuthKind.GENERATE_KEY -> "Generate a key"
+        AuthKind.STORED_KEY -> "Saved Key"
+        AuthKind.IMPORT_KEY -> "Import a Key"
+        AuthKind.GENERATE_KEY -> "Generate a Key"
         AuthKind.KEYBOARD_INTERACTIVE -> "Keyboard-interactive"
     }
 

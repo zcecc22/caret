@@ -90,7 +90,16 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
   API level, sshj only encodes Ed25519 keys named "EdDSA"/"Ed25519" (Conscrypt's aren't), X25519 is
   platform-only from API 33, and sshj uses it directly for encrypted PEM (bcpkix), PuTTY v3 and
-  ML-KEM. Switching to Apache MINA SSHD wouldn't change that (checked 2026-12-22).
+  ML-KEM; Caret's `sntrup761x25519-sha512` (`ssh/sshj/Sntrup761X25519Sha512.kt`) is on its NTRU
+  Prime. Switching to Apache MINA SSHD wouldn't change that (checked 2026-12-22).
+- Algorithms are Caret's policy, not the library's: `CryptoPolicy` (`ssh/port`) lists the key
+  exchanges, ciphers and MACs by SSH name, and every backend offers exactly those, in that order
+  (`SshjConfigTest`, `LiveServerCryptoTest`). MODERN (the default) puts the post-quantum hybrids
+  first (ML-KEM for OpenSSH 9.9+, sntrup761 for 9.0 to 9.8), then X25519 and DH group16/18; AEAD
+  ciphers, CTR only with ETM MACs. LEGACY adds the older ones and is a per-server switch (Allow
+  Legacy Algorithms), never global. A server sharing nothing is `SshNegotiationFailed`, which
+  names that switch. Post-quantum key exchange is proven end to end against MINA's server and the
+  real OpenSSH (`OpenSshCryptoTest`).
 - The SSH library sits behind `ssh/port`: `net.schmizz`/`com.hierynomus` only in `ssh/sshj/`, and
   `AppContainer.sshBackend` the one line that picks it; `org.apache.sshd` only in unit test sources
   (enforced by `tools/check-invariants.sh`). OpenSSH formats (keys, certificates, signatures,
@@ -110,7 +119,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `CaretApplication`; activities and services read `context.appContainer`.
 - `ssh/`: connection (`SshConnection`, `RemoteExec`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
   agent forwarding (`AgentForwarding`: the agent protocol), host-key verification
-  (`TofuKnownHostsVerifier`), `SignatureGate` (per-signature biometric confirm bridge),
+  (`TofuKnownHostsVerifier`), `SignatureGate` (biometric confirm bridge for signatures; `approve` lets one approval cover a Key and destination for its period),
   `SecurityKeys`. All on the port, none on the library.
 - `ssh/port/`: the SSH library's interface. `SshBackend` (`newClient`, `keyFormats`), `SshClient`
   (connect, connectVia, password/public key/keyboard-interactive login, tunnel, shell with an
@@ -174,9 +183,10 @@ Accents also: magenta `#f275be`, orange `#ed8649`, violet `#af88eb`; bright vari
 Terminal ANSI 0–7: bg_1 red green yellow blue magenta cyan dim_0; 8–15: bg_2 + bright accents + fg_1.
 
 Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons or branding):
-- One root, no tab bar: Home ("Servers") holds the search field (which also quick-connects
-  `user@host`), open sessions as `LiveSessionCard`s and servers as `HostTile`s in an adaptive grid.
-  Keys and Settings are top-bar actions; every other screen is a push with `ScreenScaffold`
+- One root, no tab bar: Home ("Servers") holds open sessions as `LiveSessionCard`s, recents, and
+  servers as `HostTile`s in an adaptive grid, always alphabetical inside alphabetical groups (no
+  search, no sort, no manual order: the user's call, 2026-12-23). Keys and Settings are top-bar
+  actions; Settings is one page. Every other screen is a push with `ScreenScaffold`
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
   `SessionPill` at the left of the key row (floating beside the keyboard toggle with a hardware keyboard) opens `SessionSheet` (sessions, New session,
   Search, Bell, logging, Close); back to Servers is the system back.
@@ -193,11 +203,11 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   enforced by `tools/check-invariants.sh`). A confirm button that destroys something uses
   `destructiveButtonColors()`.
 - Technical terms are capitalised in UI text, mid-sentence too (the user's rule, 2026-12-23):
-  Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
+  Key (and Keys), Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
   Certificate, Fingerprint (a key's; not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
   Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
-  Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, and the
-  terminal settings Font, Cursor, Bell. The app's everyday objects stay lowercase: server, host,
+  Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, Key
+  Exchange, Legacy Algorithms, Quantum-safe, and the terminal settings Font, Cursor, Bell. The app's everyday objects stay lowercase: server, host,
   session, group, label, file, connection. Not in internal exception or log text, SQL, or text
   matched against a library's messages.
 - Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
@@ -211,7 +221,7 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   between `<!-- gallery:start -->` and `<!-- gallery:end -->`. Menus and dialogs are captured from the real screen with `openedScreenshot` (`savePopup` for menus). Its `SHOTS` list is the gallery's order
   and captions; a new screenshot needs an entry or the script fails. Review only, not golden tests.
   The README's five highlights are `terminal-session` (a real session to the test server,
-  `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and `settings-terminal`. Run the
+  `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and `settings`. Run the
   script when a screen changes.
 
 ## Work pipeline

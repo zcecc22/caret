@@ -19,7 +19,7 @@ import java.security.Security
  *   (sshj: `ssh/sshj/SshjConfig.kt`).
  *
  * BouncyCastle stays a library either way: sshj calls it directly for encrypted PEM keys
- * (bcpkix), PuTTY v3's Argon2 and ML-KEM.
+ * (bcpkix), PuTTY v3's Argon2 and ML-KEM, and Caret's sntrup761 key exchange uses its NTRU Prime.
  *
  * Idempotent. Called from `CaretApplication.onCreate` and before any key is generated or any SSH
  * client is built, so the JVM tests get the same order.

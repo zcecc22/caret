@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.core.db.dao
 
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import android.content.ContentValues
 import android.database.Cursor
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +9,7 @@ import xyz.frentzel.caret.core.db.CaretDatabase.Companion.AGENT_KEYS
 import xyz.frentzel.caret.core.db.CaretDatabase.Companion.CREDENTIALS
 import xyz.frentzel.caret.core.db.blobOrNull
 import xyz.frentzel.caret.core.db.bool
+import xyz.frentzel.caret.core.db.int
 import xyz.frentzel.caret.core.db.firstOrNull
 import xyz.frentzel.caret.core.db.idArg
 import xyz.frentzel.caret.core.db.long
@@ -37,7 +39,7 @@ interface CredentialDao {
     /** Column-targeted for the same reason as [setCertificate]: renaming a key must never write back a stale copy of the other columns. */
     suspend fun setLabel(id: Long, label: String?)
 
-    suspend fun setConfirmEachSignature(id: Long, on: Boolean)
+    suspend fun setSignatureConfirmation(id: Long, confirmation: SignatureConfirmation)
 }
 
 internal class SqliteCredentialDao(private val db: CaretDatabase) : CredentialDao {
@@ -62,8 +64,11 @@ internal class SqliteCredentialDao(private val db: CaretDatabase) : CredentialDa
     override suspend fun setLabel(id: Long, label: String?) =
         setColumn(id, ContentValues().apply { putOrNull("label", label) })
 
-    override suspend fun setConfirmEachSignature(id: Long, on: Boolean) =
-        setColumn(id, ContentValues().apply { put("confirm_each_signature", on) })
+    override suspend fun setSignatureConfirmation(id: Long, confirmation: SignatureConfirmation) =
+        setColumn(id, ContentValues().apply {
+            put("confirm_each_signature", confirmation.confirms)
+            put("signature_period_seconds", confirmation.periodSeconds)
+        })
 
     // Cascades to the hosts' agent key lists.
     override suspend fun delete(credential: CredentialEntity) {
@@ -89,6 +94,7 @@ private fun Cursor.toCredential() =
         createdAt = long("created_at"),
         certificate = stringOrNull("certificate"),
         confirmEachSignature = bool("confirm_each_signature"),
+        signaturePeriodSeconds = int("signature_period_seconds"),
     )
 
 /** An id of 0 is left out, so SQLite assigns the rowid. */
@@ -106,4 +112,5 @@ private fun CredentialEntity.toValues() =
         put("created_at", createdAt)
         putOrNull("certificate", certificate)
         put("confirm_each_signature", confirmEachSignature)
+        put("signature_period_seconds", signaturePeriodSeconds)
     }

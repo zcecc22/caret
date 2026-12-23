@@ -200,6 +200,7 @@ fun SessionsScreen(
                 accent = host?.color?.let { Color(it) },
                 agentForwarding = summary.agentForwarding,
                 connectedAt = summary.connectedAtElapsedRealtime,
+                negotiated = summary.negotiated,
             )
         }
         val currentItem = items.first { it.id == selectedId }
@@ -785,7 +786,23 @@ internal fun SessionTabBody(
         )
     }
 
-    LaunchedEffect(sessionId) { focusRequester.requestFocus() }
+    // The keyboard waits for the session. Up while connecting, it covered the progress and the
+    // failure card behind it, and Android could bring it back from the last run. So: down on
+    // arrival unless connected, and up once when this session first connects. A drop later leaves
+    // it alone, and so does the user showing it themselves while connecting.
+    val connected = summary.status == SessionStatus.CONNECTED
+    var keyboardRaisedFor by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(sessionId, connected) {
+        if (connected) {
+            focusRequester.requestFocus()
+            if (keyboardRaisedFor != sessionId) {
+                keyboardRaisedFor = sessionId
+                keyboardController?.show()
+            }
+        } else if (keyboardRaisedFor != sessionId) {
+            keyboardController?.hide()
+        }
+    }
 }
 
 /**

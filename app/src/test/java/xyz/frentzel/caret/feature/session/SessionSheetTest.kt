@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.feature.session
 
+import xyz.frentzel.caret.ssh.port.Negotiated
+import androidx.compose.ui.test.hasStateDescription
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +33,10 @@ class SessionSheetTest {
     val compose = createComposeRule()
 
     private val sessions = listOf(
-        SessionItem(1, "Production", SessionStatus.CONNECTED),
+        SessionItem(
+            1, "Production", SessionStatus.CONNECTED,
+            negotiated = Negotiated.of("mlkem768x25519-sha256", "ssh-ed25519", "chacha20-poly1305@openssh.com", "hmac-sha2-256-etm@openssh.com"),
+        ),
         SessionItem(2, "Raspberry Pi", SessionStatus.FAILED),
     )
     private val events = mutableListOf<String>()
@@ -96,6 +101,26 @@ class SessionSheetTest {
         sheet()
         compose.onNodeWithText("Close session").performClick()
         assertEquals(listOf("dismiss", "new", "dismiss", "search", "dismiss", "close 1"), events)
+    }
+
+    @Test
+    fun `the selected session shows what it negotiated, short, and that it is quantum-safe`() {
+        sheet()
+        compose.onNodeWithText("mlkem768x25519 · chacha20-poly1305 · ssh-ed25519").assertExists()
+        compose.onNodeWithText("Connection").assertExists()
+        compose.onNode(hasStateDescription("Quantum-safe")).assertExists()
+    }
+
+    @Test
+    fun `short names keep a MAC only where the cipher needs one`() {
+        assertEquals(
+            "curve25519 · aes256-ctr · hmac-sha2-512 · rsa-sha2-512",
+            connectionSummary(Negotiated.of("curve25519-sha256@libssh.org", "rsa-sha2-512", "aes256-ctr", "hmac-sha2-512-etm@openssh.com")),
+        )
+        assertEquals(
+            "sntrup761x25519 · aes256-gcm · ecdsa-sha2-nistp256",
+            connectionSummary(Negotiated.of("sntrup761x25519-sha512@openssh.com", "ecdsa-sha2-nistp256", "aes256-gcm@openssh.com", "hmac-sha2-256")),
+        )
     }
 
     @Test

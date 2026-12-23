@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.sign
 
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.Factory
@@ -75,6 +76,6 @@ class SshSignerTest {
 
     @Test
     fun `sshj keeps its key algorithms and their order`() {
-        assertEquals(DefaultConfig().keyAlgorithms.map { it.name }, sshjConfig().keyAlgorithms.map { it.name })
+        assertEquals(DefaultConfig().keyAlgorithms.map { it.name }, sshjConfig(CryptoPolicy.MODERN).keyAlgorithms.map { it.name })
     }
 }

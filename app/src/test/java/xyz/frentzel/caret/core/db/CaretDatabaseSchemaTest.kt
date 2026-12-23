@@ -105,7 +105,7 @@ class CaretDatabaseSchemaTest {
         val id = host(credential())
         assertEquals(
             listOf(listOf("22", "0", "0")),
-            rows("SELECT port, agent_forwarding, connect_count FROM hosts WHERE id = $id"),
+            rows("SELECT port, agent_forwarding, allow_legacy_algorithms FROM hosts WHERE id = $id"),
         )
     }
 
@@ -113,10 +113,13 @@ class CaretDatabaseSchemaTest {
     fun checksRejectWhatTheAppNeverWrites() {
         val credentialId = credential()
         assertThrows(SQLiteConstraintException::class.java) { credential(type = "SMARTCARD") }
+        assertThrows(SQLiteConstraintException::class.java) {
+            insert("credentials", "type" to "PRIVATE_KEY", "created_at" to 0L, "signature_period_seconds" to 120)
+        }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "port" to 0) }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "port" to 65536) }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "agent_forwarding" to 2) }
-        assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "connect_count" to -1) }
+        assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "allow_legacy_algorithms" to 2) }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId = 999) }
     }
 

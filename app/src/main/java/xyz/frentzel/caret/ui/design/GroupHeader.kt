@@ -46,8 +46,6 @@ fun GroupHeader(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -97,20 +95,6 @@ fun GroupHeader(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
                     onClick = { menuExpanded = false; onEdit() },
                 )
-                if (onMoveUp != null) {
-                    DropdownMenuItem(
-                        text = { Text("Move up") },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_upward), contentDescription = null) },
-                        onClick = { menuExpanded = false; onMoveUp() },
-                    )
-                }
-                if (onMoveDown != null) {
-                    DropdownMenuItem(
-                        text = { Text("Move down") },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_sym_arrow_downward), contentDescription = null) },
-                        onClick = { menuExpanded = false; onMoveDown() },
-                    )
-                }
                 DropdownMenuItem(
                     text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                     leadingIcon = {

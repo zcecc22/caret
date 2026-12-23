@@ -2,47 +2,27 @@ package xyz.frentzel.caret.feature.home
 
 import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.HostSort
 
 /** One block of the list: [group] null is the ungrouped block, which always renders last. */
 data class HostSection(val group: GroupEntity?, val hosts: List<HostEntity>)
 
 /**
- * Inputs arrive in DAO (alphabetical) order. Every sort here is stable, so that order is the
- * tiebreaker in every mode.
+ * Groups by name, servers inside each by the name their tile shows (the label, else the hostname),
+ * both ignoring case; servers without a group come last.
  */
 fun buildSections(
     hosts: List<HostEntity>,
     groups: List<GroupEntity>,
-    sort: HostSort,
 ): List<HostSection> {
     val known = groups.mapTo(HashSet()) { it.id }
     val byGroup = hosts.groupBy { host -> host.groupId?.takeIf { id -> id in known } }
     fun ordered(section: List<HostEntity>) =
-        when (sort) {
-            HostSort.ALPHABETICAL -> section
-            HostSort.RECENT -> section.sortedByDescending { it.lastConnectedAt ?: Long.MIN_VALUE }
-            HostSort.MOST_USED -> section.sortedByDescending { it.connectCount }
-            HostSort.MANUAL -> section.sortedBy { it.position ?: Int.MAX_VALUE }
-        }
-    val headers =
-        if (sort == HostSort.MANUAL) groups.sortedBy { it.position ?: Int.MAX_VALUE } else groups
+        section.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label ?: it.hostname })
     val ungrouped = byGroup[null].orEmpty()
     return buildList {
-        headers.forEach { add(HostSection(it, ordered(byGroup[it.id].orEmpty()))) }
+        groups.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .forEach { add(HostSection(it, ordered(byGroup[it.id].orEmpty()))) }
         if (ungrouped.isNotEmpty()) add(HostSection(null, ordered(ungrouped)))
-    }
-}
-
-/** Renumbered from the displayed order, never swapped in place: null and duplicate slots can't corrupt it. */
-fun positionsFor(ids: List<Long>): Map<Long, Int> = ids.withIndex().associate { (i, id) -> id to i }
-
-fun swapped(ids: List<Long>, index: Int, delta: Int): List<Long> {
-    val target = index + delta
-    if (index !in ids.indices || target !in ids.indices) return ids
-    return ids.toMutableList().apply {
-        this[index] = ids[target]
-        this[target] = ids[index]
     }
 }
 

@@ -127,18 +127,21 @@ class DaoTest {
 
         credentials.setLabel(credentialId, "new")
         credentials.setCertificate(credentialId, "cert")
-        credentials.setConfirmEachSignature(credentialId, true)
+        credentials.setSignatureConfirmation(credentialId, xyz.frentzel.caret.core.db.entities.SignatureConfirmation.FIVE_MINUTES)
         hosts.touchLastConnected(hostId, 42L)
-        hosts.countConnect(hostId)
-        hosts.countConnect(hostId)
 
         val credential = credentials.getById(credentialId)!!
         assertEquals(Triple("new", "cert", true), Triple(credential.label, credential.certificate, credential.confirmEachSignature))
+        assertEquals(300, credential.signaturePeriodSeconds)
         val host = hosts.getById(hostId)!!
-        assertEquals(42L to 2, host.lastConnectedAt to host.connectCount)
+        assertEquals(42L, host.lastConnectedAt)
 
         hosts.update(host.copy(port = 2200, username = "root"))
         assertEquals(2200 to "root", hosts.getById(hostId)!!.let { it.port to it.username })
+
+        assertEquals(false, host.allowLegacyAlgorithms)
+        hosts.update(host.copy(allowLegacyAlgorithms = true))
+        assertEquals(true, hosts.getById(hostId)!!.allowLegacyAlgorithms)
     }
 
     @Test
@@ -158,15 +161,14 @@ class DaoTest {
     }
 
     @Test
-    fun groups_positionsAndUngroupingOnDelete() = runBlocking {
+    fun groups_alphabeticalAndUngroupingOnDelete() = runBlocking {
         val credentialId = insertCredential()
         val b = groups.insert(GroupEntity(name = "b", color = 1))
         val a = groups.insert(GroupEntity(name = "A", color = 2))
         val hostId = insertHost(credentialId)
         hosts.update(hosts.getById(hostId)!!.copy(groupId = a))
 
-        groups.setPositions(mapOf(a to 1, b to 0))
-        assertEquals(listOf("A" to 1, "b" to 0), groups.observeAll().first().map { it.name to it.position })
+        assertEquals(listOf("A", "b"), groups.observeAll().first().map { it.name })
 
         groups.delete(groups.observeAll().first().first { it.id == a })
         assertNull(hosts.getById(hostId)!!.groupId)

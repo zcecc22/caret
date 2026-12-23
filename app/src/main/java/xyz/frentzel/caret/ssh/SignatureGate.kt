@@ -26,7 +26,17 @@ data class SignPrompt(
     val negativeLabel: String = "Cancel",
 )
 
-data class SignApproval(val gate: SignatureGate, val keyLabel: String)
+/**
+ * A Key that asks before signing. [windowMs] above 0 lets one approval cover that Key's later
+ * Signatures for the same destination until it runs out ([SignatureGate.approve]); [identity] names
+ * the Key for that, and must change whenever the Key or its period does.
+ */
+data class SignApproval(
+    val gate: SignatureGate,
+    val keyLabel: String,
+    val identity: String = keyLabel,
+    val windowMs: Long = 0,
+)
 
 internal class SignTarget(val owner: Any, val subtitle: String)
 
@@ -35,8 +45,15 @@ internal class SignTarget(val owner: Any, val subtitle: String)
  * signature and the foreground biometric prompt. [serve] runs only while MainActivity is started, so
  * with no screen [confirm] refuses at once rather than queueing a prompt nobody can see.
  */
-class SignatureGate internal constructor(private val timeoutMs: Long) {
-    constructor() : this(SIGN_CONFIRM_TIMEOUT_MS)
+class SignatureGate internal constructor(
+    private val timeoutMs: Long,
+    /** Milliseconds on a clock that keeps counting while the phone sleeps. */
+    private val clock: () -> Long,
+) {
+    constructor(clock: () -> Long = { System.nanoTime() / 1_000_000 }) : this(SIGN_CONFIRM_TIMEOUT_MS, clock)
+
+    /** Until when (on [clock]) a Key's approval covers a destination, by "identity|scope". */
+    private val approvals = ConcurrentHashMap<String, Long>()
 
     private class Request(val owner: Any, val prompt: SignPrompt) {
         val result = CompletableDeferred<SignRefusal?>()
@@ -99,6 +116,25 @@ class SignatureGate internal constructor(private val timeoutMs: Long) {
         }
     }
 
+    /**
+     * [confirm], unless [approval] has a period and the user approved this Key for [scope] (one
+     * destination: a login target, or a host asking through Agent Forwarding) within it. A new
+     * approval starts the period; a refusal starts nothing. Works with no screen inside a period,
+     * which is the point: nothing needs asking.
+     */
+    fun approve(approval: SignApproval, owner: Any, scope: String, prompt: SignPrompt): SignRefusal? {
+        if (approval.windowMs <= 0) return confirm(owner, prompt)
+        val key = "${approval.identity}|$scope"
+        approvals[key]?.let { until -> if (clock() < until) return null else approvals.remove(key, until) }
+        val note = "Won't ask again for this host for ${periodText(approval.windowMs)}."
+        val refusal = confirm(owner, prompt.copy(description = listOfNotNull(prompt.description, note).joinToString(" ")))
+        if (refusal == null) approvals[key] = clock() + approval.windowMs
+        return refusal
+    }
+
+    /** Ends every period at once: the screen went off, so whoever holds the phone next must ask again. */
+    fun forgetApprovals() = approvals.clear()
+
     /** Releases every thread blocked in [confirm] for [owner], so closing a session strands none. */
     fun cancel(owner: Any) {
         pending.filter { it.owner === owner }.forEach { it.result.complete(SignRefusal.CANCELLED) }
@@ -119,7 +155,7 @@ internal fun SshSigner.gatedBy(approval: SignApproval?, target: SignTarget): Ssh
         this
     } else {
         gatedSigner(this) {
-            approval.gate.confirm(target.owner, SignPrompt("Sign in with ${approval.keyLabel}?", target.subtitle))
+            approval.gate.approve(approval, target.owner, "login ${target.subtitle}", SignPrompt("Sign in with ${approval.keyLabel}?", target.subtitle))
         }
     }
 
@@ -135,3 +171,13 @@ internal fun signApprovalsOf(authMethod: AuthMethod, hops: List<ProxyHop>): List
 
 internal fun Throwable.signRefusal(): SignRefusal? =
     generateSequence(this) { it.cause }.take(10).filterIsInstance<SignatureRefused>().firstOrNull()?.reason
+
+/** "1 minute", "5 minutes", "1 hour". */
+internal fun periodText(ms: Long): String {
+    val minutes = ms / 60_000
+    return when {
+        minutes >= 60 && minutes % 60 == 0L -> (minutes / 60).let { if (it == 1L) "1 hour" else "$it hours" }
+        minutes == 1L -> "1 minute"
+        else -> "$minutes minutes"
+    }
+}

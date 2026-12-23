@@ -33,7 +33,15 @@ import org.apache.sshd.common.util.buffer.ByteArrayBuffer
 import org.apache.sshd.common.util.net.SshdSocketAddress
 import org.apache.sshd.core.CoreModuleProperties
 import org.apache.sshd.server.channel.AbstractServerChannel
+import org.apache.sshd.client.ClientBuilder
+import org.apache.sshd.common.cipher.BuiltinCiphers
+import org.apache.sshd.common.kex.BuiltinDHFactories
+import org.apache.sshd.common.kex.KexProposalOption
+import org.apache.sshd.common.mac.BuiltinMacs
 import xyz.frentzel.caret.ssh.port.AgentHandler
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.KeyFormats
@@ -78,7 +86,7 @@ private const val MINA_NO_MORE_METHODS = "No more authentication methods availab
  * certificates) sign for it.
  */
 internal object MinaBackend : SshBackend {
-    override fun newClient(timings: SshTimings): SshClient = MinaClient(timings)
+    override fun newClient(timings: SshTimings, policy: CryptoPolicy): SshClient = MinaClient(timings, policy)
 
     override val keyFormats: KeyFormats = MinaKeyFormats
 }
@@ -87,7 +95,7 @@ internal fun PublicKey.sshBlob(): ByteArray = ByteArrayBuffer().also { it.putRaw
 
 internal fun SshPublicKey.toMina(): PublicKey = ByteArrayBuffer(blob).rawPublicKey
 
-private class MinaClient(private val timings: SshTimings) : SshClient {
+private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) : SshClient {
     @Volatile private var signer: SshSigner? = null
     @Volatile private var prompter: Prompter? = null
     @Volatile private var agentHandler: AgentHandler? = null
@@ -111,6 +119,13 @@ private class MinaClient(private val timings: SshTimings) : SshClient {
         CoreModuleProperties.HEARTBEAT_REQUEST.set(this, "keepalive@openssh.com")
         CoreModuleProperties.HEARTBEAT_REPLY_WAIT.set(this, Duration.ofSeconds(timings.keepAliveIntervalSec.toLong()))
         CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(this, timings.keepAliveMaxMissed)
+        // Exactly the policy's lists, as every backend must offer; MINA adds ext-info-c and the
+        // strict key exchange marker itself.
+        keyExchangeFactories = policy.keyExchange.mapNotNull { name ->
+            BuiltinDHFactories.fromFactoryName(name)?.takeIf { it.isSupported }?.let(ClientBuilder.DH2KEX::apply)
+        }
+        cipherFactories = policy.ciphers.mapNotNull { name -> BuiltinCiphers.fromFactoryName(name)?.takeIf { it.isSupported } }
+        macFactories = policy.macs.mapNotNull { name -> BuiltinMacs.fromFactoryName(name)?.takeIf { it.isSupported } }
         agentFactory = SignerAgentFactory()
         userInteraction = Interaction()
         start()
@@ -162,6 +177,9 @@ private class MinaClient(private val timings: SshTimings) : SshClient {
         session = s
         val events = s.waitFor(EnumSet.of(ClientSession.ClientSessionEvent.WAIT_AUTH, ClientSession.ClientSessionEvent.CLOSED), timings.kexTimeoutMs.toLong())
         if (hostKeyRefused) throw SshHostKeyRejected("Host key not accepted for $host:$port", null)
+        if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events && negotiationFailed(s)) {
+            throw SshNegotiationFailed("No algorithm in common with $host:$port", null)
+        }
         if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events) throw IOException("Key exchange with $host:$port failed: $events")
     }
 
@@ -203,6 +221,27 @@ private class MinaClient(private val timings: SshTimings) : SshClient {
     }
 
     override val isAuthenticated: Boolean get() = session?.isAuthenticated == true
+
+    override val negotiated: Negotiated?
+        get() {
+            val s = session ?: return null
+            val kex = s.getNegotiatedKexParameter(KexProposalOption.ALGORITHMS) ?: return null
+            return Negotiated.of(
+                kex,
+                s.getNegotiatedKexParameter(KexProposalOption.SERVERKEYS).orEmpty(),
+                s.getNegotiatedKexParameter(KexProposalOption.C2SENC).orEmpty(),
+                s.getNegotiatedKexParameter(KexProposalOption.C2SMAC),
+            )
+        }
+
+    // MINA closes the session on a failed negotiation and keeps the reason only in its log; the
+    // proposals it exchanged show it: some category with nothing in common.
+    private fun negotiationFailed(s: ClientSession): Boolean =
+        KexProposalOption.VALUES.filter { it != KexProposalOption.C2SLANG && it != KexProposalOption.S2CLANG }.any { option ->
+            val ours = s.clientKexProposals[option]?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+            val theirs = s.serverKexProposals[option]?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+            ours.isNotEmpty() && theirs.isNotEmpty() && (ours intersect theirs).isEmpty()
+        }
 
     override val banner: String get() = bannerText
 

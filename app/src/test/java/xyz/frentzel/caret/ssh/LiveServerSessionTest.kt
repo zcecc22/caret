@@ -261,6 +261,26 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `with a period, one approval covers the forwarding host's next signatures`() = runBlocking {
+        val signGate = SignatureGate()
+        val asked = java.util.concurrent.atomic.AtomicInteger(0)
+        val screen = scope.launch { signGate.serve { p -> if (p.title != "probe") asked.incrementAndGet(); true } }
+        waitFor(message = "no screen") { signGate.confirm(Any(), SignPrompt("probe", "")) == null }
+        val keyPair = newEcKeyPair()
+        val approval = SignApproval(signGate, "phone key", identity = "1/0/300", windowMs = 300_000)
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", approval)))
+        val agent = server.agentFor(server.awaitShell())
+        val identity = agent.identities.single().key
+        repeat(3) { i ->
+            val data = byteArrayOf(i.toByte())
+            val signature = agent.sign(null, identity, "ecdsa-sha2-nistp256", data).value
+            assertTrue(verifyEcdsa(keyPair.public, data, signature))
+        }
+        assertEquals("one prompt for three signatures inside the period", 1, asked.get())
+        screen.cancel()
+    }
+
+    @Test
     fun `agent channels stop being served once the tab closes`() = runBlocking {
         val keyPair = newEcKeyPair()
         connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))

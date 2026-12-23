@@ -11,13 +11,13 @@ internal fun keyImportErrorMessage(failure: Throwable): String {
     val raw = failure.message
     val advice = when {
         failure is KeyDecryptionFailed ->
-            "Wrong Passphrase, or this key needs one. Check it and try again."
+            "Wrong Passphrase, or this Key needs one. Check it and try again."
         failure is UnsupportedKeyFormat ->
-            "That isn't a Private Key file. Pick an OpenSSH, PEM or PuTTY .ppk key, not the .pub half."
+            "That isn't a Private Key file. Pick an OpenSSH, PEM or PuTTY .ppk Key, not the .pub half."
         else -> null
     }
     return when {
-        advice == null -> raw ?: "Could not store the key"
+        advice == null -> raw ?: "Could not store the Key"
         raw == null -> advice
         else -> "$advice [$raw]"
     }

@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.feature.keys
 
+import xyz.frentzel.caret.feature.settings.SettingsPicker
+import xyz.frentzel.caret.core.db.entities.signatureConfirmation
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -164,15 +167,15 @@ fun KeysScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = {
             IconButton(onClick = { addMenuOpen = true }) {
-                Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add key")
+                Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add Key")
             }
             DropdownMenu(expanded = addMenuOpen, onDismissRequest = { addMenuOpen = false }) {
                 DropdownMenuItem(
-                    text = { Text("Generate a key") },
+                    text = { Text("Generate a Key") },
                     onClick = { addMenuOpen = false; generating = true },
                 )
                 DropdownMenuItem(
-                    text = { Text("Import a key") },
+                    text = { Text("Import a Key") },
                     onClick = { addMenuOpen = false; importing = true },
                 )
                 DropdownMenuItem(
@@ -184,7 +187,7 @@ fun KeysScreen(
                             runCatching {
                                 withContext(Dispatchers.IO) { downloadResidentKeys(securityKeyGate, "Keys stored on your Security Key") }
                             }.onSuccess { found ->
-                                if (found.isEmpty()) message = "No SSH keys are stored on that Security Key." else residentKeys = found
+                                if (found.isEmpty()) message = "No SSH Keys are stored on that Security Key." else residentKeys = found
                             }.onFailure { message = securityKeyErrorMessage(it) }
                         }
                     },
@@ -199,7 +202,7 @@ fun KeysScreen(
                     }
                     DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Remove unused keys") },
+                            text = { Text("Remove unused Keys") },
                             onClick = { moreMenuOpen = false; removingUnused = true },
                         )
                     }
@@ -210,8 +213,8 @@ fun KeysScreen(
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             if (keys.isEmpty()) {
                 EmptyState(
-                    message = "No keys yet. Once you have one, pick it as a server's login in the server editor.",
-                    actionLabel = "Generate a key",
+                    message = "No Keys yet. Once you have one, pick it as a server's login in the server editor.",
+                    actionLabel = "Generate a Key",
                     onAction = { generating = true },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -244,9 +247,9 @@ fun KeysScreen(
                                     activity.startActivity(Intent.createChooser(send, null))
                                 }
                             },
-                            onConfirmEachSignature = { on ->
+                            onSignatureConfirmation = { picked ->
                                 scope.launch {
-                                    message = setConfirmEachSignature(key, on, activity, biometricGate, credentialDao)
+                                    message = setSignatureConfirmation(key, picked, activity, biometricGate, credentialDao)
                                 }
                             },
                             onRename = { message = null; renamingId = key.id },
@@ -260,9 +263,10 @@ fun KeysScreen(
                     }
                     item {
                         Text(
-                            "Pick a key as a server's login in the server editor. Confirm each Signature asks " +
-                                "for your fingerprint every time that key signs, including through Agent " +
-                                "Forwarding; it applies to new connections.",
+                            "Pick a Key as a server's login in the server editor. Confirm Signatures asks for " +
+                                "your fingerprint when that Key signs, including through Agent Forwarding: every " +
+                                "time, or once per host for a period, which also ends when the screen turns off. " +
+                                "It applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -274,7 +278,7 @@ fun KeysScreen(
 
     if (generating) {
         AddKeyDialog(
-            title = "Generate a key",
+            title = "Generate a Key",
             confirmLabel = "Generate",
             onDismiss = { generating = false },
             onConfirm = { label, _, _, algorithm, requireBiometric, secureHardware ->
@@ -313,8 +317,8 @@ fun KeysScreen(
             title = { Text("No Secure Hardware") },
             text = {
                 Text(
-                    "This phone can't keep SSH keys in Secure Hardware. " +
-                        "Generate a normal key, stored encrypted in Caret's Vault, instead?",
+                    "This phone can't keep SSH Keys in Secure Hardware. " +
+                        "Generate a normal Key, stored encrypted in Caret's Vault, instead?",
                 )
             },
             confirmButton = {
@@ -333,7 +337,7 @@ fun KeysScreen(
                                 false,
                                 activity,
                             )
-                        }.onFailure { message = it.message ?: "Could not store the key" }
+                        }.onFailure { message = it.message ?: "Could not store the Key" }
                     }
                 }) { Text("Generate") }
             },
@@ -343,7 +347,7 @@ fun KeysScreen(
 
     if (importing) {
         AddKeyDialog(
-            title = "Import a key",
+            title = "Import a Key",
             confirmLabel = "Import",
             onDismiss = { importing = false },
             onConfirm = { label, pem, passphrase, _, requireBiometric, _ ->
@@ -383,7 +387,7 @@ fun KeysScreen(
                             )
                         }.exceptionOrNull()
                     }
-                    message = failures.firstOrNull()?.let { "Couldn't save a key: ${it.message}" }
+                    message = failures.firstOrNull()?.let { "Couldn't save a Key: ${it.message}" }
                 }
             },
         )
@@ -393,7 +397,7 @@ fun KeysScreen(
         var label by rememberSaveable(key.id) { mutableStateOf(key.label.orEmpty()) }
         AlertDialog(
             onDismissRequest = { renamingId = null },
-            title = { Text("Rename key") },
+            title = { Text("Rename Key") },
             text = {
                 OutlinedTextField(
                     value = label,
@@ -425,15 +429,15 @@ fun KeysScreen(
         val listed = unused
         AlertDialog(
             onDismissRequest = { removingUnused = false },
-            title = { Text("Remove unused keys?") },
+            title = { Text("Remove unused Keys?") },
             text = {
                 Text(
                     when {
-                        listed == null -> "Checking which keys are unused…"
-                        listed.isEmpty() -> "Every key is in use now. Nothing to remove."
+                        listed == null -> "Checking which Keys are unused…"
+                        listed.isEmpty() -> "Every Key is in use now. Nothing to remove."
                         else -> listed.joinToString("\n") { credentialLabel(it) } +
                             "\n\nThese Private Keys are deleted from this device for good. That includes " +
-                            "keys picked only on servers with forwarding off, and keys you haven't used yet. " +
+                            "Keys picked only on servers with forwarding off, and Keys you haven't used yet. " +
                             "Public Keys you've already registered elsewhere stay valid."
                     },
                 )
@@ -472,7 +476,7 @@ fun KeysScreen(
         }
         AlertDialog(
             onDismissRequest = { deletingId = null },
-            title = { Text("Delete key?") },
+            title = { Text("Delete Key?") },
             text = {
                 Text(
                     listOfNotNull(
@@ -509,25 +513,29 @@ fun KeysScreen(
     }
 }
 
-private suspend fun setConfirmEachSignature(
+private suspend fun setSignatureConfirmation(
     key: CredentialEntity,
-    on: Boolean,
+    picked: SignatureConfirmation,
     activity: ComponentActivity,
     biometricGate: BiometricGate,
     credentialDao: CredentialDao,
 ): String? {
+    val current = key.signatureConfirmation
+    if (picked == current) return null
     val available = activity.getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG)
-    if (on && available != BiometricManager.BIOMETRIC_SUCCESS) return "Set up a fingerprint first."
+    if (picked.confirms && available != BiometricManager.BIOMETRIC_SUCCESS) return "Set up a fingerprint first."
     val nothingToAsk = available == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
         available == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
-    if (!on && !nothingToAsk) {
+    // Fewer prompts, off or a longer period, is what someone holding an unlocked phone would want.
+    if (picked.isLooserThan(current) && !nothingToAsk) {
+        val title = if (picked.confirms) "Ask less often for ${credentialLabel(key)}?" else "Turn off confirmation for ${credentialLabel(key)}?"
         try {
-            biometricGate.authenticate(activity, "Turn off confirmation for ${credentialLabel(key)}?")
+            biometricGate.authenticate(activity, title)
         } catch (e: BiometricAuthException) {
             return if (e.isBiometricCancellation()) null else e.message
         }
     }
-    return runCatching { credentialDao.setConfirmEachSignature(key.id, on) }
+    return runCatching { credentialDao.setSignatureConfirmation(key.id, picked) }
         .exceptionOrNull()?.let { "Couldn't change ${credentialLabel(key)}." }
 }
 
@@ -538,7 +546,7 @@ private fun KeyCard(
     hardwareLevels: Map<String, HardwareKeyLevel?>,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onConfirmEachSignature: (Boolean) -> Unit,
+    onSignatureConfirmation: (SignatureConfirmation) -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -607,14 +615,14 @@ private fun KeyCard(
             }
             // A security key asks for its own touch on every signature.
             if (!key.isSecurityKey()) {
-                SettingsSwitch(
-                    title = "Confirm each Signature",
-                    // Explained once, under the list, instead of on every card.
-                    description = null,
-                    checked = key.confirmEachSignature,
-                    onCheckedChange = onConfirmEachSignature,
+                // Explained once, under the list, instead of on every card.
+                SettingsPicker(
+                    title = "Confirm Signatures",
+                    options = SignatureConfirmation.entries,
+                    selected = key.signatureConfirmation,
+                    labelOf = { it.label },
+                    onSelect = onSignatureConfirmation,
                     modifier = Modifier.padding(end = 12.dp),
-                    verticalPadding = 0.dp,
                 )
             }
             // Pulled up by 12dp: the switch row and the buttons each carry their own 48dp touch
@@ -736,9 +744,9 @@ private fun AddKeyDialog(
                     }
                 }
                 if (importing) {
-                    Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Pick key file") }
+                    Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Pick Key file") }
                     Text(
-                        "OpenSSH (including -sk keys from ssh-keygen), PEM/PKCS#8 or PuTTY .ppk.",
+                        "OpenSSH (including -sk Keys from ssh-keygen), PEM/PKCS#8 or PuTTY .ppk.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -772,7 +780,7 @@ private fun AddKeyDialog(
                 if (!hardwareOn) {
                     SettingsSwitch(
                         title = "Require Biometric Unlock",
-                        description = "Ask for a fingerprint before this key is used.",
+                        description = "Ask for a fingerprint before this Key is used.",
                         checked = requireBiometric,
                         onCheckedChange = { requireBiometric = it },
                     )
@@ -797,7 +805,7 @@ private fun AddKeyDialog(
                             hardwareOn,
                         )
                         busy = false
-                        if (failure == null) onDismiss() else error = if (importing) keyImportErrorMessage(failure) else failure.message ?: "Could not store the key"
+                        if (failure == null) onDismiss() else error = if (importing) keyImportErrorMessage(failure) else failure.message ?: "Could not store the Key"
                     }
                 },
             ) { Text(confirmLabel) }

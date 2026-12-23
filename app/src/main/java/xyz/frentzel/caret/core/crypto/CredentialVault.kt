@@ -186,13 +186,13 @@ open class CredentialVault(
         if (!credential.hasSealedSecret()) {
             if (credential.type == CredentialType.HARDWARE_KEY.name) {
                 error(
-                    "The hardware key \"${credentialLabel(credential)}\" was tied to another phone's hardware and can't be moved. " +
+                    "The Hardware Key \"${credentialLabel(credential)}\" was tied to another phone's hardware and can't be moved. " +
                             "Delete it and generate a new one.",
                 )
             }
             error(
-                "This Credential has no stored Password or key. " +
-                        "Edit the host and enter its Password or key again.",
+                "This Credential has no stored Password or Key. " +
+                        "Edit the host and enter its Password or Key again.",
             )
         }
         return when (CredentialType.valueOf(credential.type)) {
@@ -242,7 +242,14 @@ open class CredentialVault(
     }
 
     private fun signApprovalFor(credential: CredentialEntity): SignApproval? =
-        if (credential.confirmEachSignature) SignApproval(signatureGate, credentialLabel(credential)) else null
+        if (!credential.confirmEachSignature) null else SignApproval(
+            gate = signatureGate,
+            keyLabel = credentialLabel(credential),
+            // Id, creation time and period: a new period, or a new Key that reuses a deleted
+            // one's id, starts with no approvals.
+            identity = "${credential.id}/${credential.createdAt}/${credential.signaturePeriodSeconds}",
+            windowMs = credential.signaturePeriodSeconds * 1000L,
+        )
 
     /** Every biometric-gated credential is sealed under the windowed alias - see VaultAliasPolicy.aliasForNewCredential. */
     private fun aliasFor(requireBiometric: Boolean): String {

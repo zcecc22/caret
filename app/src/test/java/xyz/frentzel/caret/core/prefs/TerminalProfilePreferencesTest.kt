@@ -12,7 +12,7 @@ class TerminalProfilePreferencesTest {
     @get:Rule
     val dir = TemporaryFolder()
 
-    /** Up to v0.11.0 there were more settings and three more Fonts: what they stored is ignored. */
+    /** Before v0.11.0 there were more settings and three more Fonts: what they stored is ignored. */
     @Test
     fun `settings from before they were removed are ignored`() {
         val context = FakeContext(dir.root)

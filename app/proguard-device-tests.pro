@@ -12,4 +12,7 @@
 -keep class androidx.tracing.** { *; }
 -keep class androidx.concurrent.futures.** { *; }
 -keep class com.google.common.util.concurrent.ListenableFuture { *; }
+# How ShrunkSmokeTest reads the screen; the app itself never asks for the whole transcript.
+-keepclassmembers class com.termux.terminal.TerminalEmulator { public *** getScreen(); }
+-keepclassmembers class com.termux.terminal.TerminalBuffer { public *** getTranscriptText(); }
 -dontwarn **

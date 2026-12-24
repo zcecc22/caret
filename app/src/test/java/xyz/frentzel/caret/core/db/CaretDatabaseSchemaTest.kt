@@ -92,7 +92,7 @@ class CaretDatabaseSchemaTest {
         }
     }
 
-    /** Up to v0.11.0 a connection was dated. Nothing reads the column now; a file with dates still opens and saves. */
+    /** Before v0.11.0 a connection was dated. Nothing reads the column now; a file with dates still opens and saves. */
     @Test
     fun aFileWithLastConnectedTimesStillWorks() = runBlocking {
         val app = RuntimeEnvironment.getApplication()

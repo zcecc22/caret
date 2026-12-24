@@ -31,11 +31,14 @@ EOF
 /usr/sbin/sshd -D -e -f "$dir/sshd_config" 2> "$dir/sshd.log" &
 sshd_pid=$!
 
-# 10.0.2.2 is this machine's loopback, seen from the emulator.
+# Through adb, not the emulator's network: on CI, 10.0.2.2 (this machine, seen from the emulator)
+# refused the connection. The probe's banner line tells a broken path from a broken app.
+adb reverse tcp:2222 tcp:2222
+echo "sshd, seen from the emulator: $(adb shell 'echo | nc -w 5 127.0.0.1 2222' | head -n 1 || true)"
 adb logcat -b crash -c || true
 arg=-Pandroid.testInstrumentationRunnerArguments
 ./gradlew --no-daemon connectedReleaseAndroidTest -Pcaret.testShrunk -Pcaret.allowDebugSignedRelease=true \
-    "$arg.class=xyz.frentzel.caret.ssh.ShrunkSmokeTest" "$arg.sshHost=10.0.2.2" "$arg.sshPort=2222" \
+    "$arg.class=xyz.frentzel.caret.ssh.ShrunkSmokeTest" "$arg.sshHost=127.0.0.1" "$arg.sshPort=2222" \
     "$arg.sshUser=$(id -un)" "$arg.sshKey=$(base64 -w0 "$dir/user_key")" \
     || { adb logcat -d -b crash | tail -n 80; cat "$dir/sshd.log"; exit 1; }
 

@@ -32,10 +32,12 @@ EOF
 sshd_pid=$!
 
 # 10.0.2.2 is this machine's loopback, seen from the emulator.
+adb logcat -b crash -c || true
 arg=-Pandroid.testInstrumentationRunnerArguments
 ./gradlew --no-daemon connectedReleaseAndroidTest -Pcaret.testShrunk -Pcaret.allowDebugSignedRelease=true \
     "$arg.class=xyz.frentzel.caret.ssh.ShrunkSmokeTest" "$arg.sshHost=10.0.2.2" "$arg.sshPort=2222" \
-    "$arg.sshUser=$(id -un)" "$arg.sshKey=$(base64 -w0 "$dir/user_key")"
+    "$arg.sshUser=$(id -un)" "$arg.sshKey=$(base64 -w0 "$dir/user_key")" \
+    || { adb logcat -d -b crash | tail -n 80; cat "$dir/sshd.log"; exit 1; }
 
 # A skipped test passes too, so ask the server: no login means the shrunk build was never tried.
 find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE '<testsuite |<testcase |<skipped' {} + || true

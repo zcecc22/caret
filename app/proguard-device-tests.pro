@@ -6,4 +6,10 @@
 -keep class xyz.frentzel.caret.** { *; }
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
+# The test runner's own needs that the app also has on its classpath: they are left out of the test
+# APK, and R8 drops them from the app, which never calls them. Without them the runner crashes
+# before the first test ("Process crashed").
+-keep class androidx.tracing.** { *; }
+-keep class androidx.concurrent.futures.** { *; }
+-keep class com.google.common.util.concurrent.ListenableFuture { *; }
 -dontwarn **

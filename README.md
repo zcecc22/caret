@@ -140,15 +140,13 @@ Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases),
   `apksigner verify --print-certs caret-X.Y.Z.apk`. The certificate never changes between
   releases, and each APK ships with a `.sha256` file.
 
-### Updating from v0.9.2 or earlier
+### Updating from an older version
 
-The database layout changed in v0.2.0 and again in v0.10.0, and older data is not converted. To
-update from a version before v0.10.0, uninstall Caret first. **This deletes its saved servers and
-Keys.** Updated in place, it crashes when it loads the server list, until you uninstall it or clear
-its data.
+Install the new version over the old one: servers and Keys stay. v0.10.0 to v0.10.2 crash at start
+when updated from v0.9.2 or earlier; v0.11.0 fixes that. **Don't uninstall Caret or clear its data
+to get past the crash: that deletes its servers and Keys.**
 
-Keep a copy of any imported private key elsewhere first. A key generated in Caret can't be taken
-out: generate a new one afterwards and add it to your servers.
+Only v0.1.0 and v0.1.1 can't be updated: uninstall those first.
 
 ## Building
 

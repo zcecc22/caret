@@ -1,8 +1,10 @@
 package xyz.frentzel.caret.core.db
 
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,11 +24,12 @@ import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
  * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and
- * defaults. While Caret is 0.x, a schema change edits version 1 in place, with no migration; from
- * 1.0, it bumps [VERSION], adds an [onUpgrade] step and a test that upgrades a file from the version
- * before. Nothing here ever drops a table or deletes the file: that would destroy the credential
- * vault. So a file made by v0.10.0 or before keeps its `host_groups` table and `hosts.group_id`,
- * from when servers had groups; nothing reads or writes them.
+ * defaults. While Caret is 0.x, a schema change edits version 1 in place, and a new column also goes
+ * into [ADDED_COLUMNS], so files saved before it still open; from 1.0, it bumps [VERSION], adds an
+ * [onUpgrade] step and a test that upgrades a file from the version before. Nothing here ever drops
+ * a table or deletes the file: that would destroy the credential vault. So a file made by v0.10.2 or
+ * before keeps its `host_groups` table and `hosts.group_id`, from when servers had groups; nothing
+ * reads or writes them.
  *
  * @param name null for an in-memory database (tests).
  */
@@ -41,6 +44,22 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
 
     override fun onCreate(db: SQLiteDatabase) {
         SCHEMA.forEach(db::execSQL)
+    }
+
+    // v0.10.0 added columns without a new version, so a file from v0.2.0 to v0.9.2 crashed the app.
+    override fun onOpen(db: SQLiteDatabase) {
+        if (db.isReadOnly) return
+        db.transaction {
+            for ((table, column, definition) in ADDED_COLUMNS) {
+                val present =
+                    DatabaseUtils.longForQuery(
+                        this,
+                        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
+                        arrayOf(table, column),
+                    ) > 0
+                if (!present) execSQL("ALTER TABLE $table ADD COLUMN $definition")
+            }
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
@@ -91,6 +110,18 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
 
         private fun bool(column: String) = "$column INTEGER NOT NULL DEFAULT 0 CHECK ($column IN (0, 1))"
 
+        private val SIGNATURE_PERIOD =
+            "signature_period_seconds INTEGER NOT NULL DEFAULT 0 " +
+                "CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()}))"
+        private val ALLOW_LEGACY = bool("allow_legacy_algorithms")
+
+        /** Table, column, definition: columns [SCHEMA] gained since v0.2.0, added to older files in [onOpen]. */
+        private val ADDED_COLUMNS =
+            listOf(
+                Triple(CREDENTIALS, "signature_period_seconds", SIGNATURE_PERIOD),
+                Triple(HOSTS, "allow_legacy_algorithms", ALLOW_LEGACY),
+            )
+
         internal val SCHEMA =
             listOf(
                 """
@@ -106,8 +137,7 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     public_key_text TEXT,
                     certificate TEXT,
                     ${bool("confirm_each_signature")},
-                    signature_period_seconds INTEGER NOT NULL DEFAULT 0
-                        CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()})),
+                    $SIGNATURE_PERIOD,
                     created_at INTEGER NOT NULL
                 )
                 """,
@@ -122,7 +152,7 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     proxy_jump_host_id INTEGER REFERENCES hosts (id) ON DELETE RESTRICT,
                     color INTEGER,
                     ${bool("agent_forwarding")},
-                    ${bool("allow_legacy_algorithms")},
+                    $ALLOW_LEGACY,
                     last_connected_at INTEGER,
                     created_at INTEGER NOT NULL
                 )

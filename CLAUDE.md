@@ -94,8 +94,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   with RESTRICT / SET NULL / CASCADE, CHECKs, defaults), covered by `CaretDatabaseSchemaTest`. It
   replaced the Room schema of v0.1.0 and v0.1.1 before anyone installed them (the user's call,
   2026-12-22), so a v0.1.x database is not supported. While Caret is 0.x, a schema change edits
-  version 1 in place with no migration (the user's call, 2026-12-22: prereleases may break a saved
-  database). From 1.0, a schema change bumps `VERSION`, adds an `onUpgrade` step and a test that
+  version 1 in place, and a new column also goes into `ADDED_COLUMNS`, which `onOpen` adds to older
+  files: a saved Key must survive every update from v0.2.0 on (the user's call, 2026-12-24,
+  replacing "prereleases may break a saved database"). From 1.0, a schema change bumps `VERSION`, adds an `onUpgrade` step and a test that
   upgrades a file from the version before.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't

@@ -109,7 +109,12 @@ Removed: Fira Code, Source Code Pro, Roboto Mono, line height, Cursor style and 
 lines, Wheel speed, the Clipboard and Bell switches, hiding the Key Row. Stored values are ignored.
 ### [x] T28.3 A blinking bar Cursor
 Blinks only for a connected Session on screen; typing restarts it, so it is visible while it moves.
+### [x] T28.4 Files from v0.2.0 to v0.9.2 open again
+v0.10.0 added two columns to version 1 without converting saved files, so an update in place crashed
+as soon as the server list loaded. `CaretDatabase.onOpen` adds the missing columns; tested with
+v0.9.2's schema. Replaces the earlier decision to only document it.
 ### Needs a device
+- An update in place over the crashing v0.10.2.
 - A Physical Keyboard with the Key Row showing.
 - The Bell, and that its old notification channel is gone from the system's settings.
 - Scrolling in tmux and vim, and the Cursor in both.
@@ -121,6 +126,7 @@ Not yet committed:
 - (nothing)
 
 Committed as:
+- `fix(db): open files saved before v0.10.0` (T28.4)
 - `feat!: sane defaults, less is more: ...` (T28)
 - `feat!: a full review: ...` (T22-T27, one commit, the tiers share files)
 

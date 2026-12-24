@@ -1,8 +1,5 @@
 package xyz.frentzel.caret.ui.design
 
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
 import android.os.SystemClock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -19,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -39,7 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.termux.terminal.TerminalEmulator
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.sample
+import xyz.frentzel.caret.R
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SessionSummary
 
@@ -54,7 +56,7 @@ const val SESSION_PREVIEW_LINES = 3
  * The preview reads the emulator on recomposition, which happens on Main like every other emulator
  * access, and recomposes on the connection's output tick, so it follows the session live.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
 @Composable
 fun LiveSessionCard(
     name: String,
@@ -65,9 +67,11 @@ fun LiveSessionCard(
     modifier: Modifier = Modifier,
 ) {
     val uptime = rememberUptimeText(summary.status, summary.connectedAtElapsedRealtime)
-    val tick by summary.connection.outputTick.collectAsState()
-    val preview = remember(tick, summary.status) {
-        summary.connection.emulatorOrNull?.let(::screenPreview).orEmpty()
+    // A preview, not a terminal: a few looks a second, or a busy session would keep Home redrawing.
+    val tick by remember(summary.connection) { summary.connection.outputTick.sample(PREVIEW_REFRESH_MS) }
+        .collectAsState(initial = 0)
+    val preview = remember(tick, summary.status, summary.screen) {
+        summary.screen?.let(::screenPreview).orEmpty()
     }
     val ended = summary.status == SessionStatus.DISCONNECTED || summary.status == SessionStatus.FAILED
     var menuOpen by remember { mutableStateOf(false) }
@@ -146,6 +150,7 @@ fun LiveSessionCard(
     }
 }
 
+private const val PREVIEW_REFRESH_MS = 250L
 private val SessionCardWidth = 248.dp
 private val PreviewHeight = 64.dp
 

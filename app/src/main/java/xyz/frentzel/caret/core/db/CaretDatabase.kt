@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.core.db
 
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -13,21 +12,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.db.dao.CredentialDao
-import xyz.frentzel.caret.core.db.dao.GroupDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
-import xyz.frentzel.caret.core.db.dao.SqliteGroupDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 
 /**
- * The hosts, credentials and groups database, on the platform's SQLite. [SCHEMA] is version 1.
+ * The hosts and credentials database, on the platform's SQLite. [SCHEMA] is version 1.
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
- * group is `SET NULL`, its agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and
+ * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and
  * defaults. While Caret is 0.x, a schema change edits version 1 in place, with no migration; from
  * 1.0, it bumps [VERSION], adds an [onUpgrade] step and a test that upgrades a file from the version
- * before. Nothing here ever drops a table or deletes the file: that would
- * destroy the credential vault.
+ * before. Nothing here ever drops a table or deletes the file: that would destroy the credential
+ * vault. So a file made by v0.10.0 or before keeps its `host_groups` table and `hosts.group_id`,
+ * from when servers had groups; nothing reads or writes them.
  *
  * @param name null for an in-memory database (tests).
  */
@@ -52,7 +51,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
 
     val hostDao: HostDao by lazy { SqliteHostDao(this) }
     val credentialDao: CredentialDao by lazy { SqliteCredentialDao(this) }
-    val groupDao: GroupDao by lazy { SqliteGroupDao(this) }
 
     // One counter per table, bumped after each committed write: the observe() flows re-query on it.
     private val tableVersions = TABLES.associateWith { MutableStateFlow(0L) }
@@ -88,9 +86,8 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
 
         internal const val HOSTS = "hosts"
         internal const val CREDENTIALS = "credentials"
-        internal const val GROUPS = "host_groups"
         internal const val AGENT_KEYS = "host_agent_keys"
-        private val TABLES = listOf(HOSTS, CREDENTIALS, GROUPS, AGENT_KEYS)
+        private val TABLES = listOf(HOSTS, CREDENTIALS, AGENT_KEYS)
 
         private fun bool(column: String) = "$column INTEGER NOT NULL DEFAULT 0 CHECK ($column IN (0, 1))"
 
@@ -115,14 +112,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                 )
                 """,
                 """
-                CREATE TABLE host_groups (
-                    id INTEGER PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    color INTEGER NOT NULL,
-                    ${bool("collapsed")}
-                )
-                """,
-                """
                 CREATE TABLE hosts (
                     id INTEGER PRIMARY KEY,
                     label TEXT,
@@ -131,7 +120,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     username TEXT NOT NULL,
                     credential_id INTEGER NOT NULL REFERENCES credentials (id) ON DELETE RESTRICT,
                     proxy_jump_host_id INTEGER REFERENCES hosts (id) ON DELETE RESTRICT,
-                    group_id INTEGER REFERENCES host_groups (id) ON DELETE SET NULL,
                     color INTEGER,
                     ${bool("agent_forwarding")},
                     ${bool("allow_legacy_algorithms")},
@@ -141,7 +129,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                 """,
                 "CREATE INDEX hosts_credential_id ON hosts (credential_id)",
                 "CREATE INDEX hosts_proxy_jump_host_id ON hosts (proxy_jump_host_id)",
-                "CREATE INDEX hosts_group_id ON hosts (group_id)",
                 """
                 CREATE TABLE host_agent_keys (
                     host_id INTEGER NOT NULL REFERENCES hosts (id) ON DELETE CASCADE,

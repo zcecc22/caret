@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.core.ui
 
-import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.db.entities.isSshKey
 
 /**
  * The keys that may be offered for [host] right now, out of [requestedIds]. Empty means nothing is forwarded:

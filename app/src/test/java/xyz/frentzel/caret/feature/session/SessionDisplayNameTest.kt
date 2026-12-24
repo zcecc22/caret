@@ -1,13 +1,13 @@
 package xyz.frentzel.caret.feature.session
 
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import xyz.frentzel.caret.core.db.entities.HostEntity
 
 /**
  * [sessionDisplayName]'s fallback chain. The saved-host cases are cheap to assert; the interesting
  * ones are the two where no host row resolves, since that path parses a `user@host:port` string by
- * hand and is what a quick-connect session always takes.
+ * hand.
  */
 class SessionDisplayNameTest {
     private fun host(id: Long, label: String?, hostname: String) =
@@ -34,7 +34,7 @@ class SessionDisplayNameTest {
         assertEquals("10.0.0.5", sessionDisplayName(1, "user@10.0.0.5:22", hosts))
     }
 
-    /** A quick-connect session: no host row exists, so the host portion of the identity is the name. */
+    /** No host row exists, so the host portion of the identity is the name. */
     @Test
     fun `null host id uses the host portion of the identity`() {
         assertEquals("example.com", sessionDisplayName(null, "root@example.com:2222", emptyList()))

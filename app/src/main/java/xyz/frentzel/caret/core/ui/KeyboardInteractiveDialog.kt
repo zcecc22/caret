@@ -3,7 +3,6 @@ package xyz.frentzel.caret.core.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import xyz.frentzel.caret.ssh.KeyboardInteractivePrompt
+import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.MachineText
 
 @Composable

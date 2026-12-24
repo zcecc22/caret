@@ -55,6 +55,8 @@ echo 'val c = Color(0xFF103C48)' > app/src/main/java/B.kt
 check "colour literal outside Selenized.kt" 1
 mkdir -p app/src/main/java/ui/design && mv app/src/main/java/B.kt app/src/main/java/ui/design/Selenized.kt
 check "colour literal inside Selenized.kt" 0
+echo 'fun f(color: Int = 0x662196F3) {}' > app/src/main/java/B.kt
+check "ARGB integer literal outside Selenized.kt" 1
 rm -rf app/src/main/java/ui app/src/main/java/B.kt
 
 echo "all tests passed"

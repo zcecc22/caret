@@ -7,13 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import xyz.frentzel.caret.MainActivity
-import xyz.frentzel.caret.R
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import xyz.frentzel.caret.MainActivity
+import xyz.frentzel.caret.R
 
 private const val CHANNEL_ID = "session_alerts"
 
@@ -48,7 +48,7 @@ open class SessionAlerts(
         alert(
             notificationId(sessionId),
             title = "$label disconnected",
-            body = "Connection lost - reconnecting…",
+            body = "Connection lost, reconnecting…",
             autoDismissMs = null,
         )
     }
@@ -58,7 +58,7 @@ open class SessionAlerts(
         alert(
             notificationId(sessionId),
             title = "$label reconnected",
-            body = "The session is live again.",
+            body = "The Session is live again.",
             autoDismissMs = RECOVERY_TIMEOUT_MS,
         )
     }
@@ -122,7 +122,7 @@ open class SessionAlerts(
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel =
             NotificationChannel(CHANNEL_ID, "Session alerts", NotificationManager.IMPORTANCE_HIGH)
-        channel.description = "Alerts when a session drops and when it reconnects."
+        channel.description = "Alerts when a Session drops and when it reconnects."
         manager.createNotificationChannel(channel)
     }
 

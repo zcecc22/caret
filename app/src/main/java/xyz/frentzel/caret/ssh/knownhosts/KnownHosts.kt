@@ -1,5 +1,9 @@
 package xyz.frentzel.caret.ssh.knownhosts
 
+import java.io.File
+import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import xyz.frentzel.caret.ssh.sign.verifySshSignature
 import xyz.frentzel.caret.ssh.wire.ECDSA_NISTP256
 import xyz.frentzel.caret.ssh.wire.ECDSA_NISTP384
@@ -8,10 +12,6 @@ import xyz.frentzel.caret.ssh.wire.SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SSH_RSA
 import xyz.frentzel.caret.ssh.wire.SshCertificate
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.io.File
-import java.util.Base64
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 const val MARKER_REVOKED = "@revoked"
 const val MARKER_CERT_AUTHORITY = "@cert-authority"
@@ -55,6 +55,8 @@ class KnownHostsEntry private constructor(
      * The CA check is complete here, as OpenSSH makes it: a host certificate, not a user one; the
      * CA's signature verifies; [hostname] is one of its principals, or it names none; the time is
      * inside its window. Caret doesn't count on the SSH library having checked any of it.
+     *
+     * A certificate for a key a plain line already names is that same key, so it is trusted too.
      */
     fun trusts(
         presented: SshPublicKey,
@@ -63,7 +65,7 @@ class KnownHostsEntry private constructor(
     ): Boolean = when {
         key == null || isRevoked -> false
         isCertAuthority -> presented.certificate?.let { certifiedBy(it, hostname, nowEpochSeconds) } == true
-        else -> presented == key
+        else -> presented == key || presented.certificate?.key == key
     }
 
     private fun certifiedBy(certificate: SshCertificate, hostname: String, now: Long): Boolean =

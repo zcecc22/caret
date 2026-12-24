@@ -1,5 +1,12 @@
 package xyz.frentzel.caret.ssh.wire
 
+import java.io.File
+import java.math.BigInteger
+import java.nio.file.Files
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.TimeUnit
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -14,13 +21,6 @@ import xyz.frentzel.caret.ssh.fido.SK_ECDSA
 import xyz.frentzel.caret.ssh.fido.SK_ED25519
 import xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator
 import xyz.frentzel.caret.ssh.opensshPublicKeyLine
-import java.io.File
-import java.math.BigInteger
-import java.nio.file.Files
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
-import java.util.concurrent.TimeUnit
 
 class SshPublicKeyTest {
     private fun keyPairs(): Map<String, KeyPair> {

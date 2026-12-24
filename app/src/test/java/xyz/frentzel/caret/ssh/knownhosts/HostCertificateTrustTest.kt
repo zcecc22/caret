@@ -1,5 +1,11 @@
 package xyz.frentzel.caret.ssh.knownhosts
 
+import java.io.File
+import java.nio.file.Files
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -9,12 +15,6 @@ import xyz.frentzel.caret.ssh.wire.SshCertificate
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ssh.wire.SshWireReader
 import xyz.frentzel.caret.ssh.wire.SshWireWriter
-import java.io.File
-import java.nio.file.Files
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.Signature
-import java.util.concurrent.TimeUnit
 
 /**
  * A `@cert-authority` line trusts a host certificate only when Caret's own checks pass: the CA's

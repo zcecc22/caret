@@ -1,6 +1,8 @@
 package xyz.frentzel.caret.ssh.sign
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.Factory
@@ -9,11 +11,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.frentzel.caret.core.crypto.CryptoProviders
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.sshj.sshjConfig
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
 
 class SshSignerTest {
     private val data = "session data".toByteArray()

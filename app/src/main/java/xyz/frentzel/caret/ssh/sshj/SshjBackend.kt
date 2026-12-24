@@ -1,8 +1,11 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import android.util.Log
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import net.schmizz.keepalive.KeepAliveRunner
-import android.util.Log
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.DisconnectReason
 import net.schmizz.sshj.common.IOUtils
@@ -17,11 +20,9 @@ import net.schmizz.sshj.userauth.method.ChallengeResponseProvider
 import net.schmizz.sshj.userauth.password.Resource
 import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
-import xyz.frentzel.caret.ssh.port.Negotiated
-import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.KeyFormats
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
@@ -29,13 +30,12 @@ import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 import xyz.frentzel.caret.ssh.port.SshExec
 import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.SshShell
 import xyz.frentzel.caret.ssh.port.SshStreams
+import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.SshTunnel
 import xyz.frentzel.caret.ssh.sign.SshSigner
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.concurrent.TimeUnit
 
 private const val LOG_TAG = "SshjBackend"
 private const val KEEPALIVE_REQUEST = "keepalive@openssh.com"

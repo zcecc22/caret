@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
 
 class SessionLogSinkTest {
 

@@ -1,9 +1,6 @@
 package xyz.frentzel.caret.ui.design
 
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,13 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,24 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import xyz.frentzel.caret.R
 import xyz.frentzel.caret.ssh.SessionStatus
 
-/** A null [accent] is "No group". */
-data class HostMoveTarget(val name: String, val accent: Color?, val current: Boolean, val onMove: () -> Unit)
-
-private enum class HostMenuPage { MAIN, GROUPS }
-
 /**
- * A server on Home's grid: its [HostBadge] and menu button on top, then its name and `user@host`
+ * A server on Home's grid: its [HostBadge] on top, then its name and `user@host`
  * (plus `:port` when not 22), and a [StatusMarker] only while a session for it is live or
- * connecting. Tap connects, or opens the session already running.
- *
- * The overflow button exists because long-press alone is not discoverable. Its group submenu is
- * a further page of the same menu, since M3 Compose has no cascading-submenu component.
+ * connecting. Tap connects, or opens the session already running; long-press opens the menu.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -59,15 +49,10 @@ fun HostTile(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Row accent. Null renders the icon in the default content colour. */
+    /** The badge's colour. Null is the default content colour. */
     accent: Color? = null,
-    /** Null in every sort mode but manual. */
-    /** Empty hides "Move to group". */
-    moveTargets: List<HostMoveTarget> = emptyList(),
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    // Reset on every open so the menu never reappears mid-submenu.
-    var menuPage by remember { mutableStateOf(HostMenuPage.MAIN) }
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -81,12 +66,9 @@ fun HostTile(
                 .fillMaxWidth()
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = {
-                        menuPage = HostMenuPage.MAIN
-                        menuExpanded = true
-                    },
+                    onLongClick = { menuExpanded = true },
                     onClickLabel = "Connect",
-                    onLongClickLabel = "Host options",
+                    onLongClickLabel = "Server Options",
                 ),
     ) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
@@ -96,20 +78,16 @@ fun HostTile(
                 // Beside the badge, not under the address: a third line made a live tile taller
                 // than the others in its grid row.
                 if (liveStatus != null) StatusMarker(liveStatus, Modifier.align(Alignment.CenterVertically))
-                // No ⋮ on every tile: long-press opens the menu (TalkBack offers it as "Host options").
+                // No ⋮ on every tile: long-press opens the menu (TalkBack offers it as "Server Options").
                 // The empty box anchors the menu at the tile's top-right corner.
                 Box(Modifier.size(1.dp)) {
                     HostMenu(
                         expanded = menuExpanded,
-                        page = menuPage,
-                        moveTargets = moveTargets,
                         onDismiss = { menuExpanded = false },
-                        onPage = { menuPage = it },
-                        onConnect = { menuExpanded = false; onClick() },
-                        onEdit = { menuExpanded = false; onEdit() },
-                        onDuplicate = { menuExpanded = false; onDuplicate() },
-                        onDelete = { menuExpanded = false; onDelete() },
-                        onMoveTo = { target -> menuExpanded = false; target.onMove() },
+                        onConnect = onClick,
+                        onEdit = onEdit,
+                        onDuplicate = onDuplicate,
+                        onDelete = onDelete,
                     )
                 }
             }
@@ -139,92 +117,28 @@ fun HostTile(
 @Composable
 private fun HostMenu(
     expanded: Boolean,
-    page: HostMenuPage,
-    moveTargets: List<HostMoveTarget>,
     onDismiss: () -> Unit,
-    onPage: (HostMenuPage) -> Unit,
     onConnect: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    onMoveTo: (HostMoveTarget) -> Unit,
 ) {
+    @Composable
+    fun item(text: String, icon: Int, color: Color = Color.Unspecified, onClick: () -> Unit) = DropdownMenuItem(
+        text = { Text(text, color = color) },
+        leadingIcon = {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = color.takeOrElse { LocalContentColor.current },
+            )
+        },
+        onClick = { onDismiss(); onClick() },
+    )
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (page != HostMenuPage.MAIN) {
-            DropdownMenuItem(
-                text = { Text("Back") },
-                leadingIcon = {
-                    Icon(
-                        painterResource(R.drawable.ic_sym_arrow_back),
-                        contentDescription = null
-                    )
-                },
-                onClick = { onPage(HostMenuPage.MAIN) },
-            )
-        }
-        if (page == HostMenuPage.GROUPS) {
-            moveTargets.forEach { target ->
-                DropdownMenuItem(
-                    text = { Text(target.name) },
-                    leadingIcon = {
-                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            target.accent?.let {
-                                Box(Modifier.size(12.dp).clip(CircleShape).background(it))
-                            }
-                        }
-                    },
-                    trailingIcon = {
-                        if (target.current) Icon(painterResource(R.drawable.ic_sym_check), contentDescription = "Current", tint = MaterialTheme.colorScheme.primary)
-                    },
-                    onClick = { onMoveTo(target) },
-                )
-            }
-        } else {
-            DropdownMenuItem(
-                text = { Text("Connect") },
-                leadingIcon = {
-                    Icon(
-                        painterResource(R.drawable.ic_sym_login),
-                        contentDescription = null
-                    )
-                },
-                onClick = onConnect,
-            )
-            DropdownMenuItem(
-                text = { Text("Edit") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
-                onClick = onEdit,
-            )
-            DropdownMenuItem(
-                text = { Text("Duplicate") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = null) },
-                onClick = onDuplicate,
-            )
-            if (moveTargets.isNotEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("Move to group") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_sym_folder), contentDescription = null) },
-                    trailingIcon = {
-                        Icon(
-                            painterResource(R.drawable.ic_sym_keyboard_arrow_right),
-                            contentDescription = null
-                        )
-                    },
-                    onClick = { onPage(HostMenuPage.GROUPS) },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(
-                        painterResource(R.drawable.ic_sym_delete),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                onClick = onDelete,
-            )
-        }
+        item("Connect", R.drawable.ic_sym_login, onClick = onConnect)
+        item("Edit", R.drawable.ic_sym_edit, onClick = onEdit)
+        item("Duplicate", R.drawable.ic_sym_content_copy, onClick = onDuplicate)
+        item("Delete", R.drawable.ic_sym_delete, MaterialTheme.colorScheme.error, onDelete)
     }
 }

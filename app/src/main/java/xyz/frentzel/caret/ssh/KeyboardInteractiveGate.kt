@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.Prompter
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.ConcurrentHashMap
+import xyz.frentzel.caret.ssh.port.Prompter
 
 /**
  * [sessionLabel] tells the user which server they are answering. Several sessions can authenticate

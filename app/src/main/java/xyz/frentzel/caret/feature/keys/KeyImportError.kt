@@ -13,7 +13,7 @@ internal fun keyImportErrorMessage(failure: Throwable): String {
         failure is KeyDecryptionFailed ->
             "Wrong Passphrase, or this Key needs one. Check it and try again."
         failure is UnsupportedKeyFormat ->
-            "That isn't a Private Key file. Pick an OpenSSH, PEM or PuTTY .ppk Key, not the .pub half."
+            "That isn't a Private Key File. Pick an OpenSSH, PEM or PuTTY .ppk Key, not the .pub half."
         else -> null
     }
     return when {

@@ -1,122 +1,81 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.feature.settings.SettingsPicker
-import xyz.frentzel.caret.core.db.entities.signatureConfirmation
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.layout.layout
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.CardDefaults
-import androidx.compose.ui.draw.clip
-import xyz.frentzel.caret.ssh.port.KeyFormats
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
 import android.content.ClipData
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.text.KeyboardOptions
-import xyz.frentzel.caret.ui.design.AlertDialog
-import xyz.frentzel.caret.ui.design.destructiveButtonColors
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.AnnotatedString
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.activity.ComponentActivity
-import xyz.frentzel.caret.core.crypto.BiometricAuthException
-import xyz.frentzel.caret.core.crypto.BiometricGate
-import xyz.frentzel.caret.core.crypto.isBiometricCancellation
-import xyz.frentzel.caret.core.crypto.CredentialVault
-import xyz.frentzel.caret.core.db.dao.CredentialDao
-import xyz.frentzel.caret.core.db.dao.HostDao
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.credentialLabel
-import xyz.frentzel.caret.core.db.entities.isSecurityKey
-import xyz.frentzel.caret.core.db.entities.isSshKey
-import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.feature.settings.SettingsSwitch
-import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
-import xyz.frentzel.caret.ssh.HardwareKeyLevel
-import xyz.frentzel.caret.ssh.HardwareKeyResult
-import xyz.frentzel.caret.ssh.generateHardwareKey
-import xyz.frentzel.caret.ssh.generateKeyPair
-import xyz.frentzel.caret.ssh.publicKeyLineOf
-import xyz.frentzel.caret.ssh.readKeyText
-import xyz.frentzel.caret.ssh.fido.ResidentKey
-import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
-import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import xyz.frentzel.caret.ui.design.EmptyState
-import xyz.frentzel.caret.ui.design.ScreenScaffold
-import xyz.frentzel.caret.ui.design.FingerprintBlock
-import xyz.frentzel.caret.ui.design.LocalReadableInset
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import xyz.frentzel.caret.R
+import xyz.frentzel.caret.core.crypto.BiometricAuthException
+import xyz.frentzel.caret.core.crypto.BiometricGate
+import xyz.frentzel.caret.core.crypto.CredentialVault
+import xyz.frentzel.caret.core.crypto.isBiometricCancellation
+import xyz.frentzel.caret.core.db.dao.CredentialDao
+import xyz.frentzel.caret.core.db.dao.HostDao
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
+import xyz.frentzel.caret.core.db.entities.credentialLabel
+import xyz.frentzel.caret.core.db.entities.isSshKey
+import xyz.frentzel.caret.core.db.entities.signatureConfirmation
+import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
+import xyz.frentzel.caret.ssh.HardwareKeyResult
+import xyz.frentzel.caret.ssh.fido.ResidentKey
+import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
+import xyz.frentzel.caret.ssh.generateHardwareKey
+import xyz.frentzel.caret.ssh.generateKeyPair
+import xyz.frentzel.caret.ssh.port.KeyFormats
+import xyz.frentzel.caret.ssh.publicKeyLineOf
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
+import xyz.frentzel.caret.ui.design.EmptyState
+import xyz.frentzel.caret.ui.design.LocalReadableInset
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 
 /**
  * The Keys destination: private keys as standalone assets, independent of any host.
@@ -140,10 +99,13 @@ fun KeysScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
 
-    val keys = credentialDao.observeAll().collectAsState(initial = emptyList()).value
-        .filter { it.isSshKey() }
+    val credentialsFlow = remember(credentialDao) { credentialDao.observeAll() }
+    val hostsFlow = remember(hostDao) { hostDao.observeAll() }
+    // Null until the database has answered, so a phone with Keys never flashes "No Keys yet".
+    val credentials by credentialsFlow.collectAsState<List<CredentialEntity>, List<CredentialEntity>?>(initial = null)
+    val keys = credentials.orEmpty().filter { it.isSshKey() }
     val hardwareLevels = rememberHardwareLevels(keys)
-    val hostsOrNull by hostDao.observeAll().collectAsState<List<HostEntity>, List<HostEntity>?>(initial = null)
+    val hostsOrNull by hostsFlow.collectAsState<List<HostEntity>, List<HostEntity>?>(initial = null)
     val hosts = hostsOrNull.orEmpty()
 
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -203,11 +165,11 @@ fun KeysScreen(
             if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
                 Box {
                     IconButton(onClick = { moreMenuOpen = true }) {
-                        Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More options")
+                        Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More Options")
                     }
                     DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Remove unused Keys") },
+                            text = { Text("Remove Unused Keys") },
                             onClick = { moreMenuOpen = false; removingUnused = true },
                         )
                     }
@@ -216,7 +178,9 @@ fun KeysScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (keys.isEmpty()) {
+            if (credentials == null) {
+                Unit
+            } else if (keys.isEmpty()) {
                 EmptyState(
                     message = "No Keys yet. Once you have one, pick it as a server's login in the server editor.",
                     actionLabel = "Generate a Key",
@@ -400,121 +364,13 @@ fun KeysScreen(
     }
 
     keys.firstOrNull { it.id == renamingId }?.let { key ->
-        var label by rememberSaveable(key.id) { mutableStateOf(key.label.orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { renamingId = null },
-            title = { Text("Rename Key") },
-            text = {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    renamingId = null
-                    scope.launch {
-                        runCatching { credentialDao.setLabel(key.id, label.ifBlank { null }) }
-                            .onFailure { message = "Couldn't rename ${credentialLabel(key)}." }
-                    }
-                }) { Text("Rename") }
-            },
-            dismissButton = { TextButton(onClick = { renamingId = null }) { Text("Cancel") } },
-        )
+        RenameKeyDialog(key, credentialDao, scope, onMessage = { message = it }, onDismiss = { renamingId = null })
     }
-
     if (removingUnused) {
-        // Fresh queries, not the observed lists - see HostDao.countHostsUsingCredential.
-        val unused by produceState<List<CredentialEntity>?>(null) {
-            val privateKeys = credentialDao.observeAll().first().filter { it.isSshKey() }
-            value = unusedKeys(privateKeys, hostDao.observeAll().first())
-        }
-        val listed = unused
-        AlertDialog(
-            onDismissRequest = { removingUnused = false },
-            title = { Text("Remove unused Keys?") },
-            text = {
-                Text(
-                    when {
-                        listed == null -> "Checking which Keys are unused…"
-                        listed.isEmpty() -> "Every Key is in use now. Nothing to remove."
-                        else -> listed.joinToString("\n") { credentialLabel(it) } +
-                            "\n\nNo server signs in with these or forwards them. Their Private Keys are deleted " +
-                            "from this device for good; Public Keys registered elsewhere stay valid."
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    colors = destructiveButtonColors(),
-                    enabled = !listed.isNullOrEmpty(),
-                    onClick = {
-                        removingUnused = false
-                        scope.launch {
-                            val removable = unusedKeys(listed.orEmpty(), hostDao.observeAll().first())
-                            val gainedUse = listed.orEmpty().size - removable.size
-                            val failures = removable.mapNotNull { key ->
-                                runCatching { deleteKey(key, credentialDao) }.exceptionOrNull()?.let { credentialLabel(key) to it }
-                            }
-                            message = listOfNotNull(
-                                "Kept $gainedUse that gained a use since you looked.".takeIf { gainedUse > 0 },
-                                failures.firstOrNull()?.let { (label, e) ->
-                                    "Couldn't delete $label: ${e.message}" +
-                                        if (failures.size > 1) " (and ${failures.size - 1} more)" else ""
-                                },
-                            ).joinToString(" ").ifEmpty { null }
-                        }
-                    },
-                ) { Text("Remove") }
-            },
-            dismissButton = { TextButton(onClick = { removingUnused = false }) { Text("Cancel") } },
-        )
+        RemoveUnusedKeysDialog(credentialDao, hostDao, scope, onMessage = { message = it }, onDismiss = { removingUnused = false })
     }
-
     keys.firstOrNull { it.id == deletingId }?.let { key ->
-        // A fresh query, not the observed list - see HostDao.countHostsUsingCredential.
-        val forwardedBy by produceState<List<HostEntity>?>(null, key.id) {
-            value = hostsForwardingKey(key.id, hostDao.observeAll().first())
-        }
-        AlertDialog(
-            onDismissRequest = { deletingId = null },
-            title = { Text("Delete Key?") },
-            text = {
-                Text(
-                    listOfNotNull(
-                        "Removes \"${credentialLabel(key)}\" from this device. Public Keys you've already registered elsewhere stay valid.",
-                        forwardedBy?.let(::keyDeleteForwardingWarning),
-                    ).joinToString("\n\n"),
-                )
-            },
-            confirmButton = {
-                TextButton(colors = destructiveButtonColors(), enabled = forwardedBy != null, onClick = {
-                    deletingId = null
-                    scope.launch {
-                        // Re-checked against the database, not the observed host list: that list
-                        // starts empty, so a tap in the first frames after this screen is composed
-                        // would otherwise pass the block and hit the RESTRICT foreign key.
-                        val inUse = hostDao.countHostsUsingCredential(key.id)
-                        if (inUse > 0) {
-                            message = keyDeleteBlockReason(
-                                credentialLabel(key),
-                                hosts.filter { it.credentialId == key.id },
-                            ) ?: keyDeleteBlockReason(credentialLabel(key), inUse)
-                            return@launch
-                        }
-                        runCatching { deleteKey(key, credentialDao) }.onFailure {
-                            // Not named as an in-use failure: the check above already ruled that
-                            // out, so whatever is left is something this code does not know.
-                            message = "Couldn't delete ${credentialLabel(key)}: ${it.message ?: "unknown error"}"
-                        }
-                    }
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deletingId = null }) { Text("Cancel") } },
-        )
+        DeleteKeyDialog(key, credentialDao, hostDao, scope, onMessage = { message = it }, onDismiss = { deletingId = null })
     }
 }
 
@@ -542,289 +398,6 @@ private suspend fun setSignatureConfirmation(
     }
     return runCatching { credentialDao.setSignatureConfirmation(key.id, picked) }
         .exceptionOrNull()?.let { "Couldn't change ${credentialLabel(key)}." }
-}
-
-@Composable
-private fun KeyCard(
-    key: CredentialEntity,
-    usage: String,
-    hardwareLevels: Map<String, HardwareKeyLevel?>,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onSignatureConfirmation: (SignatureConfirmation) -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val fingerprint = remember(key.publicKeyText) { key.publicKeyText?.let(SshPublicKey::fromLine)?.sha256Fingerprint }
-    val name = credentialLabel(key)
-    val description = keyDescription(key, hardwareLevels = hardwareLevels)
-    var menuOpen by remember { mutableStateOf(false) }
-    Card(
-        shape = MaterialTheme.shapes.large,
-        // Explicit content colour: bg_1 is also surfaceVariant, so the default would be dim_0.
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KeyBadge()
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        // A CA-signed key is accepted wherever that CA is trusted, not just by the
-                        // hosts counted here, so the count alone understates its reach.
-                        keySubtitle(listOf(description, usage).filter { it.isNotEmpty() }.joinToString(" · ")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            painterResource(R.drawable.ic_sym_more_vert),
-                            contentDescription = "More for $name",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Rename") },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
-                            onClick = { menuOpen = false; onRename() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_sym_delete),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = { menuOpen = false; onDelete() },
-                        )
-                    }
-                }
-            }
-            if (fingerprint != null) {
-                FingerprintBlock(fingerprint = fingerprint, modifier = Modifier.padding(end = 12.dp))
-            }
-            // A security key asks for its own touch on every signature.
-            if (!key.isSecurityKey()) {
-                // Explained once, under the list, instead of on every card.
-                SettingsPicker(
-                    title = "Confirm Signatures",
-                    options = SignatureConfirmation.entries,
-                    selected = key.signatureConfirmation,
-                    labelOf = { it.label },
-                    onSelect = onSignatureConfirmation,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-            }
-            // Pulled up by 12dp: the switch row and the buttons each carry their own 48dp touch
-            // height, so the card's spacing on top of both left a visible hole between them.
-            Row(Modifier.pullUp(12.dp)) {
-                TextButton(
-                    onClick = onCopy,
-                    enabled = key.publicKeyText != null,
-                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.semantics { contentDescription = "Copy Public Key of $name" },
-                ) {
-                    Icon(painterResource(R.drawable.ic_sym_content_copy), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Copy Public Key")
-                }
-                TextButton(
-                    onClick = onShare,
-                    enabled = key.publicKeyText != null,
-                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.semantics { contentDescription = "Share Public Key of $name" },
-                ) {
-                    Icon(painterResource(R.drawable.ic_sym_share), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Share")
-                }
-            }
-        }
-    }
-}
-
-/** A key's mark, the same rounded square as a server's badge, with a key in the primary colour. */
-@Composable
-private fun KeyBadge() {
-    val primary = MaterialTheme.colorScheme.primary
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(primary.copy(alpha = 0.18f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_sym_vpn_key), contentDescription = null, tint = primary, modifier = Modifier.size(22.dp))
-    }
-}
-
-/**
- * Shared shell for generate and import. [onConfirm] returns the failure, or `null` on success,
- * and the dialog closes only on success.
- */
-@Composable
-private fun AddKeyDialog(
-    title: String,
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: suspend (
-        label: String?,
-        privateKey: String,
-        passphrase: String?,
-        algorithm: GeneratedKeyAlgorithm,
-        requireBiometric: Boolean,
-        secureHardware: Boolean,
-    ) -> Throwable?,
-    algorithms: List<GeneratedKeyAlgorithm> = emptyList(),
-    importing: Boolean = false,
-) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var privateKey by remember { mutableStateOf("") }
-    var pickError by remember { mutableStateOf<String?>(null) }
-    val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    runCatching { readKeyText(context.contentResolver, uri) }
-                        .onSuccess { privateKey = it; pickError = null }
-                        .onFailure { pickError = it.message }
-                }
-            }
-        }
-    var label by rememberSaveable { mutableStateOf("") }
-    var passphrase by remember { mutableStateOf("") }
-    var algorithm by rememberSaveable { mutableStateOf(GeneratedKeyAlgorithm.ECDSA_P256) }
-    var secureHardware by rememberSaveable { mutableStateOf(true) }
-    var requireBiometric by rememberSaveable { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val ecdsaPicked = algorithms.isNotEmpty() && algorithm == GeneratedKeyAlgorithm.ECDSA_P256
-    val hardwareOn = ecdsaPicked && secureHardware
-
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Three short options: a segmented row, not a column of radios (CLAUDE.md).
-                if (algorithms.isNotEmpty()) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        algorithms.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = algorithm == option,
-                                onClick = {
-                                    algorithm = option
-                                    if (option == GeneratedKeyAlgorithm.ECDSA_P256) secureHardware = true
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index, algorithms.size),
-                                icon = {},
-                            ) { Text(option.label) }
-                        }
-                    }
-                }
-                if (importing) {
-                    Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Pick Key file") }
-                    Text(
-                        KEY_FILE_FORMATS,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = privateKey,
-                        onValueChange = { privateKey = it; pickError = null },
-                        label = { Text("Or paste Private Key") },
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = passphrase,
-                        onValueChange = { passphrase = it },
-                        label = { Text("Passphrase (if encrypted)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentType = ContentType.Password },
-                    )
-                }
-                if (ecdsaPicked) {
-                    SettingsSwitch(
-                        title = "Keep in Secure Hardware",
-                        description = if (secureHardware) "Can't be exported or moved to another phone." else null,
-                        checked = secureHardware,
-                        onCheckedChange = { secureHardware = it },
-                    )
-                }
-                if (!hardwareOn) {
-                    SettingsSwitch(
-                        title = "Require Biometric Unlock",
-                        description = "Ask for a fingerprint before this Key is used.",
-                        checked = requireBiometric,
-                        onCheckedChange = { requireBiometric = it },
-                    )
-                }
-                (error ?: pickError)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = (!importing || privateKey.isNotBlank()) && !busy,
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        val failure = onConfirm(
-                            label.ifBlank { null },
-                            privateKey,
-                            passphrase.ifBlank { null },
-                            algorithm,
-                            requireBiometric,
-                            hardwareOn,
-                        )
-                        busy = false
-                        if (failure == null) onDismiss() else error = if (importing) keyImportErrorMessage(failure) else failure.message ?: "Could not store the Key"
-                    }
-                },
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-/** Draws this [amount] higher and takes that much less height, so what follows moves up too. */
-private fun Modifier.pullUp(amount: Dp) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val shift = amount.roundToPx()
-    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
 }
 
 /** The import hint, the same in Keys and the server editor. */

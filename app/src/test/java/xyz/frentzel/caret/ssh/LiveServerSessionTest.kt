@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ssh
 
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import xyz.frentzel.caret.testing.EachBackend
+import java.security.Signature
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +19,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
@@ -27,9 +30,6 @@ import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.newEcKeyPair
 import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
-import java.security.Signature
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
 
 /** One interactive [SshConnection] (PTY, shell, emulator, agent) against a real SSH server. */
 @RunWith(Parameterized::class)

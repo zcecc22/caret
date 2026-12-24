@@ -4,11 +4,11 @@ import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 import xyz.frentzel.caret.ssh.port.SshTunnel
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
-import xyz.frentzel.caret.ssh.port.HostKeyCheck
 
 /** In dial order, farthest from the target first. A bastion authenticates like any other host. */
 data class ProxyHop(
@@ -170,7 +170,7 @@ suspend fun resolveProxyChain(target: HostEntity, hostDao: HostDao): List<HostEn
     while (true) {
         val jumpId = current.proxyJumpHostId ?: break
         check(visited.add(jumpId)) {
-            "Proxy jump chain for ${target.label ?: target.hostname} has a cycle - it loops back to a host already earlier in the chain."
+            "Proxy jump chain for ${target.label ?: target.hostname} has a cycle: it loops back to a server already earlier in the chain."
         }
         val jumpHost =
             hostDao.getById(jumpId)

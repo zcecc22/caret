@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?><!--
     allowBackup="false" (AndroidManifest.xml) already blocks cloud backup entirely, but it does
     NOT cover device-to-device transfer (Android 12+ "Copy your data" / D2D restore), which is
-    governed separately by the <device-transfer> block below. Room's caret.db is where every
+    governed separately by the <device-transfer> block below. caret.db is where every
     CredentialEntity row lives (see core/db/entities/CredentialEntity.kt) - the AES-GCM
     ciphertext plus the alias naming which Android Keystore key sealed it. The key itself never
     leaves the Keystore (hardware-backed, per-device) so the ciphertext alone is unusable on
-    another device, but excluding the database matters anyway: hosts and groups carry little
+    another device, but excluding the database matters anyway: saved servers carry little
     value without their credentials.
 
-    Room opens in WAL journal mode by default, so caret.db is never alone - confirmed on
+    The database runs in WAL journal mode, so caret.db is never alone - confirmed on
     device (`run-as ... ls -la databases/`) that caret.db-shm and caret.db-wal sit beside
     it in the same databases/ directory from the moment the DB is first opened. Recent writes -
     including a newly-sealed CredentialEntity row not yet checkpointed back into the main file -

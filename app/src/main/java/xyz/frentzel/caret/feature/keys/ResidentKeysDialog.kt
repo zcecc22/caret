@@ -3,12 +3,11 @@ package xyz.frentzel.caret.feature.keys
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import xyz.frentzel.caret.ssh.fido.ResidentKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyFailed
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefusal
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
+import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.MachineText
 
 /** The key type and base64 blob of a public key line: the same key, whatever its comment. */
@@ -91,7 +91,7 @@ internal fun ResidentKeysDialog(
                     }
                 }
                 Text(
-                    "Caret saves the Key handle, not a secret: the Key still needs the Security Key to sign.",
+                    "Caret saves the Key Handle, not a Secret: the Key still needs the Security Key to sign.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

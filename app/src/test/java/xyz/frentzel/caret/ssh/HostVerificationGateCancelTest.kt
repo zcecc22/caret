@@ -1,11 +1,11 @@
 package xyz.frentzel.caret.ssh
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 
 class HostVerificationGateCancelTest {
     private fun ask(gate: HostVerificationGate, token: Any, sessionId: Long): CompletableFuture<Boolean> =

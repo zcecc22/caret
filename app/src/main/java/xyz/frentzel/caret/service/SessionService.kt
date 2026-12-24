@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.service
 
-import xyz.frentzel.caret.appContainer
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,20 +7,21 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import xyz.frentzel.caret.MainActivity
-import xyz.frentzel.caret.R
-import xyz.frentzel.caret.ssh.SessionManager
-import xyz.frentzel.caret.ssh.SessionStatus
-import xyz.frentzel.caret.ssh.SessionSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import android.os.Build
+import xyz.frentzel.caret.MainActivity
+import xyz.frentzel.caret.R
+import xyz.frentzel.caret.appContainer
+import xyz.frentzel.caret.ssh.SessionManager
+import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.SessionSummary
 
 private const val CHANNEL_ID = "sessions"
 private const val NOTIFICATION_ID = 1
@@ -136,8 +136,8 @@ class SessionService : Service() {
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel =
-            NotificationChannel(CHANNEL_ID, "SSH sessions", NotificationManager.IMPORTANCE_LOW)
-        channel.description = "Shows the state of SSH sessions running in the background."
+            NotificationChannel(CHANNEL_ID, "SSH Sessions", NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Shows the state of SSH Sessions running in the background."
         manager.createNotificationChannel(channel)
     }
 }
@@ -149,20 +149,20 @@ internal data class NotificationSession(
 
 
 internal fun notificationTitle(sessions: List<NotificationSession>): String {
-    if (sessions.isEmpty()) return "No sessions"
+    if (sessions.isEmpty()) return "No Sessions"
     val total = sessions.size
     val connected = sessions.count { it.status == SessionStatus.CONNECTED }
     return when {
         connected == total ->
-            if (total == 1) "1 session active" else "$total sessions active"
-        connected > 0 -> "$connected of $total sessions active"
+            if (total == 1) "1 Session active" else "$total Sessions active"
+        connected > 0 -> "$connected of $total Sessions active"
         sessions.any { it.status == SessionStatus.RECONNECTING } ->
-            if (total == 1) "Reconnecting…" else "Reconnecting $total sessions…"
+            if (total == 1) "Reconnecting…" else "Reconnecting $total Sessions…"
         sessions.any { it.status == SessionStatus.CONNECTING } ->
-            if (total == 1) "Connecting…" else "Connecting $total sessions…"
+            if (total == 1) "Connecting…" else "Connecting $total Sessions…"
         sessions.all { it.status == SessionStatus.FAILED } ->
-            if (total == 1) "Connection failed" else "$total sessions failed"
-        else -> if (total == 1) "Session disconnected" else "$total sessions disconnected"
+            if (total == 1) "Connection failed" else "$total Sessions failed"
+        else -> if (total == 1) "Session disconnected" else "$total Sessions disconnected"
     }
 }
 

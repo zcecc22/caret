@@ -1,23 +1,23 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import android.content.Context
 import androidx.annotation.VisibleForTesting
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import xyz.frentzel.caret.ssh.port.SshBackend
-import xyz.frentzel.caret.ssh.port.SshClient
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.ssh.port.SshClient
 
 /** A command emitting 100 MB must not be buffered whole. */
 internal const val CAPTURE_STREAM_CAP_BYTES = 256 * 1024

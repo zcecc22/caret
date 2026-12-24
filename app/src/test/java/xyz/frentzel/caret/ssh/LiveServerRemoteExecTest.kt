@@ -1,8 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import xyz.frentzel.caret.testing.EachBackend
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,12 +10,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.SilentServer
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.waitFor
-import java.io.File
 
 /**
  * [RemoteExec] and [KeyEnrolment] against a real server whose `exec` runs `/bin/sh` in a scratch

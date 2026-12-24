@@ -1,11 +1,11 @@
 package xyz.frentzel.caret.ssh.sshj
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import com.hierynomus.sshj.common.KeyDecryptionFailedException
 import com.hierynomus.sshj.userauth.fido.SecurityKeyPrivateKey
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.userauth.password.PasswordUtils
 import xyz.frentzel.caret.ssh.fido.SkKey
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.port.DecodedKey
 import xyz.frentzel.caret.ssh.port.KeyDecryptionFailed
 import xyz.frentzel.caret.ssh.port.KeyFormats

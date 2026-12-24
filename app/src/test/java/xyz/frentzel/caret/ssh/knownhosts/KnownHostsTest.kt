@@ -1,5 +1,9 @@
 package xyz.frentzel.caret.ssh.knownhosts
 
+import java.io.File
+import java.nio.file.Files
+import java.security.KeyPairGenerator
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -8,10 +12,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import xyz.frentzel.caret.core.crypto.CryptoProviders
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.io.File
-import java.nio.file.Files
-import java.security.KeyPairGenerator
-import java.util.concurrent.TimeUnit
 
 class KnownHostsTest {
     private fun key(): SshPublicKey {

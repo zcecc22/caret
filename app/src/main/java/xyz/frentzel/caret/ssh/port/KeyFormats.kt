@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ssh.port
 
+import java.security.PrivateKey
 import xyz.frentzel.caret.ssh.fido.SkKey
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.security.PrivateKey
 
 /** A private key file, decoded. */
 sealed interface DecodedKey {

@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import java.security.PublicKey
 import net.schmizz.sshj.common.Buffer
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.security.PublicKey
 
 /**
  * A key sshj produced (a host key, a decoded private key's public half), as Caret's own

@@ -4,12 +4,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.ui.design.Selenized
 
 /**
- * Sample servers, groups and keys for the review screenshots. The keys are public halves only,
+ * Sample servers and keys for the review screenshots. The keys are public halves only,
  * made for these pictures; nothing here is a secret or belongs to a real machine.
  */
 internal object SampleData {
@@ -25,17 +24,13 @@ internal object SampleData {
     /** The SHA256 fingerprint shown for [ECDSA]. */
     const val ECDSA_FINGERPRINT = "SHA256:dzc1rsxWilzIrrxrgHGzWUmqNry/leZZMpXYmxd4PmU"
 
-    val work = GroupEntity(id = 1, name = "Work", color = Selenized.blue.toArgb())
-    val homeLab = GroupEntity(id = 2, name = "Home lab", color = Selenized.orange.toArgb())
-    val groups = listOf(work, homeLab)
-
     val hosts = listOf(
-        host(1, "Production", "prod.example.com", "deploy", work),
-        host(2, "Staging", "staging.example.com", "deploy", work, port = 2222),
-        host(3, "CI runner", "ci-01.example.com", "build", work, color = Selenized.violet),
-        host(4, "NAS", "nas.local", "admin", homeLab),
-        host(5, "Raspberry Pi", "pi.local", "pi", homeLab, color = Selenized.magenta),
-        host(6, null, "router.lan", "root", homeLab),
+        host(1, "Production", "prod.example.com", "deploy", color = Selenized.blue),
+        host(2, "Staging", "staging.example.com", "deploy", port = 2222, color = Selenized.blue),
+        host(3, "CI runner", "ci-01.example.com", "build", color = Selenized.violet),
+        host(4, "NAS", "nas.local", "admin", color = Selenized.orange),
+        host(5, "Raspberry Pi", "pi.local", "pi", color = Selenized.magenta),
+        host(6, null, "router.lan", "root"),
         host(7, "VPS", "203.0.113.7", "root"),
     )
 
@@ -44,12 +39,11 @@ internal object SampleData {
         label: String?,
         hostname: String,
         user: String,
-        group: GroupEntity? = null,
         port: Int = 22,
         color: Color? = null,
     ) = HostEntity(
         id = id, label = label, hostname = hostname, port = port, username = user, credentialId = 1,
-        lastConnectedAt = null, createdAt = 0, groupId = group?.id, color = color?.toArgb(),
+        lastConnectedAt = null, createdAt = 0, color = color?.toArgb(),
     )
 
     fun key(id: Long, label: String, publicKey: String) = CredentialEntity(

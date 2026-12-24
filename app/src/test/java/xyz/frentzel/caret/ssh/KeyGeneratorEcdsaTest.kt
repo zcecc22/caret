@@ -1,13 +1,13 @@
 package xyz.frentzel.caret.ssh
 
-import net.schmizz.sshj.SSHClient
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
+import net.schmizz.sshj.SSHClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 /**
  * Pure logic, no device dependency. Generated on the fly - never a checked-in fixture.

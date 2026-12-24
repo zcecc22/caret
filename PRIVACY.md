@@ -1,6 +1,6 @@
 # Privacy Policy for Caret
 
-**Last updated:** 22 December 2026
+**Last updated:** 24 December 2026
 
 Caret ("the app") is an SSH client for Android. This policy explains what data the app handles
 and, just as importantly, what it does not.
@@ -16,13 +16,15 @@ settings) stays on your device, and credentials are encrypted at rest.
 Everything below is stored **locally on your device only**, in a local database, the app's
 preferences and the Android Keystore. None of it is sent to the developer or any third party.
 
-- **Host details** you add: hostname, port, username, label, group, colour, ProxyJump and agent
+- **Host details** you add: hostname, port, username, label, colour, ProxyJump and agent
   forwarding settings.
 - **Credentials** (passwords and private keys) you choose to save, encrypted with Android's
   hardware-backed Keystore. Access can be gated behind biometric authentication.
 - **Trusted host keys**, so a changed server key can be detected.
 - **App preferences**, such as the terminal font and bell settings.
 - **The last-connected time per server**, used for the Recent row on the server list.
+- **Session logs**, only when you start one: the session's output, written as plain text to a file
+  you pick. It can hold anything the server printed, and it stays there when Caret is uninstalled.
 
 ## Data the app transmits
 
@@ -36,6 +38,8 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 ## Permissions
 
 - **Internet / local network access**: to establish SSH connections to hosts you configure.
+- **Network state**: to check open connections when the phone changes network, and to wait for one
+  before reconnecting.
 - **Foreground service**: to keep SSH sessions running while the app is in the background.
 - **Notifications**: to show session status and terminal bell alerts.
 - **Vibrate**: for the terminal bell.
@@ -48,8 +52,8 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 
 ## Data deletion
 
-All data lives only on your device, so uninstalling the app (or deleting individual hosts and
-credentials within it) permanently removes it.
+All data lives only on your device. Uninstalling the app (or deleting individual hosts and
+credentials within it) permanently removes it, except session logs, which you delete yourself.
 
 ## Children's privacy
 

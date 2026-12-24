@@ -5,16 +5,16 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
+import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.rules.ExternalResource
 import xyz.frentzel.caret.core.prefs.FakeSharedPreferences
 import xyz.frentzel.caret.service.SessionAlerts
-import java.io.File
 
 /**
  * Just enough of [Context] for the session code: a working prefs store, a [filesDir] for

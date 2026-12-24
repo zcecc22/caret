@@ -1,7 +1,13 @@
 package xyz.frentzel.caret.feature.home
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -9,80 +15,42 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import xyz.frentzel.caret.feature.session.sessionDisplayName
-import xyz.frentzel.caret.ui.design.GroupedRow
-import xyz.frentzel.caret.ui.design.GroupedSection
-import xyz.frentzel.caret.ui.design.LargeTitleBar
-import xyz.frentzel.caret.ui.design.PillSearchField
-import xyz.frentzel.caret.ui.design.PillShape
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import xyz.frentzel.caret.ui.design.AlertDialog
-import xyz.frentzel.caret.ui.design.destructiveButtonColors
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import xyz.frentzel.caret.ui.design.GroupDialog
-import xyz.frentzel.caret.core.db.entities.GroupEntity
+import xyz.frentzel.caret.R
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.rememberPrefState
 import xyz.frentzel.caret.feature.host.hostDeleteBlockReason
+import xyz.frentzel.caret.feature.session.sessionDisplayName
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SessionSummary
-import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
-import xyz.frentzel.caret.ui.design.ColorSwatch
+import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.EmptyState
-import xyz.frentzel.caret.ui.design.GroupHeader
+import xyz.frentzel.caret.ui.design.GroupedSection
 import xyz.frentzel.caret.ui.design.HostTile
-import xyz.frentzel.caret.ui.design.HostMoveTarget
+import xyz.frentzel.caret.ui.design.LargeTitleBar
 import xyz.frentzel.caret.ui.design.LiveSessionCard
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.MachineText
-import kotlinx.coroutines.launch
+import xyz.frentzel.caret.ui.design.PillShape
+import xyz.frentzel.caret.ui.design.destructiveButtonColors
 
 
 private val ScreenMargin = 16.dp
@@ -96,9 +64,8 @@ private val TileGap = 12.dp
 
 /**
  * The app's start screen and the root of its navigation: open sessions as live cards, recents,
- * then saved servers as tiles, alphabetical inside each group (groups alphabetical too, servers
- * without a group last). No search and no sort: the order is always the same, so a server is
- * always where it was.
+ * then saved servers as tiles, always alphabetical. No groups, search or sort: the order is always
+ * the same, so a server is always where it was.
  *
  * One lazy grid and nothing wrapping it, so the large title collapses as it scrolls.
  *
@@ -106,12 +73,13 @@ private val TileGap = 12.dp
  * pre-check that names dependent hosts runs before the dialog, so a blocked delete shows its reason
  * rather than a Delete button; `MainActivity` checks again against the database.
  *
- * [recents] is recently connected saved hosts.
+ * [recents] is recently connected saved hosts. [hosts] is null until the database has answered, so
+ * a phone with servers never flashes "No servers yet".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    hosts: List<HostEntity>,
+    hosts: List<HostEntity>?,
     recents: List<HostEntity>,
     modifier: Modifier = Modifier,
     liveSessions: List<SessionSummary> = emptyList(),
@@ -125,18 +93,11 @@ fun HomeScreen(
     onEditHost: (HostEntity) -> Unit,
     onDeleteHost: (HostEntity) -> Unit,
     onDuplicateHost: (HostEntity) -> Unit = {},
-    groups: List<GroupEntity> = emptyList(),
-    onUpdateGroup: (GroupEntity) -> Unit = {},
-    onDeleteGroup: (GroupEntity) -> Unit = {},
-    onMoveToGroup: (HostEntity, groupId: Long?) -> Unit = { _, _ -> },
 ) {
     var hostPendingDelete by remember { mutableStateOf<HostEntity?>(null) }
-    var groupBeingEdited by remember { mutableStateOf<GroupEntity?>(null) }
-    var groupPendingDelete by remember { mutableStateOf<GroupEntity?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val sections = buildSections(hosts, groups)
-    val groupIds = sections.mapNotNull { it.group?.id }
+    val servers = remember(hosts) { hosts.orEmpty().alphabetical() }
     val fullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
     Scaffold(
@@ -150,7 +111,7 @@ fun HomeScreen(
                 scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = onAddHost) {
-                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add server")
+                        Icon(painterResource(R.drawable.ic_sym_add), contentDescription = "Add Server")
                     }
                     IconButton(onClick = onOpenKeys) {
                         Icon(painterResource(R.drawable.ic_sym_vpn_key), contentDescription = "Keys")
@@ -182,7 +143,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = SectionGap),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SectionLabel("Open sessions")
+                        SectionLabel("Open Sessions")
                         // Bleeds to the screen's edges, the margin moved into its content
                         // padding: a card scrolled off-screen goes under the edge, not cut at the
                         // margin.
@@ -203,7 +164,7 @@ fun HomeScreen(
                         ) {
                             items(liveSessions, key = { it.id }) { session ->
                                 LiveSessionCard(
-                                    name = sessionDisplayName(session.hostId, session.label, hosts),
+                                    name = sessionDisplayName(session.hostId, session.label, servers),
                                     summary = session,
                                     onOpen = { onOpenSession(session.id) },
                                     onReconnect = { onReconnectSession(session.id) },
@@ -246,79 +207,46 @@ fun HomeScreen(
                 }
             }
 
-            if (hosts.isEmpty()) {
+            if (hosts?.isEmpty() == true) {
                 item(key = "empty", span = fullSpan) {
                     EmptyState(
                         message = "No servers yet.",
-                        actionLabel = "Add server",
+                        actionLabel = "Add Server",
                         onAction = onAddHost,
                         modifier = Modifier.padding(top = SectionGap),
                     )
                 }
             }
 
-            sections.forEachIndexed { sectionIndex, section ->
-                val group = section.group
-                if (group != null) {
-                    item(key = "group-${group.id}", span = fullSpan) {
-                        GroupHeader(
-                            name = group.name,
-                            accent = Color(group.color),
-                            count = section.hosts.size,
-                            collapsed = group.collapsed,
-                            onToggle = { onUpdateGroup(group.copy(collapsed = !group.collapsed)) },
-                            onEdit = { groupBeingEdited = group },
-                            onDelete = { groupPendingDelete = group },
-                            modifier = Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp),
-                        )
-                    }
-                } else if (groupIds.isNotEmpty() || sectionIndex == 0) {
-                    // Without a header of its own the block reads as more rows of the group above it.
-                    item(key = "ungrouped", span = fullSpan) {
-                        val top = Modifier.padding(top = if (sectionIndex == 0) SectionGap else 8.dp)
-                        if (groupIds.isEmpty()) {
-                            SectionLabel("Servers", top)
-                        } else {
-                            UngroupedHeader(count = section.hosts.size, modifier = top)
-                        }
-                    }
+            if (servers.isNotEmpty()) {
+                // Alone, it would only repeat the title.
+                if (liveSessions.isNotEmpty() || recents.isNotEmpty()) {
+                    item(key = "servers", span = fullSpan) { SectionLabel("Servers", Modifier.padding(top = SectionGap)) }
                 }
-                if (group == null || !group.collapsed) {
-                    items(section.hosts, key = { host -> "host-${host.id}" }) { host ->
-                        val session = liveSessions.firstOrNull { it.hostId == host.id }
-                        HostTile(
-                            displayName = host.label ?: host.hostname,
-                            identity = "${host.username}@${host.hostname}" +
-                                    if (host.port == 22) "" else ":${host.port}",
-                            // A CLOSED or FAILED session is not a state of the host: its card above
-                            // has the error and Reconnect.
-                            liveStatus = session?.status?.takeIf { it in TRANSITIONAL_OR_LIVE },
-                            onClick = {
-                                if (session != null) onOpenSession(session.id) else onConnectSaved(host)
-                            },
-                            onEdit = { onEditHost(host) },
-                            onDuplicate = { onDuplicateHost(host) },
-                            accent = (host.color ?: group?.color)?.let { Color(it) },
-                            onDelete = { hostPendingDelete = host },
-                            moveTargets = if (groups.isEmpty()) emptyList() else {
-                                (listOf(null) + groups).map { target ->
-                                    HostMoveTarget(
-                                        name = target?.name ?: "No group",
-                                        accent = target?.let { Color(it.color) },
-                                        current = host.groupId == target?.id,
-                                        onMove = { if (host.groupId != target?.id) onMoveToGroup(host, target?.id) },
-                                    )
-                                }
-                            },
-                        )
-                    }
+                items(servers, key = { host -> "host-${host.id}" }) { host ->
+                    val session = liveSessions.firstOrNull { it.hostId == host.id }
+                    HostTile(
+                        displayName = host.label ?: host.hostname,
+                        identity = "${host.username}@${host.hostname}" +
+                            if (host.port == 22) "" else ":${host.port}",
+                        // A CLOSED or FAILED session is not a state of the host: its card above
+                        // has the error and Reconnect.
+                        liveStatus = session?.status?.takeIf { it in TRANSITIONAL_OR_LIVE },
+                        onClick = {
+                            if (session != null) onOpenSession(session.id) else onConnectSaved(host)
+                        },
+                        onEdit = { onEditHost(host) },
+                        onDuplicate = { onDuplicateHost(host) },
+                        accent = host.color?.let { Color(it) },
+                        onDelete = { hostPendingDelete = host },
+                    )
                 }
             }
         }
     }
 
     hostPendingDelete?.let { host ->
-        val blockReason = hostDeleteBlockReason(host, hosts.filter { it.proxyJumpHostId == host.id })
+        val blockReason = hostDeleteBlockReason(host, servers.filter { it.proxyJumpHostId == host.id })
         if (blockReason != null) {
             AlertDialog(
                 onDismissRequest = { hostPendingDelete = null },
@@ -349,55 +277,11 @@ fun HomeScreen(
             },
         )
     }
-
-    groupBeingEdited?.let { group ->
-        GroupDialog(
-            title = "Edit group",
-            confirmLabel = "Save",
-            initialName = group.name,
-            initialColor = group.color,
-            onConfirm = { name, color ->
-                onUpdateGroup(group.copy(name = name, color = color))
-                groupBeingEdited = null
-            },
-            onDismiss = { groupBeingEdited = null },
-        )
-    }
-
-    groupPendingDelete?.let { group ->
-        AlertDialog(
-            onDismissRequest = { groupPendingDelete = null },
-            title = { Text("Delete group?") },
-            text = { Text("Removes \"${group.name}\". Its servers are kept and become ungrouped.") },
-            confirmButton = {
-                TextButton(colors = destructiveButtonColors(), onClick = {
-                    onDeleteGroup(group)
-                    groupPendingDelete = null
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { groupPendingDelete = null }) { Text("Cancel") } },
-        )
-    }
 }
 
 /** Live or transitioning - the only states a [HostTile] shows a marker for. */
 private val TRANSITIONAL_OR_LIVE =
     setOf(SessionStatus.CONNECTED, SessionStatus.CONNECTING, SessionStatus.RECONNECTING)
-
-
-/** Shaped like a group header, with a hollow dot: it is the group of servers in no group. */
-@Composable
-private fun UngroupedHeader(count: Int, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(12.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
-        Text("Ungrouped", style = MaterialTheme.typography.titleSmall)
-        Text("($count)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
 
 /** A small capitalised label over a block of Home, aligned with the tiles' edge. */
 @Composable
@@ -406,7 +290,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        // 16dp, like the group headers and GroupedSection labels below it.
+        // 16dp, like GroupedSection's labels.
         modifier = modifier.padding(start = 16.dp),
     )
 }

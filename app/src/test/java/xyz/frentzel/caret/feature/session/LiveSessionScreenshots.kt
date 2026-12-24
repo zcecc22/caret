@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.feature.session
 
-import xyz.frentzel.caret.testing.saveDialog
-import xyz.frentzel.caret.ui.design.CaretTheme
+import android.app.Application
 import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -12,9 +12,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
-import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
-import android.app.Application
-import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -29,6 +26,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.ConnectionSpec
 import xyz.frentzel.caret.ssh.EmptyHostDao
@@ -44,9 +42,11 @@ import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.saveDialog
 import xyz.frentzel.caret.testing.screenshot
 import xyz.frentzel.caret.testing.testBackend
 import xyz.frentzel.caret.testing.waitFor
+import xyz.frentzel.caret.ui.design.CaretTheme
 
 /**
  * The real terminal screen over real SSH sessions to the test server, for design review and the
@@ -111,9 +111,9 @@ class LiveSessionScreenshots {
         trust.close()
     }
 
-    // Coloured as Home shows them (SampleData): Production by its group, the Pi by its own colour.
+    // Coloured as Home shows them (SampleData).
     private val hosts = listOf(
-        host(1, "Production").copy(groupId = SampleData.work.id),
+        host(1, "Production").copy(color = SampleData.hosts.first { it.id == 1L }.color),
         host(2, "Raspberry Pi").copy(color = SampleData.hosts.first { it.id == 5L }.color),
     )
 
@@ -145,7 +145,7 @@ class LiveSessionScreenshots {
 
     private fun shot(name: String, prod: Long, beforeCapture: () -> Unit) =
         compose.screenshot(name, beforeCapture = beforeCapture) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
         }
 
     @Test
@@ -185,7 +185,7 @@ class LiveSessionScreenshots {
                 hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
             }
             CompositionLocalProvider(LocalConfiguration provides attached) {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
             }
         }
     }
@@ -201,13 +201,13 @@ class LiveSessionScreenshots {
         compose.screenshot("terminal-failed", beforeCapture = {
             waitFor(message = "the session never failed") { status(id) == SessionStatus.FAILED }
         }) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = id)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = id)
         }
     }
 
     /** Opens the session sheet from the pill in the key row. */
     private fun openSheet() {
-        compose.onNodeWithContentDescription("Production, live, 2 sessions").performClick()
+        compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()
         compose.waitForIdle()
     }
 
@@ -223,7 +223,7 @@ class LiveSessionScreenshots {
         val prod = twoSessions()
         compose.setContent {
             CaretTheme {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, groups = SampleData.groups, initialSessionId = prod)
+                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
             }
         }
         print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")

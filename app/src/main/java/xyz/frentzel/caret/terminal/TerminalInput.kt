@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -30,7 +31,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.termux.terminal.KeyHandler
-import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /**
  * Non-empty so backspace is observable at all: a delete on an already-empty field produces no
@@ -183,7 +183,7 @@ fun ctrlCode(char: Char): Char? {
  *
  * [KeyHandler.getCode] covers nav/function/edit/numpad keys with any modifier combination. It does
  * not cover Ctrl+<letter> or Alt+<char> chords: that logic lives only in upstream Termux's
- * un-vendored `TerminalView`, so those are ported by hand below.
+ * `TerminalView`, which Caret doesn't use, so those are ported by hand below.
  */
 fun hardwareKeyCode(event: ComposeKeyEvent, cursorApp: Boolean, keypadApp: Boolean): String? {
     if (event.type != KeyEventType.KeyDown) return null

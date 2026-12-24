@@ -1,21 +1,21 @@
 package xyz.frentzel.caret.ssh.sshj
 
 import com.hierynomus.sshj.key.KeyAlgorithms
+import java.io.ByteArrayOutputStream
+import java.security.PrivateKey
+import java.security.PublicKey
 import net.schmizz.sshj.Config
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.Factory
 import net.schmizz.sshj.common.KeyType
+import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.common.SSHRuntimeException
 import net.schmizz.sshj.signature.Signature
-import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.userauth.UserAuthException
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
 import net.schmizz.sshj.userauth.method.AuthMethod
 import net.schmizz.sshj.userauth.method.AuthPublickey
 import xyz.frentzel.caret.ssh.sign.SshSigner
-import java.io.ByteArrayOutputStream
-import java.security.PrivateKey
-import java.security.PublicKey
 
 /**
  * Hands a Caret [SshSigner] to sshj without giving sshj a private key: sshj picks the algorithm as it

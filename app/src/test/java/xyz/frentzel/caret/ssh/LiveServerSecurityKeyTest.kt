@@ -1,20 +1,21 @@
 package xyz.frentzel.caret.ssh
 
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import xyz.frentzel.caret.testing.EachBackend
-import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import xyz.frentzel.caret.ssh.fido.SK_ECDSA
 import xyz.frentzel.caret.ssh.fido.SK_ED25519
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.fido.SecurityKeyPrompt
 import xyz.frentzel.caret.ssh.fido.SecurityKeyScreen
 import xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
+import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.verifierIn
@@ -79,6 +80,19 @@ class LiveServerSecurityKeyTest(backendName: String) : EachBackend(backendName) 
         connect(auth(credential))
         assertTrue(client.isAuthenticated)
         assertEquals(listOf(0x05), authenticator.lastFlags.toList())
+        // Over NFC, a PIN asked for once connected is typed while holding the key to the phone.
+        assertEquals("the PIN comes before the key", listOf(1), screen!!.pinsAskedBeforeConnect.toList())
+    }
+
+    @Test
+    fun `a wrong PIN is asked for again, with the attempts left`() {
+        serve("000000", "123456")
+        val credential = authenticator.create(SK_ED25519, uvRequired = true)
+        server.authorize(credential.publicKeyLine())
+        connect(auth(credential))
+        assertTrue(client.isAuthenticated)
+        val asked = screen!!.prompts.filterIsInstance<SecurityKeyPrompt.Pin>()
+        assertEquals(listOf(null to false, 7 to true), asked.map { it.retries to it.wrong })
     }
 
     @Test

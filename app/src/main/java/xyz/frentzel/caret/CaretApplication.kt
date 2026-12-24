@@ -1,15 +1,15 @@
 package xyz.frentzel.caret
 
 import android.app.Application
-import xyz.frentzel.caret.core.crypto.CryptoProviders
-import xyz.frentzel.caret.ssh.forgetApprovalsOnScreenOff
-import xyz.frentzel.caret.ssh.sweepOrphanedHardwareKeys
-import xyz.frentzel.caret.terminal.TerminalScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import xyz.frentzel.caret.core.crypto.CryptoProviders
+import xyz.frentzel.caret.ssh.forgetApprovalsOnScreenOff
+import xyz.frentzel.caret.ssh.sweepOrphanedHardwareKeys
+import xyz.frentzel.caret.terminal.TerminalScheme
 
 class CaretApplication : Application() {
 

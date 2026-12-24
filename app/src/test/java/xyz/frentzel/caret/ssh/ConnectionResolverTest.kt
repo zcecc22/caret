@@ -1,6 +1,10 @@
 package xyz.frentzel.caret.ssh
 
 import androidx.activity.ComponentActivity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
@@ -9,10 +13,6 @@ import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
 private class FakeHostDao(private val hosts: Map<Long, HostEntity>) : HostDao {
     override fun observeAll(): Flow<List<HostEntity>> = TODO()

@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.HostEntity
 
 class KeyUsageTest {
 

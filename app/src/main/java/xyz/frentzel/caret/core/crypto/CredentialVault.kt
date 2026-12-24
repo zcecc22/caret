@@ -4,20 +4,20 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
 import android.util.Log
 import androidx.activity.ComponentActivity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
-import xyz.frentzel.caret.ssh.SignApproval
 import xyz.frentzel.caret.ssh.SecurityKeyAccess
+import xyz.frentzel.caret.ssh.SignApproval
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.deleteHardwareKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.isSecurityKey
-import xyz.frentzel.caret.ssh.deleteHardwareKey
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private const val TAG = "CredentialVault"
 
@@ -192,7 +192,7 @@ open class CredentialVault(
             }
             error(
                 "This Credential has no stored Password or Key. " +
-                        "Edit the host and enter its Password or Key again.",
+                        "Edit the server and enter its Password or Key again.",
             )
         }
         return when (CredentialType.valueOf(credential.type)) {
@@ -281,13 +281,13 @@ open class CredentialVault(
         if (!VaultAliasPolicy.isBiometricAlias(alias)) {
             return withContext(Dispatchers.IO) { vaultCrypto.seal(alias, bytes) }
         }
-        val fragmentActivity =
+        val promptActivity =
             activity ?: error("A biometric-protected credential needs an activity to prompt from")
         suspend fun sealPrompting(): SealedBox =
             try {
                 withContext(Dispatchers.IO) { vaultCrypto.seal(alias, bytes) }
             } catch (e: UserNotAuthenticatedException) {
-                biometricGate.authenticate(fragmentActivity, "Unlock Vault to save Credential")
+                biometricGate.authenticate(promptActivity, "Unlock Vault to save Credential")
                 withContext(Dispatchers.IO) { vaultCrypto.seal(alias, bytes) }
             }
         return try {

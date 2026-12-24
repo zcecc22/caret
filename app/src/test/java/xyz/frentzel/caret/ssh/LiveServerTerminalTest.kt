@@ -2,11 +2,13 @@ package xyz.frentzel.caret.ssh
 
 import android.app.Application
 import android.content.ClipboardManager
+import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +21,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
-import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.terminal.isImageCell
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
@@ -28,7 +29,6 @@ import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.testBackend
 import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
-import java.util.Base64
 
 /**
  * The terminal engine's escape sequences that reach Android, end to end: a real SSH session, the
@@ -55,7 +55,8 @@ class LiveServerTerminalTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gate = HostVerificationGate()
     private val trust = HostKeyAnswerer(gate)
-    private val connection by lazy { SshConnection(scope, app, testBackend, {}, {}) }
+    private var mayWriteClipboard = true
+    private val connection by lazy { SshConnection(scope, app, testBackend, {}, {}, { mayWriteClipboard }) }
 
     @After
     fun tearDown() {
@@ -95,6 +96,16 @@ class LiveServerTerminalTest {
         val clipboard = app.getSystemService(ClipboardManager::class.java)
         waitFor(message = "clipboard never set") { clipboard.primaryClip != null }
         assertEquals(copied, clipboard.primaryClip!!.getItemAt(0).text.toString())
+    }
+
+    @Test
+    fun `a server that may not write the clipboard leaves it alone`() = runBlocking {
+        val shell = connect()
+        mayWriteClipboard = false
+        val payload = Base64.getEncoder().encodeToString("rm -rf ~".toByteArray())
+        shell.send("\u001b]52;c;$payload\u0007done")
+        waitFor(message = "output never arrived") { runBlocking { screenText().contains("done") } }
+        assertEquals(null, app.getSystemService(ClipboardManager::class.java).primaryClip)
     }
 
     @Test

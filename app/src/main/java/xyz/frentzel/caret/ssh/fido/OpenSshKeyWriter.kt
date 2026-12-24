@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.ssh.fido
 
+import java.security.SecureRandom
+import java.util.Base64
 import xyz.frentzel.caret.ssh.wire.SK_ECDSA_NISTP256
 import xyz.frentzel.caret.ssh.wire.SK_SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SshWireWriter
-import java.security.SecureRandom
-import java.util.Base64
 
 internal const val SK_ED25519 = SK_SSH_ED25519
 internal const val SK_ECDSA = SK_ECDSA_NISTP256

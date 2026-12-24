@@ -1,22 +1,26 @@
 package xyz.frentzel.caret.terminal
 
 import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.WcWidth
 import java.util.regex.Pattern
 
 /**
- * The vendored engine has no linkify logic, and `termux-shared`'s `TermuxUrlUtils` was never
- * vendored and only covers `scheme://` URLs anyway, so all three patterns here are written fresh.
+ * The engine has no linkify logic, and `termux-shared`'s `TermuxUrlUtils` isn't a dependency and
+ * only covers `scheme://` URLs anyway, so all three patterns here are written fresh.
  */
 enum class LinkType { URL, IP, PATH }
 
+/** From ([row], [startCol]) to ([endRow], [endCol]), both included: a link that wrapped covers several rows. */
 data class TerminalLink(
     val type: LinkType,
     val text: String,
     val startCol: Int,
     val endCol: Int,
-    val row: Int
-)
+    val row: Int,
+    val endRow: Int = row,
+) {
+    fun covers(row: Int, col: Int): Boolean =
+        (row > this.row || (row == this.row && col >= startCol)) && (row < endRow || (row == endRow && col <= endCol))
+}
 
 // A practical subset in place of a ~30-scheme table: a match only ever goes to Intent.ACTION_VIEW,
 // so any RFC 3986-shaped scheme is enough to be worth offering "Open" on.
@@ -33,55 +37,48 @@ private val IP_PATTERN: Pattern =
 private val PATH_PATTERN: Pattern = Pattern.compile("""(?<![\w/])/[\w.\-_/]+""")
 
 /**
- * Built once per row and shared across all three patterns rather than probed per-tap: the
- * char-index to column table is the expensive part; the regex is cheap.
- *
- * That table exists because `Matcher` reports boundaries as character indices, and a display column
- * only equals a character index when every character on the row is single-width. A one-shot walk
- * and not [validColumn]'s per-column probe, since every match needs converting.
+ * [match] without what belongs to the sentence around it: the full stop after a URL, the bracket
+ * that closes "(see https://example.com)". A closing bracket stays when the link opened it, as
+ * Wikipedia's do.
  */
-fun findLinksInRow(emulator: TerminalEmulator, row: Int): List<TerminalLink> {
-    val lastCol = emulator.mColumns - 1
-    val line = emulator.getSelectedText(0, row, lastCol, row)
-    if (line.isBlank()) return emptyList()
-
-    val columnAt = IntArray(line.length + 1)
-    var column = 0
-    var i = 0
-    while (i < line.length) {
-        columnAt[i] = column
-        val ch1 = line[i]
-        val width =
-            if (Character.isHighSurrogate(ch1) && i + 1 < line.length) {
-                val codePoint = Character.toCodePoint(ch1, line[i + 1])
-                columnAt[i + 1] = column // the low surrogate shares its high surrogate's column
-                i++
-                WcWidth.width(codePoint)
-            } else {
-                WcWidth.width(ch1.code)
-            }
-        column += width.coerceAtLeast(0)
-        i++
+internal fun trimLink(match: String): String {
+    var end = match.length
+    while (end > 0) {
+        val last = match[end - 1]
+        val opener = when (last) {
+            ')' -> '('
+            ']' -> '['
+            '}' -> '{'
+            else -> null
+        }
+        val stray = if (opener == null) last in ".,;:!?" else {
+            val kept = match.substring(0, end)
+            kept.count { it == last } > kept.count { it == opener }
+        }
+        if (!stray) break
+        end--
     }
-    columnAt[line.length] = column
+    return match.substring(0, end)
+}
+
+/** Every link on the line that external [row] is part of, in the order [linkAt] prefers them. */
+fun findLinks(emulator: TerminalEmulator, row: Int): List<TerminalLink> {
+    val line = logicalLineAt(emulator, row)
+    if (line.text.isBlank()) return emptyList()
 
     val results = mutableListOf<TerminalLink>()
     fun collect(pattern: Pattern, type: LinkType) {
-        val matcher = pattern.matcher(line)
+        val matcher = pattern.matcher(line.text)
         while (matcher.find()) {
-            val startCol = columnAt[matcher.start()]
-            val endCol = columnAt[matcher.end()] - 1
-            if (endCol >= startCol) results += TerminalLink(
-                type,
-                matcher.group(),
-                startCol,
-                endCol,
-                row
-            )
+            val text = trimLink(matcher.group())
+            if (text.isEmpty()) continue
+            val start = line.cellOf(matcher.start())
+            val end = line.cellAfter(matcher.start() + text.length - 1)
+            results += TerminalLink(type, text, start.column, end.column - 1, start.row, end.row)
         }
     }
     // URL first. A URL's own path segment also satisfies PATH_PATTERN, and linkAt takes the first
-    // match containing the tapped column, so ordering picks the more specific classification.
+    // match containing the tapped cell, so ordering picks the more specific classification.
     collect(URL_PATTERN, LinkType.URL)
     collect(IP_PATTERN, LinkType.IP)
     collect(PATH_PATTERN, LinkType.PATH)
@@ -89,7 +86,7 @@ fun findLinksInRow(emulator: TerminalEmulator, row: Int): List<TerminalLink> {
 }
 
 fun linkAt(emulator: TerminalEmulator, row: Int, col: Int): TerminalLink? =
-    findLinksInRow(emulator, row).firstOrNull { col in it.startCol..it.endCol }
+    findLinks(emulator, row).firstOrNull { it.covers(row, col) }
 
 /**
  * What "Open" may hand to `Intent.ACTION_VIEW`, or null when the link is copy-only.

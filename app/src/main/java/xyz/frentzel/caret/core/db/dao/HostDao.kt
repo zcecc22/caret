@@ -9,6 +9,7 @@ import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.CaretDatabase.Companion.AGENT_KEYS
 import xyz.frentzel.caret.core.db.CaretDatabase.Companion.HOSTS
 import xyz.frentzel.caret.core.db.bool
+import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.db.idArg
 import xyz.frentzel.caret.core.db.int
 import xyz.frentzel.caret.core.db.intOrNull
@@ -18,7 +19,6 @@ import xyz.frentzel.caret.core.db.putOrNull
 import xyz.frentzel.caret.core.db.rows
 import xyz.frentzel.caret.core.db.string
 import xyz.frentzel.caret.core.db.stringOrNull
-import xyz.frentzel.caret.core.db.entities.HostEntity
 
 interface HostDao {
     /** By label, then hostname, case-insensitive. */
@@ -44,7 +44,7 @@ interface HostDao {
     suspend fun getProxyJumpDependents(hostId: Long): List<HostEntity>
 
     /**
-     * A password is its host's own private row, but a key from the Keys tab can sign in to several
+     * A password is its host's own private row, but a key from the Keys screen can sign in to several
      * hosts. Deleting a host must only delete its credential when this returns 0,
      * or it pulls the key out from under whichever other host still points at it.
      */
@@ -154,7 +154,6 @@ private fun Cursor.toHost() =
         lastConnectedAt = longOrNull("last_connected_at"),
         createdAt = long("created_at"),
         proxyJumpHostId = longOrNull("proxy_jump_host_id"),
-        groupId = longOrNull("group_id"),
         color = intOrNull("color"),
         agentForwarding = bool("agent_forwarding"),
         allowLegacyAlgorithms = bool("allow_legacy_algorithms"),
@@ -172,7 +171,6 @@ private fun HostEntity.toValues() =
         putOrNull("last_connected_at", lastConnectedAt)
         put("created_at", createdAt)
         putOrNull("proxy_jump_host_id", proxyJumpHostId)
-        putOrNull("group_id", groupId)
         putOrNull("color", color)
         put("agent_forwarding", agentForwarding)
         put("allow_legacy_algorithms", allowLegacyAlgorithms)

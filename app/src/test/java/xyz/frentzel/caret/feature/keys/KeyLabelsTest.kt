@@ -1,9 +1,9 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.ssh.HardwareKeyLevel
 
 class KeyLabelsTest {
     private fun hardwareKey(alias: String?) = CredentialEntity(

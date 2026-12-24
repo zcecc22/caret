@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.ssh
 
+import java.security.KeyPairGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.security.KeyPairGenerator
 
 /**
  * Pure logic, no device dependency. The key is generated fresh - never a checked-in fixture.

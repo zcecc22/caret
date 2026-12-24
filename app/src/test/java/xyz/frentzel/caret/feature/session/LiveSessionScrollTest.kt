@@ -3,7 +3,9 @@ package xyz.frentzel.caret.feature.session
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -19,6 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.core.prefs.WheelSpeed
 import xyz.frentzel.caret.core.prefs.WheelSpeedPreferences
 import xyz.frentzel.caret.ssh.AuthMethod
@@ -28,6 +31,12 @@ import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.terminal.DEFAULT_TERMINAL_PROFILE
+import xyz.frentzel.caret.terminal.DEFAULT_TERMINAL_TEXT_SIZE_SP
+import xyz.frentzel.caret.terminal.TerminalFontFamily
+import xyz.frentzel.caret.terminal.TerminalRenderer
+import xyz.frentzel.caret.terminal.TerminalSideInset
+import xyz.frentzel.caret.terminal.resolveTerminalTypeface
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.NoopSessionAlerts
@@ -71,7 +80,7 @@ class LiveSessionScrollTest {
     }
 
     /** One connected session on screen whose shell has switched to [modes] (escape sequences). */
-    private fun session(modes: String): TestShell {
+    private fun session(modes: String, scrolled: Boolean = false): TestShell {
         server.passwords["alice"] = "hunter2"
         val id = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"), hostId = 1))
         val host = HostEntity(id = 1, label = "Production", hostname = "127.0.0.1", port = 22, username = "alice", credentialId = 1, lastConnectedAt = null, createdAt = 0)
@@ -83,7 +92,8 @@ class LiveSessionScrollTest {
         shell.send(modes + "ready")
         val emulator = manager.summaries.value.first { it.id == id }.connection!!.emulator
         waitFor(message = "the modes never reached the terminal") {
-            runBlocking(Dispatchers.Main) { emulator.screen.getSelectedText(0, 0, 80, 0).contains("ready") || emulator.isAlternateBufferActive }
+            scrolled && runBlocking(Dispatchers.Main) { emulator.screen.activeTranscriptRows > 100 } ||
+                runBlocking(Dispatchers.Main) { emulator.screen.getSelectedText(0, 0, 80, 0).contains("ready") || emulator.isAlternateBufferActive }
         }
         compose.waitForIdle()
         return shell
@@ -162,6 +172,43 @@ class LiveSessionScrollTest {
         drag(300f, slow = false, steps = 6)
         val rows = shell.count("\u001b[A", settle = 1500)
         assertTrue("a quick 300 px swipe sent $rows rows", rows >= 6)
+    }
+
+    /**
+     * The grid is drawn at the font's real advance (which may be fractional), while touches used to divide by
+     * it truncated, so the error grew with the column; and rows start a little below the top of the
+     * box, so a touch low on a row counted as the next one.
+     */
+    @Test
+    fun `a tap lands on the cell under the finger, out to the right edge and the foot of a row`() {
+        TerminalProfilePreferences.set(context, DEFAULT_TERMINAL_PROFILE.copy(fontFamily = TerminalFontFamily.JETBRAINS_MONO.name))
+        val shell = session("\u001b[?1000h\u001b[?1006h")
+        val emulator = manager.summaries.value.first().connection.emulator
+        val density = context.resources.displayMetrics.density
+        val typeface = resolveTerminalTypeface(context, TerminalFontFamily.JETBRAINS_MONO, null)
+        val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * density * context.resources.configuration.fontScale
+        val renderer = TerminalRenderer(textSize.toInt(), typeface)
+        val column = emulator.mColumns - 1
+        val row = 5
+        val x = TerminalSideInset.value * density + (column + 0.5f) * renderer.fontWidth
+        val y = renderer.fontLineSpacingAndAscent + (row + 1) * renderer.fontLineSpacing - 2f
+        compose.onRoot().performTouchInput { down(Offset(x, y)); advanceEventTime(30); up() }
+        waitFor(message = "no click reached the shell") { shell.receivedText().contains("\u001b[<0;") }
+        assertTrue(
+            "wanted column ${column + 1}, row ${row + 1} at advance ${renderer.fontWidth}, got ${shell.receivedText().filter { it != '\u001b' }}",
+            shell.receivedText().contains("\u001b[<0;${column + 1};${row + 1}M"),
+        )
+    }
+
+    @Test
+    fun `typing while scrolled back returns to the prompt`() {
+        val shell = session((1..200).joinToString("") { "line $it\r\n" }, scrolled = true)
+        drag(600f, slow = true)
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Terminal, ", substring = true).performTextInput("x")
+        compose.waitForIdle()
+        waitFor(message = "the key never reached the shell") { shell.receivedText().contains("x") }
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertDoesNotExist()
     }
 
     @Test

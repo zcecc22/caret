@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.mina
 
+import java.util.Base64
 import org.apache.sshd.common.NamedResource
 import org.apache.sshd.common.config.keys.FilePasswordProvider
 import org.apache.sshd.common.util.security.SecurityUtils
@@ -13,7 +14,6 @@ import xyz.frentzel.caret.ssh.wire.SK_ECDSA_NISTP256
 import xyz.frentzel.caret.ssh.wire.SK_SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ssh.wire.SshWireReader
-import java.util.Base64
 
 private const val PUTTY_HEADER = "PuTTY-User-Key-File-"
 private const val OPENSSH_BEGIN = "-----BEGIN OPENSSH PRIVATE KEY-----"

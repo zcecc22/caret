@@ -1,7 +1,7 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.core.util.posixQuote
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 
 internal const val ENROLMENT_OK_MARKER = "CARET_ENROLL_OK"
 internal const val ENROLMENT_FAIL_MARKER = "CARET_ENROLL_FAIL"

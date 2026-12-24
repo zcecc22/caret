@@ -1,17 +1,12 @@
 package xyz.frentzel.caret.feature.settings
 
-import xyz.frentzel.caret.BuildConfig
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
-import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
-import xyz.frentzel.caret.ui.design.GroupedRow
-import xyz.frentzel.caret.ui.design.GroupedSection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -31,8 +28,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import xyz.frentzel.caret.BuildConfig
 import xyz.frentzel.caret.R
-import androidx.compose.ui.platform.LocalResources
+import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
+import xyz.frentzel.caret.ui.design.GroupedRow
+import xyz.frentzel.caret.ui.design.GroupedSection
 
 /**
  * GPLv3 §6's "written offer of source" for this exact build: the URL a user reads this screen to
@@ -119,7 +119,7 @@ fun AboutSections() {
             trailing = {
                 Icon(
                     painterResource(if (licencesExpanded) R.drawable.ic_sym_expand_less else R.drawable.ic_sym_expand_more),
-                    contentDescription = if (licencesExpanded) "Hide licences" else "Show licences",
+                    contentDescription = if (licencesExpanded) "Hide Licences" else "Show Licences",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
@@ -189,7 +189,7 @@ fun AboutSections() {
                 Text(
                     "Attribution for the terminal engine, plus every bundled Font and " +
                             "third-party library and its licence, reproduced verbatim from this " +
-                            "repository's own NOTICE file, not retyped, so this screen can never say " +
+                            "repository's own NOTICE File, not retyped, so this screen can never say " +
                             "something different from it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

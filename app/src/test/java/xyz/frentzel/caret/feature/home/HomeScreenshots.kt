@@ -1,17 +1,13 @@
 package xyz.frentzel.caret.feature.home
 
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithText
-import xyz.frentzel.caret.testing.openedScreenshot
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performTextInput
 import android.app.Application
 import android.os.SystemClock
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,8 +22,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
-import xyz.frentzel.caret.core.db.entities.GroupEntity
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.SessionStatus
@@ -36,13 +30,14 @@ import xyz.frentzel.caret.ssh.SshConnection
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.openedScreenshot
 import xyz.frentzel.caret.testing.screenshot
 import xyz.frentzel.caret.testing.testBackend
 import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
-import xyz.frentzel.caret.ui.design.Selenized
 
 /** Home in its main states, for design review (see testing/Screenshots.kt). */
 @RunWith(RobolectricTestRunner::class)
@@ -68,18 +63,7 @@ class HomeScreenshots {
     @get:Rule
     val dir = TemporaryFolder()
 
-    private val work = Group(1, "Work", Selenized.blue)
-    private val home = Group(2, "Home lab", Selenized.orange)
-    private val groups = listOf(work.entity, home.entity)
-    private val hosts = listOf(
-        host(1, "Production", "prod.example.com", "deploy", group = work),
-        host(2, "Staging", "staging.example.com", "deploy", group = work, port = 2222),
-        host(3, "CI runner", "ci-01.example.com", "build", group = work, color = Selenized.violet),
-        host(4, "NAS", "nas.local", "admin", group = home),
-        host(5, "Raspberry Pi", "pi.local", "pi", group = home, color = Selenized.magenta),
-        host(6, null, "router.lan", "root", group = home),
-        host(7, "VPS", "203.0.113.7", "root"),
-    )
+    private val hosts = SampleData.hosts
 
     @Test
     fun empty() = compose.screenshot("home-empty") {
@@ -92,7 +76,7 @@ class HomeScreenshots {
     @Test
     fun servers() = compose.screenshot("home-servers") {
         HomeScreen(
-            hosts = hosts, recents = emptyList(), groups = groups,
+            hosts = hosts, recents = emptyList(),
             onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
@@ -105,7 +89,7 @@ class HomeScreenshots {
         )
         compose.screenshot("home-sessions") {
             HomeScreen(
-                hosts = hosts, recents = emptyList(), groups = groups, liveSessions = sessions,
+                hosts = hosts, recents = emptyList(), liveSessions = sessions,
                 onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }
@@ -134,29 +118,9 @@ class HomeScreenshots {
         )
     }
 
-    private class Group(id: Long, name: String, color: androidx.compose.ui.graphics.Color) {
-        val entity = GroupEntity(id = id, name = name, color = color.toArgb())
-    }
-
-    private fun host(
-        id: Long, label: String?, hostname: String, user: String,
-        group: Group? = null, port: Int = 22, color: androidx.compose.ui.graphics.Color? = null,
-    ) = HostEntity(
-        id = id, label = label, hostname = hostname, port = port, username = user, credentialId = 1,
-        lastConnectedAt = null, createdAt = 0, groupId = group?.entity?.id, color = color?.toArgb(),
-    )
-
-    @Test
-    fun collapsedGroup() = compose.screenshot("home-collapsed-group") {
-        HomeScreen(
-            hosts = hosts, recents = emptyList(), groups = listOf(work.entity.copy(collapsed = true), home.entity),
-            onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
-        )
-    }
-
     private val homeScreen: @androidx.compose.runtime.Composable () -> Unit = {
         HomeScreen(
-            hosts = hosts, recents = emptyList(), groups = groups,
+            hosts = hosts, recents = emptyList(),
             onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
@@ -173,30 +137,13 @@ class HomeScreenshots {
     }, content = homeScreen)
 
     @Test
-    fun groupMenu() = compose.openedScreenshot("home-group-menu", popup = true, act = {
-        onNodeWithContentDescription("More options for Work").performClick()
-    }, content = homeScreen)
-
-    @Test
-    fun editGroup() = compose.openedScreenshot("dialog-edit-group", act = {
-        onNodeWithContentDescription("More options for Work").performClick()
-        onNodeWithText("Edit").performClick()
-    }, content = homeScreen)
-
-    @Test
-    fun deleteGroup() = compose.openedScreenshot("dialog-delete-group", act = {
-        onNodeWithContentDescription("More options for Work").performClick()
-        onNodeWithText("Delete").performClick()
-    }, content = homeScreen)
-
-    @Test
     fun sessionMenu() {
         val sessions = listOf(liveSession(1, "deploy@prod.example.com", hostId = 1, "deploy@prod:~\$ uptime\n 09:41:07 up 41 days\ndeploy@prod:~\$ "))
         compose.openedScreenshot("home-session-menu", popup = true, act = {
             onAllNodesWithText("Production")[0].performTouchInput { longClick() }
         }) {
             HomeScreen(
-                hosts = hosts, recents = emptyList(), groups = groups, liveSessions = sessions,
+                hosts = hosts, recents = emptyList(), liveSessions = sessions,
                 onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }

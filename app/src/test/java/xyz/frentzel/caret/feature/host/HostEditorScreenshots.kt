@@ -1,15 +1,13 @@
 package xyz.frentzel.caret.feature.host
 
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.onNodeWithText
-import xyz.frentzel.caret.testing.openedScreenshot
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import kotlinx.coroutines.runBlocking
-import xyz.frentzel.caret.testing.SampleData
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -25,7 +23,6 @@ import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
 import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
-import xyz.frentzel.caret.core.db.dao.SqliteGroupDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.KeyEnrolment
@@ -33,7 +30,9 @@ import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.RemoteExec
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.openedScreenshot
 import xyz.frentzel.caret.testing.screenshot
 import xyz.frentzel.caret.testing.testBackend
 
@@ -66,7 +65,7 @@ class HostEditorScreenshots {
         compose.screenshot("host-editor") {
             AddEditHostScreen(
                 existing = null, hostDao = SqliteHostDao(db), credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
+                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
             )
         }
     }
@@ -90,7 +89,7 @@ class HostEditorScreenshots {
         }) {
             AddEditHostScreen(
                 existing = saved, hostDao = hosts, credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
+                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
             )
         }
     }
@@ -103,7 +102,7 @@ class HostEditorScreenshots {
         compose.openedScreenshot(name, popup = popup, act = act) {
             AddEditHostScreen(
                 existing = null, hostDao = SqliteHostDao(db), credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, groupDao = SqliteGroupDao(db), onDone = {},
+                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
             )
         }
     }
@@ -111,12 +110,6 @@ class HostEditorScreenshots {
     @Test
     fun signInMenu() = newEditor("host-editor-sign-in-menu", popup = true) {
         onNodeWithText("Sign in with").performScrollTo().performClick()
-    }
-
-    @Test
-    fun newGroup() = newEditor("dialog-new-group") {
-        onNodeWithText("Group").performScrollTo().performClick()
-        onNodeWithText("+ New group").performClick()
     }
 
     @Test

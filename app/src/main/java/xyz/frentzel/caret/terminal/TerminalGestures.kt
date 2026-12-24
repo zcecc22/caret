@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.terminal
 
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
@@ -8,17 +11,14 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import com.termux.terminal.TerminalEmulator
-import kotlin.math.hypot
-import kotlin.math.abs
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.Job
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.animateDecay
-import androidx.compose.animation.core.AnimationState
+import androidx.compose.ui.unit.Velocity
+import com.termux.terminal.TerminalEmulator
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 private const val LONG_PRESS_TIMEOUT_MS = 500L
 

@@ -1,13 +1,13 @@
 package xyz.frentzel.caret.testing
 
-import org.junit.Assume.assumeTrue
-import org.junit.rules.ExternalResource
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
+import org.junit.Assume.assumeTrue
+import org.junit.rules.ExternalResource
 
 /**
  * The machine's own OpenSSH server, started as the current user on a random port: a cross-check

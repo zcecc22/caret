@@ -1,16 +1,9 @@
 package xyz.frentzel.caret.feature.session
 
-import xyz.frentzel.caret.ssh.port.Negotiated
-import xyz.frentzel.caret.ui.design.StatusColors
-import androidx.compose.foundation.BorderStroke
 import android.content.ClipData
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,9 +22,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,18 +39,21 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.core.prefs.BellMode
 import xyz.frentzel.caret.core.prefs.BellPreferences
 import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ui.design.AgentMarker
 import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.GroupedSection
 import xyz.frentzel.caret.ui.design.HostBadge
-import xyz.frentzel.caret.ui.design.initials
 import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.ui.design.PillShape
+import xyz.frentzel.caret.ui.design.StatusColors
 import xyz.frentzel.caret.ui.design.StatusSquare
+import xyz.frentzel.caret.ui.design.initials
 import xyz.frentzel.caret.ui.design.rememberUptimeText
 import xyz.frentzel.caret.ui.design.statusWord
 
@@ -82,10 +82,10 @@ fun SessionPill(current: SessionItem, count: Int, onClick: () -> Unit, modifier:
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = buildString {
                 append(current.name).append(", ").append(word.lowercase())
-                if (count > 1) append(", ").append(count).append(" sessions")
+                if (count > 1) append(", ").append(count).append(" Sessions")
             }
             role = Role.Button
-            onClick(label = "open sessions") { onClick(); true }
+            onClick(label = "open Sessions") { onClick(); true }
         },
         shape = PillShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -164,13 +164,13 @@ fun SessionSheet(
                     )
                 }
                 GroupedRow(
-                    title = "New session",
+                    title = "New Session",
                     titleColor = MaterialTheme.colorScheme.primary,
                     leading = { Icon(painterResource(R.drawable.ic_sym_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     onClick = { act(onNewSession) },
                 )
             }
-            GroupedSection(label = "This session") {
+            GroupedSection(label = "This Session") {
                 sessions.firstOrNull { it.id == selectedId }?.negotiated?.let { ConnectionRow(it) }
                 GroupedRow(
                     title = "Search",
@@ -186,13 +186,13 @@ fun SessionSheet(
                     )
                 } else if (canLog) {
                     GroupedRow(
-                        title = "Log session to file…",
+                        title = "Log Session to File…",
                         leading = { Icon(painterResource(R.drawable.ic_sym_save), contentDescription = null) },
                         onClick = { act(onStartLogging) },
                     )
                 }
                 GroupedRow(
-                    title = "Close session",
+                    title = "Close Session",
                     titleColor = MaterialTheme.colorScheme.error,
                     leading = { Icon(painterResource(R.drawable.ic_sym_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     onClick = { act { onCloseSession(selectedId) } },

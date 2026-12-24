@@ -1,5 +1,12 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.EOFException
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.Factory
@@ -10,13 +17,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.EOFException
-import java.io.IOException
-import java.nio.ByteBuffer
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
 
 class AgentForwardingTest {
     private val config = DefaultConfig()

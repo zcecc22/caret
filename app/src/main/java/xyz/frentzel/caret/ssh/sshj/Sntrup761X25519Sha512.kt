@@ -1,6 +1,8 @@
 package xyz.frentzel.caret.ssh.sshj
 
 import com.hierynomus.sshj.userauth.certificate.Certificate
+import java.math.BigInteger
+import java.security.SecureRandom
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.DisconnectReason
 import net.schmizz.sshj.common.KeyType
@@ -19,8 +21,6 @@ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKeyPairGenerator
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeParameters
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePrivateKeyParameters
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePublicKeyParameters
-import java.math.BigInteger
-import java.security.SecureRandom
 
 /**
  * `sntrup761x25519-sha512`: Streamlined NTRU Prime 761 combined with X25519, the post-quantum key

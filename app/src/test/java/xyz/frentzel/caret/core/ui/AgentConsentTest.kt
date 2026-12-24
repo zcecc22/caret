@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.core.ui
 
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.HostEntity
 
 class AgentConsentTest {
 

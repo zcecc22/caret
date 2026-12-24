@@ -1,12 +1,5 @@
 package xyz.frentzel.caret.core.crypto
 
-import net.schmizz.sshj.common.Buffer
-import net.schmizz.sshj.common.KeyType
-import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Before
-import org.junit.Test
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -16,6 +9,13 @@ import java.security.Signature
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
+import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.KeyType
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Before
+import org.junit.Test
 
 /**
  * The JVM's own providers stand in for Android's platform ones here; the real check is the

@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
 import android.util.Log
+import java.io.File
+import java.security.PublicKey
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,12 +16,12 @@ import xyz.frentzel.caret.ssh.knownhosts.hostString
 import xyz.frentzel.caret.ssh.knownhosts.readKnownHosts
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.io.File
-import java.security.PublicKey
-import java.util.concurrent.ConcurrentHashMap
 
 /** OpenSSH's `SHA256:` shape of a JCA key. */
 fun sha256Fingerprint(key: PublicKey): String = SshPublicKey.of(key).sha256Fingerprint
+
+/** A Host Key known_hosts already trusts, as the changed-key dialog shows it. */
+data class TrustedHostKey(val type: String, val fingerprint: String)
 
 /**
  * [sessionLabel] is what a multi-tab UI shows against this decision. Two sessions can prompt at
@@ -32,8 +35,8 @@ data class HostVerificationRequest(
     val keyType: String,
     val fingerprint: String,
     val isMismatch: Boolean,
-    /** On a mismatch, the Fingerprints known_hosts trusted for this host and key type; empty if only a CA did. */
-    val previousFingerprints: List<String> = emptyList(),
+    /** On a mismatch, the keys known_hosts trusted for this host; empty if only a CA did. */
+    val previousKeys: List<TrustedHostKey> = emptyList(),
     val decide: (accept: Boolean) -> Unit,
 )
 
@@ -67,7 +70,7 @@ class HostVerificationGate {
         keyType: String,
         fingerprint: String,
         isMismatch: Boolean,
-        previousFingerprints: List<String> = emptyList(),
+        previousKeys: List<TrustedHostKey> = emptyList(),
     ): Boolean =
         runBlocking {
             val deferred = CompletableDeferred<Boolean>()
@@ -80,7 +83,7 @@ class HostVerificationGate {
                     keyType,
                     fingerprint,
                     isMismatch,
-                    previousFingerprints,
+                    previousKeys,
                 ) { accepted ->
                     if (inFlight.remove(attemptToken) != null) {
                         _pending.update { m -> m - attemptToken }
@@ -121,9 +124,10 @@ private val knownHostsLock = Any()
 private const val TAG = "TofuKnownHostsVerifier"
 
 /**
- * Unknown host raises a TOFU dialog; a matching host with a different key raises the hard-block
- * dialog through the same gate. Acceptance either way appends the entry, so the next connection
- * needs no prompt. A key a `@revoked` line names is refused outright, never offered for replacement.
+ * Unknown host raises a TOFU dialog; a known host with a different key raises the hard-block dialog
+ * through the same gate, and so does a key of a type it was never seen with: a server offers its
+ * known type first (see [knownKeyTypes]), so one that doesn't has changed, or isn't that server.
+ * Acceptance either way appends the entry, so the next connection needs no prompt. A key a `@revoked` line names is refused outright, never offered for replacement.
  *
  * The sole host key verifier in the app. There is no `PromiscuousVerifier` anywhere.
  */
@@ -131,7 +135,9 @@ open class TofuKnownHostsVerifier(
     val file: File,
     private val gate: HostVerificationGate,
     private val sessionId: Long,
-    private val sessionLabel: String
+    private val sessionLabel: String,
+    /** The user trusted a key, but the file couldn't be written: they will be asked again. */
+    private val onNotSaved: () -> Unit = {},
 ) : HostKeyCheck {
 
     /** This attempt's snapshot of the file, read once and kept in step with what it writes. */
@@ -146,7 +152,8 @@ open class TofuKnownHostsVerifier(
         }
         val applicable = snapshot.filter { it.appliesTo(key.type, host) }
         if (applicable.any { it.trusts(key, hostname) }) return true
-        return if (applicable.isNotEmpty()) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
+        val known = applicable.isNotEmpty() || snapshot.any { it.isPlain && it.matchesHost(host) }
+        return if (known) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
     }
 
     override fun knownKeyTypes(hostname: String, port: Int): List<String> {
@@ -180,8 +187,9 @@ open class TofuKnownHostsVerifier(
             isMismatch = true,
             // What was trusted before, so the dialog can show both: a Fingerprint alone can't be
             // compared with anything.
-            previousFingerprints = synchronized(entries) {
-                entries.filter { it.isPlain && it.appliesTo(key.type, hostname) }.mapNotNull { it.key?.sha256Fingerprint }.distinct()
+            previousKeys = synchronized(entries) {
+                entries.filter { it.isPlain && it.matchesHost(hostname) }
+                    .mapNotNull { entry -> entry.key?.let { TrustedHostKey(it.type, it.sha256Fingerprint) } }.distinct()
             },
         )
         if (accepted) persist(hostname, key, revokeSuperseded = true)
@@ -193,36 +201,36 @@ open class TofuKnownHostsVerifier(
      * matches, so appending without dropping the old one keeps trusting the key whose possible
      * compromise is why it rotated. TOFU has no prior entry to revoke.
      *
-     * Only the same key type is dropped - a mismatch only fires for the type that failed to verify,
-     * and SSH negotiates one algorithm per connection, so other types were never implicated.
+     * Every key type goes, not only the presented one: the user has just said this host is not what
+     * it was, and its old key of another type would still be accepted silently.
      */
     private fun persist(hostname: String, key: SshPublicKey, revokeSuperseded: Boolean) {
+        val entry = KnownHostsEntry.of(null, hostname, key)
+        // This snapshot first, whatever the file does: a rekey on this same connection must see what
+        // the user decided.
+        synchronized(entries) {
+            if (revokeSuperseded) entries.removeAll { it.isPlain && it.matchesHost(hostname) }
+            entries.add(entry)
+        }
         runCatching {
             synchronized(knownHostsLock) {
-                if (revokeSuperseded) revokeLocked(hostname, key.type)
-                val entry = KnownHostsEntry.of(null, hostname, key)
+                if (revokeSuperseded) revokeLocked(hostname)
                 file.appendText(entry.line + "\n")
-                // Also into this snapshot, or a rekey on this same connection would still see the
-                // host as unverifiable.
-                synchronized(entries) { entries.add(entry) }
             }
-        }.onFailure { Log.w(TAG, "failed to persist known_hosts entry for $hostname", it) }
+        }.onFailure {
+            Log.w(TAG, "failed to persist known_hosts entry for $hostname", it)
+            onNotSaved()
+        }
     }
 
     /**
      * Re-reads the file rather than this instance's snapshot: that can be stale by now. Only plain
      * rows are dropped: removing a `@revoked` or `@cert-authority` row would re-trust a blacklisted
-     * key or break a CA. Also drops matches from the snapshot, or a rekey on this same connection
-     * would still accept the just-revoked key. Only [persist] calls this, already holding
-     * [knownHostsLock].
+     * key or break a CA. Only [persist] calls this, already holding [knownHostsLock].
      */
-    private fun revokeLocked(hostname: String, type: String) {
-        fun isStale(entry: KnownHostsEntry) = entry.isPlain && entry.appliesTo(type, hostname)
-
-        synchronized(entries) { entries.removeAll(::isStale) }
-
+    private fun revokeLocked(hostname: String) {
         val current = readKnownHosts(file)
-        val stale = current.filter(::isStale)
+        val stale = current.filter { it.isPlain && it.matchesHost(hostname) }
         if (stale.isEmpty()) return
         rewriteKnownHostsFile(
             file,
@@ -266,7 +274,7 @@ fun listKnownHosts(file: File): List<KnownHostRow> = synchronized(knownHostsLock
         val key = entry.key ?: return@mapNotNull null
         KnownHostRow(
             line = entry.line,
-            hostDisplay = if (entry.isHashed) "hashed host" else entry.hostPatterns.orEmpty(),
+            hostDisplay = if (entry.isHashed) "hashed Host" else entry.hostPatterns.orEmpty(),
             keyType = key.type,
             fingerprint = key.sha256Fingerprint,
             marker = entry.marker?.takeIf { it == MARKER_REVOKED || it == MARKER_CERT_AUTHORITY },

@@ -1,14 +1,11 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.core.db.dao.SqliteGroupDao
-import xyz.frentzel.caret.testing.SampleData
-import androidx.compose.ui.test.performClick
+import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import xyz.frentzel.caret.testing.openedScreenshot
-import android.app.Application
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.BeforeClass
@@ -21,18 +18,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.crypto.BiometricGate
+import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
 import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.testing.PHONE
+import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.openedScreenshot
 import xyz.frentzel.caret.testing.screenshot
 import xyz.frentzel.caret.testing.testBackend
 
@@ -71,7 +70,6 @@ class KeysScreenshots {
         }
         // The servers Home shows, all signing in with Laptop: the gallery tells one story.
         runBlocking {
-            SampleData.groups.forEach { SqliteGroupDao(db).insert(it) }
             SampleData.hosts.forEach { SqliteHostDao(db).insert(it) }
         }
         val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
@@ -100,7 +98,7 @@ class KeysScreenshots {
         }
     }
 
-    /** One sample Key, on no server, so "Remove unused Keys" has something to list. */
+    /** One sample Key, on no server, so "Remove Unused Keys" has something to list. */
     private fun withKeys(name: String, popup: Boolean = false, act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit) {
         val credentials = SqliteCredentialDao(db)
         runBlocking {
@@ -150,8 +148,8 @@ class KeysScreenshots {
 
     @Test
     fun removeUnused() = withKeys("dialog-remove-unused") {
-        waitUntil(5_000) { onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription("More options").performClick()
-        onNodeWithText("Remove unused Keys").performClick()
+        waitUntil(5_000) { onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("More Options").performClick()
+        onNodeWithText("Remove Unused Keys").performClick()
     }
 }

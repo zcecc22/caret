@@ -1,6 +1,6 @@
 package xyz.frentzel.caret.feature.host
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
-import androidx.activity.ComponentActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
@@ -27,11 +30,8 @@ import xyz.frentzel.caret.ssh.KeyEnrolment
 import xyz.frentzel.caret.ssh.deleteHardwareKey
 import xyz.frentzel.caret.ssh.generateHardwareKey
 import xyz.frentzel.caret.ssh.generateKeyPair
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.resolveProxyHops
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Only shown for an already-saved host: enrolment needs an already-authenticated session to install
@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * change to how the host is reached next time. Someone who only wanted the key on the server should
  * not be forced to repoint the saved host too.
  *
- * A hardware key is saved to the Keys tab as soon as the push succeeds, not on the second press: it
+ * A hardware key is saved to the Keys screen as soon as the push succeeds, not on the second press: it
  * already exists in Keystore and on the server, so holding it unsaved would only leak the alias.
  */
 @Composable
@@ -65,8 +65,8 @@ fun KeyEnrolmentSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            "Generates a Key on this device and installs it in this host's authorized_keys. You can " +
-                    "then switch this host to sign in with it.",
+            "Generates a Key on this device and installs it in this server's authorized_keys. You can " +
+                    "then switch this server to sign in with it.",
             style = MaterialTheme.typography.bodySmall,
         )
         SettingsSwitch(
@@ -148,7 +148,7 @@ fun KeyEnrolmentSection(
                         }
                     }
                 },
-            ) { Text("Push new Key to host") }
+            ) { Text("Push New Key to Server") }
 
             if ((pushedKey != null || storedHardwareKeyId != null) && !switched) {
                 Button(
@@ -170,22 +170,22 @@ fun KeyEnrolmentSection(
                                 )
                                 hostDao.update(host.copy(credentialId = credentialId))
                                 // The password this host signed in with is no use to anything now.
-                                // Keys stay: they live in the Keys tab whoever uses them.
+                                // Keys stay: they live in the Keys screen whoever uses them.
                                 if (host.credentialId != credentialId) {
                                     deleteCredentialIfOrphaned(host.credentialId, host.id, hostDao, credentialDao)
                                 }
                                 switched = true
-                                result = "Key installed and this host now signs in with it."
+                                result = "Key installed, and this server now signs in with it."
                                 failed = false
                             } catch (e: Exception) {
-                                result = e.message ?: "Could not switch this host to the new Key"
+                                result = e.message ?: "Could not switch this server to the new Key"
                                 failed = true
                             } finally {
                                 busy = false
                             }
                         }
                     },
-                ) { Text("Use this Key for this host") }
+                ) { Text("Use This Key for This Server") }
             }
         }
         result?.let {

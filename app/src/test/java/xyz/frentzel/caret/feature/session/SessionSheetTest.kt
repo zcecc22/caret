@@ -1,13 +1,12 @@
 package xyz.frentzel.caret.feature.session
 
-import xyz.frentzel.caret.ssh.port.Negotiated
-import androidx.compose.ui.test.hasStateDescription
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,6 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import xyz.frentzel.caret.core.prefs.BellMode
 import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.ui.design.CaretTheme
 
@@ -75,7 +75,7 @@ class SessionSheetTest {
     @Test
     fun `the pill says which session, its state and how many are open`() {
         sheet()
-        compose.onNodeWithContentDescription("Production, live, 2 sessions").performClick()
+        compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()
     }
 
     @Test
@@ -95,11 +95,11 @@ class SessionSheetTest {
     @Test
     fun `new session, search and close session act on the selected session`() {
         sheet()
-        compose.onNodeWithText("New session").performClick()
+        compose.onNodeWithText("New Session").performClick()
         sheet()
         compose.onNodeWithText("Search").performClick()
         sheet()
-        compose.onNodeWithText("Close session").performClick()
+        compose.onNodeWithText("Close Session").performClick()
         assertEquals(listOf("dismiss", "new", "dismiss", "search", "dismiss", "close 1"), events)
     }
 
@@ -136,6 +136,6 @@ class SessionSheetTest {
         compose.onNodeWithText("Stop logging").performClick()
         assertEquals(listOf("dismiss", "stop"), events)
         sheet(isLogging = false, canLog = false)
-        compose.onAllNodesWithText("Log session to file…").assertCountEquals(0)
+        compose.onAllNodesWithText("Log Session to File…").assertCountEquals(0)
     }
 }

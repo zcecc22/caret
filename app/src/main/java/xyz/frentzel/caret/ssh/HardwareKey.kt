@@ -4,9 +4,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
-import xyz.frentzel.caret.ssh.sign.JcaSigner
-import xyz.frentzel.caret.ssh.sign.SshSigner
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -14,6 +11,9 @@ import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.UUID
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 private const val HARDWARE_ALIAS_PREFIX = "ssh_hw_"

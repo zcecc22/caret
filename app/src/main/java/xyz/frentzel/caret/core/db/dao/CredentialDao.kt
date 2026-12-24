@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.core.db.dao
 
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import android.content.ContentValues
 import android.database.Cursor
 import kotlinx.coroutines.flow.Flow
@@ -9,15 +8,16 @@ import xyz.frentzel.caret.core.db.CaretDatabase.Companion.AGENT_KEYS
 import xyz.frentzel.caret.core.db.CaretDatabase.Companion.CREDENTIALS
 import xyz.frentzel.caret.core.db.blobOrNull
 import xyz.frentzel.caret.core.db.bool
-import xyz.frentzel.caret.core.db.int
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import xyz.frentzel.caret.core.db.firstOrNull
 import xyz.frentzel.caret.core.db.idArg
+import xyz.frentzel.caret.core.db.int
 import xyz.frentzel.caret.core.db.long
 import xyz.frentzel.caret.core.db.putOrNull
 import xyz.frentzel.caret.core.db.rows
 import xyz.frentzel.caret.core.db.string
 import xyz.frentzel.caret.core.db.stringOrNull
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
 
 interface CredentialDao {
     suspend fun getById(id: Long): CredentialEntity?

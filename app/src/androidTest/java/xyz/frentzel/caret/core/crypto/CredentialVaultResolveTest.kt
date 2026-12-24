@@ -1,19 +1,20 @@
 package xyz.frentzel.caret.core.crypto
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import xyz.frentzel.caret.core.db.dao.CredentialDao
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
-import xyz.frentzel.caret.ssh.SignatureGate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import xyz.frentzel.caret.ssh.AuthMethod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import xyz.frentzel.caret.core.db.dao.CredentialDao
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
+import xyz.frentzel.caret.ssh.AuthMethod
+import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
+import xyz.frentzel.caret.ssh.SignatureGate
 
 /** In-memory stand-in for the database - CredentialVault.resolve never needs a real database, only a row. */
 private class FakeCredentialDao : CredentialDao {
@@ -39,9 +40,8 @@ private class FakeCredentialDao : CredentialDao {
         rows[id]?.let { rows[id] = it.copy(label = label) }
     }
 
-
-    override suspend fun setConfirmEachSignature(id: Long, on: Boolean) {
-        rows[id]?.let { rows[id] = it.copy(confirmEachSignature = on) }
+    override suspend fun setSignatureConfirmation(id: Long, confirmation: SignatureConfirmation) {
+        rows[id]?.let { rows[id] = it.copy(confirmEachSignature = confirmation.confirms, signaturePeriodSeconds = confirmation.periodSeconds) }
     }
 
     override suspend fun delete(credential: CredentialEntity) {

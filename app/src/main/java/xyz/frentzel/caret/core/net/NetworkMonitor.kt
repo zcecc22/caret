@@ -14,6 +14,9 @@ fun interface NetworkMonitor {
     /** Starts calling [onChange] (from any thread) until the returned handle is closed. */
     fun start(onChange: () -> Unit): AutoCloseable
 
+    /** Whether the phone has any network now, internet behind it or not. */
+    fun isOnline(): Boolean = true
+
     companion object {
         /** Never reports a change: the JVM tests' default. */
         val NONE = NetworkMonitor { AutoCloseable {} }
@@ -22,6 +25,9 @@ fun interface NetworkMonitor {
 
 /** [NetworkMonitor] on [ConnectivityManager]'s default-network callback. */
 class AndroidNetworkMonitor(private val context: Context) : NetworkMonitor {
+    override fun isOnline(): Boolean =
+        context.getSystemService(ConnectivityManager::class.java)?.let { it.activeNetwork != null } ?: true
+
     override fun start(onChange: () -> Unit): AutoCloseable {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return AutoCloseable {}
         val callback = object : ConnectivityManager.NetworkCallback() {

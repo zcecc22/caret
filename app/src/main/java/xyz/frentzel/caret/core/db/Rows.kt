@@ -3,7 +3,7 @@ package xyz.frentzel.caret.core.db
 import android.content.ContentValues
 import android.database.Cursor
 
-// Column helpers for the DAOs. Booleans are 0/1 integers, as Room stored them; ContentValues
+// Column helpers for the DAOs. Booleans are 0/1 integers; ContentValues
 // binds a Boolean that way itself.
 
 internal fun Cursor.long(column: String): Long = getLong(getColumnIndexOrThrow(column))

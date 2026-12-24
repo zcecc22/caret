@@ -1,9 +1,8 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.testing.verifierIn
-import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +19,7 @@ import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.NoopSessionAlerts
 import xyz.frentzel.caret.testing.TestSshServer
+import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
 
 /**

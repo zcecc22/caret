@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh.fido
 
-import xyz.frentzel.caret.testing.testBackend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.frentzel.caret.ssh.port.DecodedKey
+import xyz.frentzel.caret.testing.testBackend
 
 class ResidentKeyImportTest {
     private val authenticator = SoftwareAuthenticator()
@@ -40,7 +40,7 @@ class ResidentKeyImportTest {
 
     @Test
     fun `a key without credential management says why`() {
-        screen = SecurityKeyScreen(gate, SoftwareAuthenticator(supportsCredentialManagement = false))
+        screen = SecurityKeyScreen(gate, SoftwareAuthenticator(supportsCredentialManagement = false), listOf("123456"))
         val e = runCatching { downloadResidentKeys(gate, "security key") }.exceptionOrNull()
         assertTrue("$e", e is SecurityKeyFailed && e.message!!.contains("Credential management"))
     }

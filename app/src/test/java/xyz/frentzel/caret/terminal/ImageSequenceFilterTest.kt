@@ -1,9 +1,9 @@
 package xyz.frentzel.caret.terminal
 
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 
 class ImageSequenceFilterTest {
     private val esc = "\u001b"

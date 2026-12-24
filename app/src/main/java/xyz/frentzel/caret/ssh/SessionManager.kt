@@ -1,32 +1,36 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.Negotiated
-import xyz.frentzel.caret.core.net.NetworkMonitor
-import xyz.frentzel.caret.ssh.port.SshBackend
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
-import xyz.frentzel.caret.core.db.dao.HostDao
-import xyz.frentzel.caret.service.SessionAlerts
-import xyz.frentzel.caret.service.SessionService
-import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
-import xyz.frentzel.caret.terminal.TerminalCursorStyle
-import xyz.frentzel.caret.terminal.toEngineConstant
+import com.termux.terminal.TerminalEmulator
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
+import xyz.frentzel.caret.core.db.dao.HostDao
+import xyz.frentzel.caret.core.net.NetworkMonitor
+import xyz.frentzel.caret.core.prefs.ClipboardPreferences
+import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
+import xyz.frentzel.caret.service.SessionAlerts
+import xyz.frentzel.caret.service.SessionService
+import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.SshBackend
+import xyz.frentzel.caret.terminal.TerminalCursorStyle
+import xyz.frentzel.caret.terminal.toEngineConstant
 
 /** Shared with `RemoteExec`, so key enrolment and an interactive session trust the same known_hosts file. */
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
@@ -39,7 +43,7 @@ private const val PROBE_TIMEOUT_MS = 5_000L
 private const val TAG = "SessionManager"
 
 internal const val AGENT_OFF_FOR_TAB =
-    "Agent Forwarding is off for this session. Connect from Servers to forward again."
+    "Agent Forwarding is off for this Session. Connect from Servers to forward again."
 
 enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED }
 
@@ -51,7 +55,8 @@ data class TerminalSize(val cols: Int, val rows: Int, val cellWidthPx: Int, val 
  * current [SshConnection] for this id - stable while connected, replaced wholesale on a
  * reconnect (a new TCP connection means a new PTY and a new [com.termux.terminal.TerminalEmulator]
  * - there is no way to hand the old shell's buffer to a new one, so a reconnect starts a fresh
- * screen, same as any other terminal app after a dropped connection).
+ * screen, same as any other terminal app after a dropped connection). Until it has, [screen] is the
+ * old one.
  */
 data class SessionSummary(
     val id: Long,
@@ -78,6 +83,11 @@ data class SessionSummary(
     val trace: ConnectTrace? = null,
     /** What the target's key exchange settled on; set only while [status] is CONNECTED. */
     val negotiated: Negotiated? = null,
+    /**
+     * The screen to show: [connection]'s own, or while that has none (it is still being dialled, or
+     * failed), the one the session had before it dropped, so what was on it can still be read.
+     */
+    val screen: TerminalEmulator? = connection.emulatorOrNull,
 )
 
 /**
@@ -96,7 +106,7 @@ class SessionManager(
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val sessionAlerts: SessionAlerts,
     private val backend: SshBackend,
-    networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
+    private val networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
 ) {
     // Not tied to any Activity/Composition lifecycle; a coroutine launched here must keep running
     // (a reconnect backoff, a reader loop) regardless of what the UI is doing.
@@ -128,6 +138,10 @@ class SessionManager(
     @Volatile
     private var lastKnownSize: TerminalSize? = null
 
+    /** The session the user is looking at, if any. Set by the terminal screen while it is showing. */
+    @Volatile
+    var shownSessionId: Long? = null
+
     private class Entry(
         val id: Long,
         val spec: ConnectionSpec,
@@ -138,6 +152,8 @@ class SessionManager(
         @Volatile var connection: SshConnection,
         @Volatile var status: SessionStatus,
         @Volatile var error: String? = null,
+        // The last connection's screen, kept while a new one is dialled: see SessionSummary.screen.
+        @Volatile var lastScreen: TerminalEmulator? = null,
         // Published as SessionSummary.connectedAtElapsedRealtime: see that field's doc for why the
         // connect instant is session state instead of the uptime card's own remember. Set only
         // where `status` is promoted to CONNECTED, and cleared everywhere `status` leaves it, so
@@ -160,8 +176,6 @@ class SessionManager(
         // True only while reconnectWithBackoff sleeps between attempts: a network change may cut
         // that sleep short, but never an attempt already dialling.
         @Volatile var waitingToRetry: Boolean = false,
-        // Refreshed by attemptConnect() on every (re)connect, and
-        // published as ids and not resolved entities - see SessionSummary.
         // Bumped at the start of every attemptConnect() (a fresh connect or a reconnect) and again
         // by handleDisconnected(): see attemptConnect's comment on why this exists.
         val generation: AtomicLong = AtomicLong(0),
@@ -238,10 +252,16 @@ class SessionManager(
         }
         publish()
         entry.backoffJob?.cancel()
-        entry.connection.disconnect() // the old, dead connection - freshen up before retrying it
-        entry.connection = connectionFactory(entry.id)
+        replaceConnection(entry)
         if (discardIfClosed(entry)) return
         managerScope.launch { attemptConnect(entry) }
+    }
+
+    /** Swaps the old, dead connection for a fresh one to dial, keeping its screen to look at. */
+    private fun replaceConnection(entry: Entry) {
+        entry.lastScreen = entry.connection.emulatorOrNull ?: entry.lastScreen
+        entry.connection.disconnect()
+        entry.connection = connectionFactory(entry.id)
     }
 
     /**
@@ -292,6 +312,9 @@ class SessionManager(
             backend,
             onDisconnected = { clean -> handleDisconnected(id, clean) },
             onAgentForwardingRefused = { handleAgentForwardingRefused(id) },
+            // Only the session being looked at: one in the background could otherwise replace what
+            // the user copied elsewhere, with nothing on screen to show for it.
+            mayWriteClipboard = { shownSessionId == id && ClipboardPreferences.getServersMayWrite(context) },
         )
 
     internal fun handleAgentForwardingRefused(id: Long) {
@@ -311,11 +334,14 @@ class SessionManager(
     // Reasoned from the code, not reproduced: hitting the window needs sub-millisecond timing that
     // typing `exit` into a connected shell doesn't exercise. myGeneration is snapshotted before
     // connect(); handleDisconnected() bumps it, so the promotion only lands if nothing intervened.
-    private suspend fun attemptConnect(entry: Entry) {
+    //
+    // [retry] is one of reconnectWithBackoff's: the session stays RECONNECTING throughout, unless
+    // another try would be pointless. It is one long wait to the user, not a failure per attempt.
+    private suspend fun attemptConnect(entry: Entry, retry: Boolean = false) {
         val size = entry.lastSize ?: return
         val myGeneration = entry.generation.incrementAndGet()
-        entry.status = SessionStatus.CONNECTING
-        entry.error = null
+        entry.status = if (retry) SessionStatus.RECONNECTING else SessionStatus.CONNECTING
+        if (!retry) entry.error = null
         entry.agentRefused = false
         entry.retryPointless = false
         // A reconnect is a new connection, so its uptime starts over instead of counting through
@@ -326,7 +352,10 @@ class SessionManager(
             File(context.filesDir, KNOWN_HOSTS_FILE_NAME),
             hostVerificationGate,
             entry.id,
-            entry.label
+            entry.label,
+            onNotSaved = {
+                sessionAlerts.notice(entry.id, entry.label, "Couldn't save this server's Host Key, so Caret will ask about it again.")
+            },
         )
         // Re-labelled on every attempt (including reconnects), since cancel() below clears it - see
         // KeyboardInteractiveGate.label's doc.
@@ -361,6 +390,7 @@ class SessionManager(
             if (entry.generation.get() == myGeneration) {
                 entry.status = SessionStatus.CONNECTED
                 entry.connectedOnce = true
+                entry.lastScreen = null
                 entry.error = null
                 // Same generation guard as the status write it accompanies: a stale attempt that
                 // loses the CONNECTED race must not leave a connect instant behind either, or a
@@ -377,16 +407,21 @@ class SessionManager(
             }
             recordUse(entry)
         } catch (e: Exception) {
+            // This coroutine was cancelled: closed, or replaced by a newer attempt that speaks for
+            // the entry now. A cancellation from inside the connection is a failure like any other.
+            currentCoroutineContext().ensureActive()
             // Only the current attempt speaks for the entry: a stale one failing late must not stop
             // the reconnect loop that replaced it (retryPointless) or take its agent keys away.
             if (entry.generation.get() == myGeneration) {
                 entry.retryPointless = e.makesRetryPointless()
                 val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
                 if (droppedKeys) entry.agentKeys = emptyList()
-                entry.status = SessionStatus.FAILED
-                // On the error line the user is reading: a notice here can sit behind the keyboard.
-                entry.error = describeConnectFailure(e, entry.spec.authMethod) +
-                        if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
+                if (!retry || entry.retryPointless) {
+                    entry.status = SessionStatus.FAILED
+                    // On the error line the user is reading: a notice here can sit behind the keyboard.
+                    entry.error = describeConnectFailure(e, entry.spec.authMethod) +
+                            if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
+                }
             }
         } finally {
             // The attempt is over one way or another - see HostVerificationGate's class doc.
@@ -427,7 +462,7 @@ class SessionManager(
             publish()
         } else {
             entry.status = SessionStatus.RECONNECTING
-            entry.error = "Connection lost - reconnecting"
+            entry.error = "Connection lost, reconnecting"
             sessionAlerts.dropped(id, entry.label)
             publish()
             // Cancel any backoff loop already in flight before starting a new one. Without this, a
@@ -474,7 +509,11 @@ class SessionManager(
         }
     }
 
-    /** Exponential backoff, capped, for as long as [entries] still holds this id and nothing else has intervened. */
+    /**
+     * Exponential backoff, capped, for as long as [entries] still holds this id and nothing else has
+     * intervened. With no network at all it doesn't dial: [onNetworkChanged] cuts the wait short when
+     * one appears, and looking again now and then covers a phone that didn't say.
+     */
     private suspend fun reconnectWithBackoff(entry: Entry, firstDelayMs: Long = reconnectInitialDelayMs) {
         var delayMs = reconnectInitialDelayMs
         var wait = firstDelayMs
@@ -482,24 +521,20 @@ class SessionManager(
             entry.waitingToRetry = true
             try {
                 delay(wait)
+                while (!networkMonitor.isOnline()) {
+                    delay(RECONNECT_MAX_DELAY_MS)
+                    delayMs = reconnectInitialDelayMs
+                }
             } finally {
                 entry.waitingToRetry = false
             }
             if (entries[entry.id] !== entry) return // closed, or replaced by a manual reconnect
             if (entry.status != SessionStatus.RECONNECTING) return
-            entry.connection.disconnect() // the old, dead connection - freshen up before retrying it
-            entry.connection = connectionFactory(entry.id)
+            replaceConnection(entry)
             if (discardIfClosed(entry)) return
-            attemptConnect(entry)
-            if (entry.status == SessionStatus.CONNECTED) return
-            if (entries[entry.id] !== entry) return
-            if (entry.retryPointless) return
-            if (entry.status != SessionStatus.RECONNECTING) {
-                // attemptConnect() failed outright (SessionStatus.FAILED) instead of dying via
-                // onDisconnected: keep retrying on the same backoff instead of stopping silently.
-                entry.status = SessionStatus.RECONNECTING
-                publish()
-            }
+            attemptConnect(entry, retry = true)
+            // Connected, failed for good, or connected and already ended by an `exit`.
+            if (entry.status != SessionStatus.RECONNECTING) return
             delayMs = (delayMs * 2).coerceAtMost(RECONNECT_MAX_DELAY_MS)
             wait = delayMs
         }
@@ -523,6 +558,7 @@ class SessionManager(
                         it.status == SessionStatus.CONNECTED && it.agentKeys.isNotEmpty() && !it.agentRefused,
                         if (it.status == SessionStatus.FAILED) it.connection.connectTrace else null,
                         if (it.status == SessionStatus.CONNECTED) it.connection.negotiated else null,
+                        it.connection.emulatorOrNull ?: it.lastScreen,
                     )
                 }
     }

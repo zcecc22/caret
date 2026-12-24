@@ -34,22 +34,23 @@ val DEFAULT_TERMINAL_TEXT_SIZE_SP = 14.sp
  * scopes Compose's invalidation to this draw. The session screen coalesces those to ~16 ms.
  *
  * [topRow] is the external buffer row at the viewport's top (`<= 0`; 0 is the live screen bottom).
- * [onMeasured] fires with the new (cols, rows, cellWidthPx, cellHeightPx) whenever the pixel size
- * or font metrics change, undebounced.
+ * [onMeasured] fires with the new grid and cell size whenever the pixel size or font metrics
+ * change, undebounced.
  */
 @Composable
 fun TerminalCanvas(
     emulator: TerminalEmulator?,
     frame: IntState,
-    onMeasured: (cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int) -> Unit,
+    onMeasured: (TerminalGrid, CellMetrics) -> Unit,
+    selectionColor: Int,
     modifier: Modifier = Modifier,
     fontSizeSp: TextUnit = DEFAULT_TERMINAL_TEXT_SIZE_SP,
     typeface: Typeface = Typeface.MONOSPACE,
     lineHeightMultiplier: Float = 1f,
     topRow: Int = 0,
     selection: TerminalSelection? = null,
-    selectionColor: Int = 0x662196F3,
-    searchHighlights: List<SearchHighlight> = emptyList(),
+    /** Asked for on every draw, so highlights move with the text under them. */
+    searchHighlights: () -> List<SearchHighlight> = { emptyList() },
 ) {
     val density = LocalDensity.current
     val renderer =
@@ -63,10 +64,7 @@ fun TerminalCanvas(
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(renderer, boxSize) {
         if (boxSize.width == 0 || boxSize.height == 0) return@LaunchedEffect
-        val cellWidthPx = renderer.fontWidth.toInt().coerceAtLeast(1)
-        val cellHeightPx = renderer.fontLineSpacing.coerceAtLeast(1)
-        val grid = terminalGrid(boxSize.width, boxSize.height, renderer.fontWidth, cellHeightPx)
-        onMeasured(grid.columns, grid.rows, cellWidthPx, cellHeightPx)
+        onMeasured(renderer.cells.grid(boxSize.width, boxSize.height), renderer.cells)
     }
 
     Canvas(
@@ -90,7 +88,7 @@ private fun DrawScope.drawTerminal(
     topRow: Int,
     selection: TerminalSelection?,
     selectionColor: Int,
-    searchHighlights: List<SearchHighlight>,
+    searchHighlights: () -> List<SearchHighlight>,
 ) {
     @Suppress("UNUSED_EXPRESSION")
     frame.intValue
@@ -105,10 +103,10 @@ private fun DrawScope.drawTerminal(
     nativeCanvas.drawColor(backgroundColor)
     if (emulator != null) {
         renderer.render(emulator, nativeCanvas, topRow)
-        drawSearchHighlights(emulator, renderer, topRow, searchHighlights)
+        drawSearchHighlights(emulator, renderer.cells, topRow, searchHighlights())
         if (selection != null) drawSelectionHighlight(
             emulator,
-            renderer,
+            renderer.cells,
             topRow,
             selection.normalized(),
             selectionColor
@@ -117,64 +115,56 @@ private fun DrawScope.drawTerminal(
 }
 
 /**
- * Where TerminalRenderer draws a screen row's cells: its first row starts one line spacing plus the
- * (negative) ascent down, not at 0, so `row * lineSpacing` put highlights a fraction of a row high.
+ * One search hit to paint, from ([startRow], [startCol]) up to but not including ([endRow],
+ * [endCol]): it covers several rows when the text wrapped. Rows are in `topRow`'s coordinates.
  */
-private fun rowTop(renderer: TerminalRenderer, screenRow: Int): Float =
-    (renderer.fontLineSpacingAndAscent + screenRow * renderer.fontLineSpacing).toFloat()
-
-/** One search hit to paint: [externalRow] in the same coordinates as `topRow`. */
-data class SearchHighlight(val externalRow: Int, val col: Int, val length: Int, val color: Int)
+data class SearchHighlight(val startRow: Int, val startCol: Int, val endRow: Int, val endCol: Int, val color: Int)
 
 private fun DrawScope.drawSearchHighlights(
     emulator: TerminalEmulator,
-    renderer: TerminalRenderer,
+    cells: CellMetrics,
     topRow: Int,
     highlights: List<SearchHighlight>,
 ) {
-    if (highlights.isEmpty()) return
-    val cellWidth = renderer.fontWidth
-    val cellHeight = renderer.fontLineSpacing.toFloat()
-    for (h in highlights) {
-        val screenRow = h.externalRow - topRow
-        if (screenRow !in 0 until emulator.mRows) continue
-        val start = h.col.coerceIn(0, emulator.mColumns)
-        val end = (h.col + h.length).coerceIn(start, emulator.mColumns)
-        drawRect(
-            color = Color(h.color),
-            topLeft = Offset(start * cellWidth, rowTop(renderer, screenRow)),
-            size = Size((end - start) * cellWidth, cellHeight),
-        )
-    }
+    for (h in highlights) drawCells(emulator, cells, topRow, h.startRow, h.startCol, h.endRow, h.endCol, Color(h.color))
 }
 
 /**
  * Drawn over whatever TerminalRenderer.render already painted, rather than threading a selection
- * rectangle through the vendored port's row loop. [highlightColor] comes from the caller because
- * the engine's colour model has no selection slot at all.
+ * rectangle through the port's row loop. [highlightColor] comes from the caller because the
+ * engine's colour model has no selection slot at all.
  */
 private fun DrawScope.drawSelectionHighlight(
     emulator: TerminalEmulator,
-    renderer: TerminalRenderer,
+    cells: CellMetrics,
     topRow: Int,
     selection: TerminalSelection,
-    highlightColor: Int
+    highlightColor: Int,
+) = drawCells(
+    emulator, cells, topRow,
+    selection.startRow, selection.startCol, selection.endRow, selection.endCol + 1,
+    Color(highlightColor),
+)
+
+/** Fills a run of text that may cross rows: to the right edge, whole rows, then up to [endCol]. */
+private fun DrawScope.drawCells(
+    emulator: TerminalEmulator,
+    cells: CellMetrics,
+    topRow: Int,
+    startRow: Int,
+    startCol: Int,
+    endRow: Int,
+    endCol: Int,
+    color: Color,
 ) {
-    val cellWidth = renderer.fontWidth
-    val cellHeight = renderer.fontLineSpacing.toFloat()
-    val highlight = Color(highlightColor)
-    val firstScreenRow = max(0, selection.startRow - topRow)
-    val lastScreenRow = min(emulator.mRows - 1, selection.endRow - topRow)
-    if (firstScreenRow > lastScreenRow) return
-    for (screenRow in firstScreenRow..lastScreenRow) {
-        val externalRow = screenRow + topRow
-        val startCol = if (externalRow == selection.startRow) selection.startCol else 0
-        val endColExclusive =
-            if (externalRow == selection.endRow) selection.endCol + 1 else emulator.mColumns
+    for (screenRow in max(0, startRow - topRow)..min(emulator.mRows - 1, endRow - topRow)) {
+        val row = screenRow + topRow
+        val from = if (row == startRow) startCol.coerceIn(0, emulator.mColumns) else 0
+        val to = if (row == endRow) endCol.coerceIn(from, emulator.mColumns) else emulator.mColumns
         drawRect(
-            color = highlight,
-            topLeft = Offset(startCol * cellWidth, rowTop(renderer, screenRow)),
-            size = Size((endColExclusive - startCol) * cellWidth, cellHeight),
+            color = color,
+            topLeft = Offset(cells.left(from), cells.top(screenRow)),
+            size = Size((to - from) * cells.width, cells.height.toFloat()),
         )
     }
 }

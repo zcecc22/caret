@@ -1,11 +1,11 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.KeyFormats
-import xyz.frentzel.caret.ssh.port.DecodedKey
 import androidx.activity.ComponentActivity
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
+import xyz.frentzel.caret.ssh.port.DecodedKey
+import xyz.frentzel.caret.ssh.port.KeyFormats
 
 /**
  * Parsed once so the PEM does not outlive this call. The certificate is dropped on purpose: the

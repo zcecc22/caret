@@ -1,9 +1,9 @@
 package xyz.frentzel.caret.feature.host
 
-import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.db.entities.isSshKey
 
 /**
  * `null` when the delete may proceed, else a message naming the dependents.
@@ -19,7 +19,7 @@ fun hostDeleteBlockReason(host: HostEntity, dependents: List<HostEntity>): Strin
     if (dependents.isEmpty()) return null
     val names = dependents.joinToString(", ") { it.label ?: it.hostname }
     val subject = if (dependents.size == 1) "it" else "them"
-    return "Can't delete ${host.label ?: host.hostname}: still used as a Jump Host by $names. Update $subject to connect directly (or through another host) first."
+    return "Can't delete ${host.label ?: host.hostname}: still used as a Jump Host by $names. Update $subject to connect directly (or through another server) first."
 }
 
 suspend fun deleteHostWithCleanup(

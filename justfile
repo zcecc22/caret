@@ -13,7 +13,6 @@ hooks:
 check:
     ./gradlew assembleDebug testDebugUnitTest lintDebug
     tools/check-invariants.sh
-    test -z "$(git status --porcelain terminal-core/src)"
 
 # Local R8 check, debug-signed. Never distribute the result.
 release-check:

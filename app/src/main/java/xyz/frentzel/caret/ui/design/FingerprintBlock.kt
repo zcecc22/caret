@@ -1,7 +1,5 @@
 package xyz.frentzel.caret.ui.design
 
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
 import android.content.ClipData
 import android.os.Build
 import android.widget.Toast
@@ -22,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import xyz.frentzel.caret.R
 
 private const val FINGERPRINT_GROUP_SIZE = 8
 

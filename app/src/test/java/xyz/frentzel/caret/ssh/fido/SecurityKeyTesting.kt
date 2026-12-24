@@ -1,13 +1,5 @@
 package xyz.frentzel.caret.ssh.fido
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
 import java.io.Closeable
 import java.math.BigInteger
 import java.security.KeyPair
@@ -20,6 +12,14 @@ import java.security.spec.ECGenParameterSpec
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
 
 private const val PIN_ATTEMPTS = 8
 
@@ -206,6 +206,9 @@ class SecurityKeyScreen(
      */
     val prompts = CopyOnWriteArrayList<SecurityKeyPrompt>()
 
+    /** How many PINs had been asked for, each time a key was. */
+    val pinsAskedBeforeConnect = CopyOnWriteArrayList<Int>()
+
     /** The prompt label each time a key was asked for, read as the gate asks, so never missed. */
     val connectLabels = CopyOnWriteArrayList<String>()
 
@@ -213,6 +216,7 @@ class SecurityKeyScreen(
         scope.launch {
             gate.serve {
                 gate.prompt.value?.let { connectLabels += it.label }
+                pinsAskedBeforeConnect += prompts.count { it is SecurityKeyPrompt.Pin }
                 authenticator ?: kotlinx.coroutines.awaitCancellation()
             }
         }

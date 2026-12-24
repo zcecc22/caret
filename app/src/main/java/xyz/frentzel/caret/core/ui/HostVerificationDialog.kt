@@ -3,7 +3,6 @@ package xyz.frentzel.caret.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import xyz.frentzel.caret.ui.design.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -17,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.HostVerificationRequest
+import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 import xyz.frentzel.caret.ui.design.MachineText
 
@@ -61,12 +61,12 @@ private fun TofuDialog(request: HostVerificationRequest, modifier: Modifier = Mo
                 )
                 FingerprintBlock(request.fingerprint)
                 Text(
-                    "First connection to this host. Caret will remember this Key and warn you if it changes.",
+                    "First connection to this Host. Caret will remember this Key and warn you if it changes.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { request.decide(true) }) { Text("Trust and connect") } },
+        confirmButton = { TextButton(onClick = { request.decide(true) }) { Text("Trust and Connect") } },
         dismissButton = { TextButton(onClick = { request.decide(false) }) { Text("Cancel") } },
     )
 }
@@ -105,9 +105,9 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // Both, so there is something to compare with what the server's admin reports.
-                request.previousFingerprints.forEach { previous -> CaptionedFingerprint("Trusted before", previous) }
-                if (request.previousFingerprints.isEmpty()) FingerprintBlock(request.fingerprint)
-                else CaptionedFingerprint("Presented now", request.fingerprint)
+                request.previousKeys.forEach { CaptionedFingerprint("Trusted before (${it.type})", it.fingerprint) }
+                if (request.previousKeys.isEmpty()) FingerprintBlock(request.fingerprint)
+                else CaptionedFingerprint("Presented now (${request.keyType})", request.fingerprint)
                 Text(
                     "Only continue if you're sure this change is expected.",
                     style = MaterialTheme.typography.bodySmall,
@@ -116,9 +116,9 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
                     value = confirmText,
                     onValueChange = { confirmText = it },
                     modifier = Modifier.fillMaxWidth(),
-                    // Labelled, so the empty box says what it is for and why Connect anyway waits.
+                    // Labelled, so the empty box says what it is for and why Connect Anyway waits.
                     label = { Text("Type $MISMATCH_CONFIRM_PHRASE") },
-                    supportingText = { Text("Connect anyway unlocks once this matches.") },
+                    supportingText = { Text("Connect Anyway unlocks once this matches.") },
                     singleLine = true,
                 )
             }
@@ -129,9 +129,9 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
                 // An exact match on the typed phrase, nothing looser.
                 enabled = confirmText == MISMATCH_CONFIRM_PHRASE,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text("Connect anyway") }
+            ) { Text("Connect Anyway") }
         },
-        dismissButton = { TextButton(onClick = { request.decide(false) }) { Text("Cancel (recommended)") } },
+        dismissButton = { TextButton(onClick = { request.decide(false) }) { Text("Cancel (Recommended)") } },
     )
 }
 

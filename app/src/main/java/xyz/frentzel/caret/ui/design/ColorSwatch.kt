@@ -1,14 +1,12 @@
 package xyz.frentzel.caret.ui.design
 
-import xyz.frentzel.caret.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -17,11 +15,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import xyz.frentzel.caret.R
+
+/** The colours a server can be tagged with. */
+object TagColors {
+    /** Selenized accents as packed ARGB, in [names] order. */
+    val argb: List<Int> = Selenized.tagAccents.map { it.toArgb() }
+
+    /** So TalkBack names a colour instead of reading an index. */
+    val names = listOf("Orange", "Yellow", "Cyan", "Blue", "Violet", "Magenta")
+}
 
 /**
  * [argb] null is the "no colour" choice, drawn as an outline so it cannot be read as a near-black

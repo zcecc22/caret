@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.core.log
 
 import android.util.Log
+import java.util.concurrent.ConcurrentHashMap
 import org.slf4j.ILoggerFactory
 import org.slf4j.IMarkerFactory
 import org.slf4j.Logger
@@ -13,7 +14,6 @@ import org.slf4j.helpers.NOPMDCAdapter
 import org.slf4j.spi.MDCAdapter
 import org.slf4j.spi.SLF4JServiceProvider
 import xyz.frentzel.caret.BuildConfig
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The SLF4J 2.x binding sshj logs through: every logger forwards to [android.util.Log]. Found by

@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import java.security.PublicKey
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import java.security.PublicKey
 
 /** sshj's verifier interface over Caret's [HostKeyCheck]. A key that can't be encoded is refused. */
 internal class SshjHostKeyVerifier(private val check: HostKeyCheck) : HostKeyVerifier {

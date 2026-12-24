@@ -42,6 +42,11 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - Database tests run on Robolectric (test-only). Every Robolectric class needs
   `@ConscryptMode(ConscryptMode.Mode.OFF)`: otherwise Robolectric installs Conscrypt JVM-wide, and
   the sshj tests that run after it in the same JVM fail on Conscrypt's Ed25519 keys.
+- Device tests (`app/src/androidTest`) and `ShrunkSmokeTest` (the R8 build signing in to a real
+  `sshd`) run in CI's `device` job through `tools/device-tests.sh`, emulator only: a test run
+  uninstalls the app. `-Pcaret.testShrunk` points them at the release build. Compile them after
+  changing a DAO or the Vault: `./gradlew compileDebugAndroidTestKotlin`.
+- Workflow actions are pinned to commit SHAs, with the tag in a comment.
 - The local SDK's binaries aren't executable for this user: run apksigner as
   `java -jar /opt/android-sdk/build-tools/37.0.0/lib/apksigner.jar`.
 
@@ -104,6 +109,13 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `AppContainer.sshBackend` the one line that picks it; `org.apache.sshd` only in unit test sources
   (enforced by `tools/check-invariants.sh`). OpenSSH formats (keys, certificates, signatures,
   known_hosts, the agent protocol) are Caret's own code, not the library's.
+- A Host Key is checked against every plain known_hosts line for that host, whatever its type: a
+  known host presenting another type is a changed host (the OVERRIDE dialog), never a first
+  connection. Overriding drops all its plain lines, never `@revoked` or `@cert-authority`.
+- Secrets typed or generated in the server editor live in `HostEditors` (a `ViewModel`), never in
+  saved instance state. Types that hold one redact `toString()`.
+- A server sets the Clipboard (OSC 52) only from the Session on screen (`shownSessionId`), and only
+  while Settings allows it.
 - Connections must notice a dead path. Every backend honours `SshTimings` (`ssh/port`): connect
   timeout, KEX timeout, and keepalives that expect a reply (`keepalive@openssh.com`, want-reply;
   a failure reply counts as alive) closing the transport after `keepAliveMaxMissed` unanswered.
@@ -117,7 +129,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 ## Layout (`app/src/main/java/xyz/frentzel/caret/`)
 - `AppContainer`: the hand-wired object graph (no DI framework), one per process, owned by
   `CaretApplication`; activities and services read `context.appContainer`.
-- `ssh/`: connection (`SshConnection`, `RemoteExec`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
+- `MainActivity` (window, permissions) → `CaretApp` (navigation, prompt dialogs) → `ServerConnector`
+  (resolve Credentials and Jump Hosts, open a Session).
+- `ssh/`: connection (`SshConnection`, with `SessionBell` and `SessionAgent`; `RemoteExec`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
   agent forwarding (`AgentForwarding`: the agent protocol), host-key verification
   (`TofuKnownHostsVerifier`), `SignatureGate` (biometric confirm bridge for signatures; `approve` lets one approval cover a Key and destination for its period),
   `SecurityKeys`. All on the port, none on the library.
@@ -143,15 +157,17 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once),
   `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).
 - `core/log/`: `AndroidLogProvider`, the SLF4J 2 binding sshj logs through (to `android.util.Log`).
-- `core/db/`: `CaretDatabase` (platform SQLite, schema v1: hosts, credentials, host_groups) and
+- `core/db/`: `CaretDatabase` (platform SQLite, schema v1: hosts, credentials; a file from before
+  2026-12-24 still has an unused `host_groups`) and
   its DAOs (interface + `Sqlite*Dao`).
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
-- `terminal/`: renderer, input, gestures, selection, `TerminalScheme` (fixed Selenized ANSI mapping),
+- `terminal/`: renderer, input, gestures, selection, `CellMetrics` (`TerminalGrid.kt`: the only
+  touch-to-cell mapping), `TerminalViewState` (scroll, zoom, search, latches; survives rotation), `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: the session pill, then `⎋ ⇥ ⇤ ^ ⌥` paste `← → ↑ ↓`,
   every key a vector icon (Material Symbols; `ic_key_escape` and `ic_key_keyboard_show` are Caret's own), then the keyboard toggle as one more key cap of the same width, no divider;
   all fit a 412dp phone, `KeyRowTest`).
-- `feature/`: `home` (servers and open sessions, the one root), `host` (editor), `session`
+- `feature/`: `home` (servers and open sessions, the one root), `host` (editor: `HostEditorState`, sections, save), `session`
   (terminal), `keys`, `settings`, `nav` (the screen stack: `pushNav`, `popNav`).
 - `service/SessionService`: the foreground service that keeps sessions alive. `AppForeground`:
   whether an activity is started (toast vs notification in `SessionAlerts`).
@@ -181,14 +197,14 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 Accents also: magenta `#f275be`, orange `#ed8649`, violet `#af88eb`; bright variants
 `#ff665c #84c747 #ebc13d #58a3ff #ff84cd #53d6c7 #fd9456 #bd96fa`.
 Terminal ANSI 0–7: bg_1 red green yellow blue magenta cyan dim_0; 8–15: bg_2 + bright accents + fg_1.
-Server and group colours are six tag accents (`Selenized.tagAccents`): orange, yellow, cyan, blue,
+Server colours are six tag accents (`Selenized.tagAccents`): orange, yellow, cyan, blue,
 violet, magenta. No red or green: beside a server they read as failed and live (the user's call,
 2026-12-23). The terminal grid keeps `TerminalSideInset` (4dp) on each side.
 
 Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons or branding):
 - One root, no tab bar: Home ("Servers") holds open sessions as `LiveSessionCard`s, recents, and
-  servers as `HostTile`s in an adaptive grid, always alphabetical inside alphabetical groups (no
-  search, no sort, no manual order: the user's call, 2026-12-23). Keys and Settings are top-bar
+  servers as `HostTile`s in an adaptive grid, always alphabetical (no search, no sort, no
+  manual order: the user's call, 2026-12-23; no groups: 2026-12-24). Keys and Settings are top-bar
   actions; Settings is one page. Every other screen is a push with `ScreenScaffold`
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
   `SessionPill` at the left of the key row (floating beside the keyboard toggle with a hardware keyboard) opens `SessionSheet` (sessions, New session,
@@ -210,8 +226,10 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   Certificate, Fingerprint (a key's; not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
   Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
   Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, Key
-  Exchange, Legacy Algorithms, Quantum-safe, and the terminal settings Font, Cursor, Bell. The app's everyday objects stay lowercase: server, host,
-  session, group, label, file, connection. Not in internal exception or log text, SQL, or text
+  Exchange, Legacy Algorithms, Quantum-safe, the terminal settings Font, Cursor, Bell,
+  and (2026-12-24) Host, Session, File, Channel, Unused Keys, Key Handle, Secret, Columns × Rows.
+  Button labels capitalise every main word ("Copy Public Key"); titles, menu items and switches don't. The app's everyday objects stay lowercase: server,
+  label, connection. Not in internal exception or log text, SQL, or text
   matched against a library's messages.
 - Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
   machine (host keys, "on the host") and in code.

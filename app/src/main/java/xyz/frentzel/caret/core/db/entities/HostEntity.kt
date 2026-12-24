@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.core.db.entities
 
-
 /**
  * A saved SSH destination. The secret side of auth lives in CredentialEntity, referenced by id.
  *
@@ -25,11 +24,8 @@ data class HostEntity(
      * outside the database, and `resolveProxyChain` reports that as a connect-time error.
      */
     val proxyJumpHostId: Long? = null,
-    /** Null = ungrouped. A foreign key with `ON DELETE SET NULL`: deleting a group ungroups its hosts. */
-    val groupId: Long? = null,
-    /** Row accent override. Null falls through to the group's colour. */
+    /** The tag colour, packed ARGB, or null for none. See [xyz.frentzel.caret.ui.design.TagColors]. */
     val color: Int? = null,
-    /** Manual-order slot within this host's section. Null until manual order is seeded. */
     val agentForwarding: Boolean = false,
     /**
      * Offer the older key exchanges, ciphers and MACs too ([xyz.frentzel.caret.ssh.port.CryptoPolicy.LEGACY]),

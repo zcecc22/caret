@@ -2,12 +2,6 @@ package xyz.frentzel.caret.core.crypto
 
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import net.schmizz.sshj.common.KeyType
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -16,6 +10,12 @@ import java.security.Signature
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
+import net.schmizz.sshj.common.KeyType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * Which provider serves each algorithm sshj negotiates, on the device's real platform providers.

@@ -1,15 +1,15 @@
 package xyz.frentzel.caret.ssh.sshj
 
 import android.util.Log
+import java.nio.charset.Charset
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.connection.Connection
 import net.schmizz.sshj.connection.channel.OpenFailException
 import net.schmizz.sshj.connection.channel.direct.SessionChannel
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
-import java.nio.charset.Charset
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 private const val LOG_TAG = "AgentForwarding"
 private const val AGENT_CHANNEL_TYPE = "auth-agent@openssh.com"

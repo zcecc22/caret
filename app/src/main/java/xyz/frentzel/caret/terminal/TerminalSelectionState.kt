@@ -25,13 +25,12 @@ class TerminalSelectionState {
 
     fun selectWord(
         emulator: TerminalEmulator,
-        cellWidthPx: Int,
-        cellHeightPx: Int,
+        cells: CellMetrics,
         topRow: Int,
         offset: Offset
     ) {
-        val col = (offset.x / cellWidthPx).toInt().coerceIn(0, emulator.mColumns - 1)
-        val screenRow = (offset.y / cellHeightPx).toInt().coerceIn(0, emulator.mRows - 1)
+        val col = cells.column(offset.x).coerceIn(0, emulator.mColumns - 1)
+        val screenRow = cells.row(offset.y).coerceIn(0, emulator.mRows - 1)
         startRemainderPx = Offset.Zero
         endRemainderPx = Offset.Zero
         selection = wordSelectionAt(emulator, col, screenRow + topRow)
@@ -69,8 +68,7 @@ class TerminalSelectionState {
      */
     fun dragHandle(
         emulator: TerminalEmulator,
-        cellWidthPx: Int,
-        cellHeightPx: Int,
+        cells: CellMetrics,
         isStart: Boolean,
         dx: Float,
         dy: Float
@@ -78,15 +76,15 @@ class TerminalSelectionState {
         val sel = selection ?: return
         val remainder = if (isStart) startRemainderPx else endRemainderPx
         val newRemainder = Offset(remainder.x + dx, remainder.y + dy)
-        val colDelta = (newRemainder.x / cellWidthPx).toInt()
-        val rowDelta = (newRemainder.y / cellHeightPx).toInt()
+        val colDelta = (newRemainder.x / cells.width).toInt()
+        val rowDelta = (newRemainder.y / cells.height).toInt()
         if (colDelta == 0 && rowDelta == 0) {
             if (isStart) startRemainderPx = newRemainder else endRemainderPx = newRemainder
             return
         }
         val settled = Offset(
-            newRemainder.x - colDelta * cellWidthPx,
-            newRemainder.y - rowDelta * cellHeightPx
+            newRemainder.x - colDelta * cells.width,
+            newRemainder.y - rowDelta * cells.height
         )
         if (isStart) startRemainderPx = settled else endRemainderPx = settled
 

@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -19,7 +20,6 @@ import xyz.frentzel.caret.ssh.sign.JcaSigner
 import xyz.frentzel.caret.ssh.sign.verifySshSignature
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.testing.EachBackend
-import java.io.File
 
 private const val SSH_KEYGEN = "/usr/bin/ssh-keygen"
 

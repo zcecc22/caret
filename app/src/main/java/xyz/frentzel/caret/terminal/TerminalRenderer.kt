@@ -1,7 +1,7 @@
 /*
  * Ported from termux-app's `terminal-view/src/main/java/com/termux/view/TerminalRenderer.java`
  * at commit 3df69d1da197dd9bd71a3bafd902dffd720576b4 (https://github.com/termux/termux-app).
- * Upstream licence: GPLv3 only. See /NOTICE and terminal-core/VENDORING.md.
+ * Upstream licence: GPLv3 only. See /NOTICE.
  *
  * Changes from upstream:
  *  - Ported from Java to Kotlin, field/getter access adjusted accordingly.
@@ -52,6 +52,9 @@ class TerminalRenderer(textSize: Int, typeface: Typeface, lineHeightMultiplier: 
     private val fontAscent: Int = ceil(textPaint.ascent().toDouble()).toInt()
 
     val fontLineSpacingAndAscent: Int = fontLineSpacing + fontAscent
+
+    /** Where [render] puts each cell. */
+    val cells = CellMetrics(fontWidth.coerceAtLeast(1f), fontLineSpacing.coerceAtLeast(1), fontLineSpacingAndAscent)
 
     private val asciiMeasures =
         FloatArray(127).also { measures ->

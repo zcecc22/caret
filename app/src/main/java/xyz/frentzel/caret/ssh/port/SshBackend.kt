@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.ssh.port
 
-import xyz.frentzel.caret.ssh.sign.SshSigner
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import xyz.frentzel.caret.ssh.sign.SshSigner
 
 /**
  * The SSH library behind Caret, chosen once in `AppContainer`. Everything above this port speaks

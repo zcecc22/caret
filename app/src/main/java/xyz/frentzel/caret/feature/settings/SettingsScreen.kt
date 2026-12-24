@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.feature.settings
 
-import xyz.frentzel.caret.ui.design.ScreenScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import java.io.File
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.ui.design.LocalReadableInset
-import java.io.File
+import xyz.frentzel.caret.ui.design.ScreenScaffold
 
 /**
  * Settings, all on one page: the terminal (Font, Cursor, Scrollback, Key Row, Bell), the trusted

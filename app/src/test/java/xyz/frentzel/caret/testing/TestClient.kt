@@ -1,13 +1,13 @@
 package xyz.frentzel.caret.testing
 
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.HostVerificationRequest
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.KeyboardInteractivePrompt
 import xyz.frentzel.caret.ssh.TofuKnownHostsVerifier
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 
 /**
  * Plays the user in front of a host-key dialog: answers every request [HostVerificationGate] raises

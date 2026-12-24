@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh.fido
 
-import xyz.frentzel.caret.testing.testBackend
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -8,10 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import xyz.frentzel.caret.ssh.port.DecodedKey
 import xyz.frentzel.caret.ssh.publicKeyLineOf
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.attribute.PosixFilePermissions
-import java.util.concurrent.TimeUnit
+import xyz.frentzel.caret.testing.testBackend
 
 class OpenSshKeyWriterTest {
     @get:Rule

@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -133,6 +135,16 @@ android {
         }
     }
 
+    // -Pcaret.testShrunk runs the device tests against the R8 build instead (tools/device-tests.sh):
+    // debug-signed, with the few extra keeps a test APK needs from the app it is tested against.
+    if (project.hasProperty("caret.testShrunk")) {
+        testBuildType = "release"
+        buildTypes.getByName("release") {
+            proguardFiles("proguard-device-tests.pro")
+            testProguardFiles("proguard-device-tests.pro")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -163,6 +175,8 @@ android {
             // Design screenshots (testing/Screenshots.kt) render only when asked:
             // ./gradlew testDebugUnitTest --tests '*Screenshots*' -Pcaret.screenshots
             all { test ->
+                // In full: a CI failure once left only "AssertionError", with nothing to go on.
+                test.testLogging.exceptionFormat = TestExceptionFormat.FULL
                 test.systemProperty("caret.screenshots", project.hasProperty("caret.screenshots"))
                 test.systemProperty("caret.screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.path)
             }
@@ -188,6 +202,8 @@ android {
                 "META-INF/LICENSE-notice.md",
                 // Picnic post-quantum tables, 1.2 MB nothing in SSH can use.
                 "org/bouncycastle/pqc/legacy/picnic/**",
+                // Messages of the X.509 path reviewer, which nothing in SSH calls.
+                "org/bouncycastle/**/CertPathReviewerMessages*.properties",
             )
         }
     }

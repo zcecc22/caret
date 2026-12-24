@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.testing
 
-import androidx.compose.ui.test.printToString
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -11,9 +10,10 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
+import java.io.File
 import org.junit.Assume.assumeTrue
 import xyz.frentzel.caret.ui.design.CaretTheme
-import java.io.File
 
 /**
  * Renders a composable in [CaretTheme] and saves it as a PNG in `app/build/screenshots/`, for

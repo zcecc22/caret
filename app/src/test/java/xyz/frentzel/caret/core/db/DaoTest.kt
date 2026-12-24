@@ -5,9 +5,9 @@ import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteConstraintException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -22,7 +22,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.GroupEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 
 /**
@@ -38,7 +37,6 @@ class DaoTest {
     private val db = CaretDatabase(RuntimeEnvironment.getApplication(), name = null)
     private val hosts = db.hostDao
     private val credentials = db.credentialDao
-    private val groups = db.groupDao
 
     @After
     fun close() = db.close()
@@ -158,21 +156,6 @@ class DaoTest {
         assertEquals(listOf("gamma", "Alpha"), hosts.observeRecents().first().map { it.label })
         assertEquals(listOf("gamma"), hosts.observeRecents(limit = 1).first().map { it.label })
         assertEquals(listOf("newer", null), credentials.observeAll().first().map { it.label })
-    }
-
-    @Test
-    fun groups_alphabeticalAndUngroupingOnDelete() = runBlocking {
-        val credentialId = insertCredential()
-        val b = groups.insert(GroupEntity(name = "b", color = 1))
-        val a = groups.insert(GroupEntity(name = "A", color = 2))
-        val hostId = insertHost(credentialId)
-        hosts.update(hosts.getById(hostId)!!.copy(groupId = a))
-
-        assertEquals(listOf("A", "b"), groups.observeAll().first().map { it.name })
-
-        groups.delete(groups.observeAll().first().first { it.id == a })
-        assertNull(hosts.getById(hostId)!!.groupId)
-        assertEquals(listOf(b), groups.observeAll().first().map { it.id })
     }
 
     @Test

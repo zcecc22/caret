@@ -1,7 +1,8 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
-import xyz.frentzel.caret.ssh.port.Negotiated
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,15 +23,14 @@ import xyz.frentzel.caret.ssh.ConnectStep.SIGN_IN
 import xyz.frentzel.caret.ssh.StepState.DONE
 import xyz.frentzel.caret.ssh.StepState.FAILED
 import xyz.frentzel.caret.ssh.StepState.NOT_REACHED
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.verifierIn
-import java.net.InetAddress
-import java.net.ServerSocket
-import kotlin.concurrent.thread
 
 /** Each way a connection fails lands on its own step of the [ConnectTrace]. */
 @RunWith(Parameterized::class)

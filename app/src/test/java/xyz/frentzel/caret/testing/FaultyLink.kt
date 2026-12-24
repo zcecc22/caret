@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.testing
 
-import org.junit.rules.ExternalResource
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
@@ -9,6 +8,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
+import org.junit.rules.ExternalResource
 
 /**
  * A TCP relay between a client and [target]: the network between phone and server, with faults a

@@ -1,29 +1,30 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.CryptoPolicy
-import xyz.frentzel.caret.core.net.NetworkMonitor
-import xyz.frentzel.caret.testing.testBackend
 import android.content.Context
-import xyz.frentzel.caret.core.db.dao.HostDao
-import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.testing.FakeContext
-import xyz.frentzel.caret.testing.NoopSessionAlerts
+import java.io.File
+import java.security.KeyPairGenerator
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.security.KeyPairGenerator
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
+import xyz.frentzel.caret.core.db.dao.HostDao
+import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.net.NetworkMonitor
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.testing.FakeContext
+import xyz.frentzel.caret.testing.NoopSessionAlerts
+import xyz.frentzel.caret.testing.testBackend
 
 internal class EmptyHostDao : HostDao {
     val touchCalls = AtomicInteger(0)
@@ -727,6 +728,64 @@ class SessionManagerTest {
         waitUntil(timeoutMs = 2_000, message = "the backoff was not cut short") {
             summaryOf(rig.manager, id).status == SessionStatus.CONNECTED && rig.connections.size == 2
         }
+    }
+
+    /**
+     * A drop used to show FAILED (its card, a buzz) for a moment after every retry that didn't get
+     * through, and CONNECTING during it.
+     */
+    @Test
+    fun failedRetries_stayReconnecting() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 20
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        val seen = CopyOnWriteArrayList<SessionStatus>()
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch {
+            rig.manager.summaries.collect { all -> all.firstOrNull { it.id == id }?.let { seen += it.status } }
+        }
+        rig.manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(createTempDir())).also {
+                if (rig.connections.size < 4) it.connectError = java.io.IOException("no route")
+                it.connectGate.complete(Unit)
+                rig.connections += it
+            }
+        }
+        handleDisconnected(rig.manager, id, clean = false)
+        waitUntil(message = "never reconnected") { rig.connections.size == 5 && summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        watcher.cancel()
+        assertEquals(
+            listOf(SessionStatus.CONNECTED, SessionStatus.RECONNECTING, SessionStatus.CONNECTED),
+            seen.filterIndexed { i, status -> i == 0 || status != seen[i - 1] },
+        )
+    }
+
+    @Test
+    fun aReconnect_waitsForANetwork() {
+        var online = false
+        var changed: () -> Unit = {}
+        val monitor = object : NetworkMonitor {
+            override fun start(onChange: () -> Unit): AutoCloseable {
+                changed = onChange
+                return AutoCloseable {}
+            }
+            override fun isOnline() = online
+        }
+        val rig = Rig(createTempDir(), monitor)
+        rig.manager.reconnectInitialDelayMs = 10
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        Thread.sleep(300)
+        assertEquals("dialled with no network", 1, rig.connections.size)
+        assertEquals(SessionStatus.RECONNECTING, summaryOf(rig.manager, id).status)
+
+        online = true
+        changed()
+        waitUntil(message = "the network's return didn't reconnect") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        assertEquals(2, rig.connections.size)
     }
 
     @Test

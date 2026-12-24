@@ -2,14 +2,14 @@ package xyz.frentzel.caret.core.crypto
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.ALIAS_BIOMETRIC_WINDOWED
-import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.ALIAS_DEFAULT
-import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.BIOMETRIC_WINDOW_SECONDS
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.ALIAS_BIOMETRIC_WINDOWED
+import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.ALIAS_DEFAULT
+import xyz.frentzel.caret.core.crypto.VaultCrypto.Companion.BIOMETRIC_WINDOW_SECONDS
 
 /** Which stored credentials this is - kept as a plain string column in CredentialEntity, see its KDoc. */
 enum class CredentialType { PASSWORD, PRIVATE_KEY, KEYBOARD_INTERACTIVE, HARDWARE_KEY }

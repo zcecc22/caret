@@ -1,8 +1,5 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import xyz.frentzel.caret.ssh.wire.SshWireWriter
-import xyz.frentzel.caret.core.crypto.CryptoProviders
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import java.security.KeyPair
@@ -12,11 +9,16 @@ import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
+import xyz.frentzel.caret.core.crypto.CryptoProviders
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.ssh.wire.SshWireWriter
 
 /** [label] is what both screens show; ECDSA is P-256 only, so the curve is left out of it. */
 enum class GeneratedKeyAlgorithm(val label: String) { ED25519("Ed25519"), RSA("RSA"), ECDSA_P256("ECDSA") }
 
-data class GeneratedKey(val privateKeyPem: String, val publicKeyLine: String)
+data class GeneratedKey(val privateKeyPem: String, val publicKeyLine: String) {
+    override fun toString() = "GeneratedKey($publicKeyLine)"
+}
 
 /**
  * RSA exports as a plain PKCS8 PEM, `getEncoded()` already being PKCS8 DER. ECDSA also goes out as

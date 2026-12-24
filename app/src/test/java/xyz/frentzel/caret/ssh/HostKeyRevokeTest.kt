@@ -1,16 +1,16 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
-import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
-import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import java.io.File
+import java.security.KeyPairGenerator
+import java.security.PublicKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.security.KeyPairGenerator
-import java.security.PublicKey
+import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
  * Accepting a changed host key must drop the superseded entry, not just append the new one: sshj's
@@ -68,7 +68,7 @@ class HostKeyRevokeTest {
     }
 
     @Test
-    fun `revoking a changed ed25519 key leaves the same host's rsa entry untouched`() {
+    fun `accepting a changed key drops the host's other key types too`() {
         val file = File.createTempFile("known_hosts", "").apply { deleteOnExit() }
         val oldEd25519 = ed25519Key()
         val rsaForSameHost = rsaKey()
@@ -83,7 +83,7 @@ class HostKeyRevokeTest {
 
         val lines = file.readLines()
         val rsaLine = knownHostsLine(null, "hosta", rsaForSameHost)
-        assertTrue("other key type for the same host must survive", lines.contains(rsaLine))
+        assertFalse("the old rsa key would still be accepted silently", lines.contains(rsaLine))
     }
 
     /**

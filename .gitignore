@@ -8,7 +8,7 @@ build/
 .cxx
 local.properties
 
-# Release signing - never committed. See keystore.properties.example.
+# Release signing - never committed. See docs/RELEASING.md.
 keystore.properties
 *.jks
 *.keystore

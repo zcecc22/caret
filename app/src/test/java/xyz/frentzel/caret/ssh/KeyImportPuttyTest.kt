@@ -1,6 +1,8 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.testing.testBackend
+import java.security.KeyPair
+import java.security.Signature
+import java.util.Base64
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.userauth.keyprovider.KeyFormat
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
@@ -11,9 +13,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
-import java.security.KeyPair
-import java.security.Signature
-import java.util.Base64
+import xyz.frentzel.caret.testing.testBackend
 
 /**
  * PuTTY `.ppk` import, which users asked for and which turns out to need no code: sshj registers

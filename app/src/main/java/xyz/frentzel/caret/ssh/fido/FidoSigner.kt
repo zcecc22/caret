@@ -49,7 +49,8 @@ class SkKey(val publicKey: SshPublicKey, keyHandle: ByteArray, val flags: Int) {
  * (signature, flags, counter).
  *
  * The PIN is asked for when the key file says verify-required, and also when the key turns out to
- * need one (see [wantsPin]). It's never kept: each signature asks again.
+ * need one (see [wantsPin]). In the first case it's asked for before the key is connected, so an NFC
+ * key only has to be tapped once. It's never kept: each signature asks again.
  */
 class FidoSigner(
     private val gate: SecurityKeyGate,
@@ -63,16 +64,18 @@ class FidoSigner(
 
     override fun sign(algorithm: String, data: ByteArray): ByteArray {
         require(algorithm == key.publicKey.type) { "${key.publicKey.type} cannot sign $algorithm" }
-        val result = gate.withAuthenticator(owner, label) { authenticator -> sign(authenticator, sha256(data)) }
+        val verifyRequired = key.flags and SK_FLAG_USER_VERIFICATION != 0
+        val result = gate.withAuthenticator(owner, label, pinFirst = verifyRequired) { authenticator, pin ->
+            sign(authenticator, sha256(data), pin)
+        }
         val signature = if (algorithm == SK_ECDSA) Der.toSshEcdsa(result.signature) else result.signature
         return SshWireWriter().string(algorithm).string(signature).byte(result.flags).uint32(result.counter).bytes()
     }
 
-    private fun sign(authenticator: Authenticator, clientDataHash: ByteArray): SkSignature {
+    private fun sign(authenticator: Authenticator, clientDataHash: ByteArray, pin: CharArray?): SkSignature {
         val flags = key.flags
         val userPresence = flags and SK_FLAG_USER_PRESENCE != 0
-        var pinToken: PinToken? =
-            if (flags and SK_FLAG_USER_VERIFICATION != 0) pinToken(authenticator) else null
+        var pinToken: PinToken? = pin?.let { pinToken(authenticator, it) }
         try {
             val assertion = try {
                 authenticator.assert(clientDataHash, userPresence, pinToken)
@@ -102,12 +105,13 @@ class FidoSigner(
     private fun Authenticator.assert(clientDataHash: ByteArray, userPresence: Boolean, pinToken: PinToken?) =
         getAssertion(key.application, clientDataHash, key.keyHandle, userPresence, pinToken)
 
-    private fun pinToken(authenticator: Authenticator): PinToken =
-        obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_GET_ASSERTION, key.application)
+    private fun pinToken(authenticator: Authenticator, pin: CharArray? = null): PinToken =
+        obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_GET_ASSERTION, key.application, pin)
 }
 
 /**
- * Asks for the PIN until the key accepts it, the user cancels, or the key blocks it. Each attempt's
+ * Asks for the PIN until the key accepts it, the user cancels, or the key blocks it, trying [entered]
+ * first if the user already typed one. Each attempt's
  * PIN is wiped as soon as the key has seen it.
  */
 internal fun obtainPinToken(
@@ -116,15 +120,17 @@ internal fun obtainPinToken(
     label: String,
     permissions: Int,
     rpId: String?,
+    entered: CharArray? = null,
 ): PinToken {
     if (!authenticator.pinIsSet) {
         throw SecurityKeyFailed("This Security Key has no PIN set. Set one with ssh-keygen or the YubiKey Manager first.")
     }
     var wrong = false
+    var next = entered
     while (true) {
         val retries = authenticator.pinRetries()
         if (retries == 0) throw describe(FidoException(FidoException.PIN_BLOCKED))
-        val pin = gate.askPin(label, retries, wrong) ?: throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+        val pin = next ?: gate.askPin(label, retries, wrong) ?: throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
         try {
             return authenticator.pinToken(pin, permissions, rpId)
         } catch (e: FidoException) {
@@ -132,6 +138,7 @@ internal fun obtainPinToken(
             wrong = true
         } finally {
             pin.fill('\u0000')
+            next = null
         }
     }
 }

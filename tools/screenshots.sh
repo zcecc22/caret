@@ -11,39 +11,34 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SHOTS='
-home-sessions|Servers, with open sessions
-home-servers|Servers in groups
-home-collapsed-group|A collapsed group
+home-sessions|Servers, with open Sessions
+home-servers|Servers, alphabetical
 home-empty|First start
 home-host-menu|A server’s menu (long-press)
-home-session-menu|An open session’s menu (long-press)
-home-group-menu|A group’s menu
-dialog-edit-group|Editing a group
-dialog-delete-group|Deleting a group
+home-session-menu|An open Session’s menu (long-press)
 dialog-delete-host|Deleting a server
-terminal-session|A live session
+terminal-session|A live Session
 terminal-session-sheet|Sessions, from the pill in the key row
 terminal-search|Scrollback search
 terminal-scrolled-back|Scrolled back
 terminal-failed|A connection that failed
-terminal-hardware-keyboard|With a hardware keyboard
+terminal-hardware-keyboard|With a Physical Keyboard
 host-editor|A new server
 host-editor-existing|Editing a server
 host-editor-sign-in-menu|Sign-in methods
-dialog-new-group|A new group, from the editor
 dialog-discard-changes|Leaving with unsaved changes
 keys|Keys
 keys-empty|No Keys yet
 keys-add-menu|Adding a Key
-dialog-generate-key|Generating a key
-dialog-import-key|Importing a key
+dialog-generate-key|Generating a Key
+dialog-import-key|Importing a Key
 keys-key-menu|A Key’s menu
-keys-signature-menu|Confirm Signatures: every time, or once per host for a period
-dialog-rename-key|Renaming a key
-dialog-delete-key|Deleting a key
-dialog-remove-unused|Removing unused keys
+keys-signature-menu|Confirm Signatures: every time, or once per Host for a period
+dialog-rename-key|Renaming a Key
+dialog-delete-key|Deleting a Key
+dialog-remove-unused|Removing Unused Keys
 settings|Settings: one page, the terminal first
-settings-key-row-bell|Settings: Key Row and Bell
+settings-key-row-bell|Settings: Key Row, Bell and Clipboard
 settings-font-menu|Font family
 settings-known-hosts|Settings: trusted Host Keys
 settings-known-hosts-empty|No trusted Host Keys yet

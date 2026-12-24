@@ -4,7 +4,7 @@ Copyright (C) 2026 Vincent Frentzel
 Caret is a modified version of Shellwave (https://github.com/LordOfPolls/Shellwave),
 Copyright (C) 2026 the Shellwave contributors, released under the same licence.
 Changes: forked and renamed in 2026; features removed (scripts and automation, SFTP,
-port forwarding, themes, billing, the tmux resilient session); FIDO2 security keys,
+port forwarding, themes, billing, server groups, the tmux resilient session); FIDO2 security keys,
 OpenSSH certificates for every key type, and Caret's own SSH layer (keys, signatures,
 known_hosts, agent protocol, algorithm policy, sntrup761 post-quantum key exchange) in
 front of the SSH library; Room, Hilt and
@@ -81,7 +81,7 @@ left out.
 
 Bundled terminal fonts (module :app)
 ----------------------------------------
-Four monospace fonts are bundled under
+Five monospace fonts are bundled under
 `app/src/main/res/font/` as selectable terminal profile fonts (a user's own `.ttf`/`.otf`,
 picked via the system file picker, is never bundled - only these five are). All five are
 served from the Google Fonts collection as variable fonts (a single file covering the family's

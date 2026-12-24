@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# The device tests, on the connected emulator (never a phone with real data: the test run uninstalls
+# the app afterwards, and its Vault with it).
+#
+# 1. app/src/androidTest against the debug build.
+# 2. ShrunkSmokeTest against the R8 build, signing in to a real sshd started here as this user.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 || "$(adb shell getprop ro.boot.qemu | tr -d '\r')" == 1 ]] \
+    || { echo "not an emulator: refusing to run, this uninstalls Caret" >&2; exit 1; }
+
+./gradlew --no-daemon connectedDebugAndroidTest
+
+dir=$(mktemp -d)
+sshd_pid=
+trap '[[ -z "$sshd_pid" ]] || kill "$sshd_pid"; rm -rf "$dir"' EXIT
+ssh-keygen -q -t ed25519 -N '' -f "$dir/host_key"
+ssh-keygen -q -t ed25519 -N '' -f "$dir/user_key"
+cat > "$dir/sshd_config" <<EOF
+ListenAddress 127.0.0.1
+Port 2222
+HostKey $dir/host_key
+AuthorizedKeysFile $dir/user_key.pub
+PidFile none
+UsePAM no
+StrictModes no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+EOF
+/usr/sbin/sshd -D -e -f "$dir/sshd_config" &
+sshd_pid=$!
+
+# 10.0.2.2 is this machine's loopback, seen from the emulator.
+arg=-Pandroid.testInstrumentationRunnerArguments
+./gradlew --no-daemon connectedReleaseAndroidTest -Pcaret.testShrunk -Pcaret.allowDebugSignedRelease=true \
+    "$arg.class=xyz.frentzel.caret.ssh.ShrunkSmokeTest" "$arg.sshHost=10.0.2.2" "$arg.sshPort=2222" \
+    "$arg.sshUser=$(id -un)" "$arg.sshKey=$(base64 -w0 "$dir/user_key")"

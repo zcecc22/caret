@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.IOException
+import java.security.KeyPairGenerator
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -17,8 +19,6 @@ import org.junit.Test
 import xyz.frentzel.caret.ssh.sign.JcaSigner
 import xyz.frentzel.caret.ssh.sign.SshSigner
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.io.IOException
-import java.security.KeyPairGenerator
 
 class SignatureGateTest {
     private val prompt = SignPrompt("t", "s")

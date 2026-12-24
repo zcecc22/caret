@@ -1,10 +1,10 @@
 package xyz.frentzel.caret.core.crypto
 
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import java.security.GeneralSecurityException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.security.GeneralSecurityException
 
 class UnlockFailureMessageTest {
     @Test
@@ -16,7 +16,7 @@ class UnlockFailureMessageTest {
     @Test
     fun `a keystore message gets a sentence that says what to do`() {
         val message = unlockFailureMessage(GeneralSecurityException("Key permanently invalidated"))
-        assertTrue(message.startsWith("Couldn't unlock this host's saved Credential. Edit the host"))
+        assertTrue(message.startsWith("Couldn't unlock this server's saved Credential. Edit the server"))
         assertTrue(message.endsWith("(Key permanently invalidated)"))
     }
 

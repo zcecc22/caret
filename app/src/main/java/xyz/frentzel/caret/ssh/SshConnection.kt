@@ -1,22 +1,15 @@
 package xyz.frentzel.caret.ssh
 
-import android.os.SystemClock
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.VibratorManager
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
-import xyz.frentzel.caret.R
-import xyz.frentzel.caret.core.prefs.BellMode
-import xyz.frentzel.caret.core.prefs.BellPreferences
+import java.io.IOException
+import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,33 +19,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
-import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 import xyz.frentzel.caret.ssh.port.SshShell
-import xyz.frentzel.caret.ssh.port.SshStreams
 import xyz.frentzel.caret.terminal.ImageSequenceFilter
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
+import xyz.frentzel.caret.terminal.clipboardText
+import xyz.frentzel.caret.terminal.copyToClipboard
 
 private const val LOG_TAG = "SshConnection"
-private const val READ_BUFFER_SIZE = 4096
+// Each read is one hop to the main thread, so a large `cat` at 4 KB made 1,900 of them for 8 MB;
+// this makes 240 and takes a quarter less time (measured on the JVM, 2026-12-24).
+private const val READ_BUFFER_SIZE = 32 * 1024
 
 /** See `SshConnection.onBell`. */
-private const val BELL_CHANNEL_ID = "bell"
-private const val BELL_NOTIFICATION_ID = 2
-private const val BELL_VIBRATION_MS = 150L
-private const val BELL_MIN_INTERVAL_MS = 1_000L
 
 /**
  * One SSH connection driving one [TerminalEmulator]. Owns the client and its shell plus the
@@ -74,7 +57,9 @@ open class SshConnection(
     private val context: Context,
     private val backend: SshBackend,
     private val onDisconnected: (clean: Boolean) -> Unit = {},
-    private val onAgentForwardingRefused: () -> Unit = {},
+    onAgentForwardingRefused: () -> Unit = {},
+    /** Whether a program on the server may set the Clipboard now (OSC 52). */
+    private val mayWriteClipboard: () -> Boolean = { true },
 ) : TerminalOutput() {
 
     // Made by connect(), which knows the server's CryptoPolicy. One per SshConnection: a reconnect
@@ -89,14 +74,7 @@ open class SshConnection(
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
-    @Volatile
-    private var agentKeys: List<AgentKey> = emptyList()
-    @Volatile
-    private var agentHost = ""
-    @Volatile
-    private var agentActive = false
-    private val agentJobs = ConcurrentHashMap.newKeySet<Job>()
-    private val agentChannels = ConcurrentHashMap.newKeySet<SshStreams>()
+    private val agent = SessionAgent(this, scope, onAgentForwardingRefused)
 
     // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
@@ -299,8 +277,8 @@ open class SshConnection(
                 // A disconnect() that ran while the chain was dialling may have missed the client
                 // that finished afterwards; chainResources is set by now, so this teardown reaches it.
                 ensureOpen()
-                val agent = if (agentKeys.isEmpty()) null else agentHandlerFor(agentKeys.toList(), host)
-                val newShell = ssh.openShell(PtySpec("xterm-256color", cols, rows), agent)
+                val agentHandler = if (agentKeys.isEmpty()) null else agent.handlerFor(agentKeys.toList(), host)
+                val newShell = ssh.openShell(PtySpec("xterm-256color", cols, rows), agentHandler)
                 tracer.done(ConnectStep.SHELL)
                 shell = newShell
                 ensureOpen()
@@ -361,7 +339,7 @@ open class SshConnection(
                         // through here, so this is the one place logging is guaranteed to stop with the
                         // session, not just on an explicit disconnect().
                         closeLogging()
-                        endAgentForwarding()
+                        agent.end()
                         // The shell is gone, so nothing uses the transport or the jump hosts any
                         // more; the emulator and its screen stay for the user to read.
                         releaseTransport()
@@ -381,85 +359,6 @@ open class SshConnection(
     @Volatile
     var connectTrace: ConnectTrace? = null
         private set
-
-    // Set up before the shell opens: the backend may hand over a channel the moment the server
-    // accepts the request. A disconnect() racing this is caught by connect()'s ensureOpen().
-    private fun agentHandlerFor(keys: List<AgentKey>, host: String): AgentHandler {
-        agentKeys = keys.map { it.boundTo(this, host) }
-        agentHost = host
-        agentActive = true
-        return object : AgentHandler {
-            override fun open(channel: SshStreams) = serveAgentChannel(channel)
-
-            override fun refused() {
-                endAgentForwarding()
-                onAgentForwardingRefused()
-            }
-        }
-    }
-
-    // Throwing makes the backend send an open failure, which is how a channel arriving after
-    // teardown is turned away.
-    private fun serveAgentChannel(channel: SshStreams) {
-        agentChannels.add(channel)
-        if (!agentActive || closing.get()) {
-            agentChannels.remove(channel)
-            throw IOException("agent forwarding has ended")
-        }
-        val keys = agentKeys
-        // ponytail: no read timeout, so a channel the server opens and never writes to holds one IO
-        // thread until disconnect; the backend's cap on agent channels bounds that. A read timeout
-        // per client would time out the idle shell too, so the upgrade is a per-channel watchdog
-        // that closes the channel.
-        val job = scope.launch(Dispatchers.IO) {
-            try {
-                serveAgent(channel.input, channel.output, keys, ::confirmAgentSignature)
-            } finally {
-                agentChannels.remove(channel)
-                // After teardown, endAgentForwarding() has already queued this channel's close.
-                if (!closing.get()) runCatching { channel.close() }
-            }
-        }
-        agentJobs.add(job)
-        job.invokeOnCompletion { agentJobs.remove(job) }
-    }
-
-    private fun confirmAgentSignature(key: AgentKey): SignRefusal? {
-        val approval = key.signApproval ?: return null
-        if (agentKeys.isEmpty()) return SignRefusal.CANCELLED
-        return approval.gate.approve(
-            approval,
-            this,
-            "agent $agentHost",
-            SignPrompt(
-                "$agentHost wants to use ${key.label}",
-                "Forwarded SSH agent",
-                "A program on that host asked to sign. This could log in somewhere else or sign data such as a git commit. Approve only if you just ran ssh or git there.",
-                "Refuse",
-            ),
-        )
-    }
-
-    // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will
-    // cancel. Cancelling a job cannot interrupt a loop blocked in a channel read, and on the refusal
-    // path the transport stays up, so the serve loops are ended here rather than by its teardown.
-    // Closing the input stream is a local EOF that frees the read at once; channel.close() alone
-    // waits for the peer's reply, which a hostile server can withhold. If the server then sends more
-    // on that channel, the library may fail the transport: harmless at teardown, and on the refusal path only a
-    // server that opened a channel before refusing can trigger it, ending its own session.
-    private fun endAgentForwarding() {
-        agentActive = false
-        val gate = agentKeys.firstNotNullOfOrNull { it.signApproval }?.gate
-        val securityKeyGate = agentKeys.firstNotNullOfOrNull { it.securityKey }?.gate
-        agentKeys = emptyList()
-        gate?.cancel(this)
-        securityKeyGate?.cancel(this)
-        agentJobs.forEach { it.cancel() }
-        agentChannels.toList().also { agentChannels.clear() }.forEach { channel ->
-            runCatching { channel.input.close() }
-            scope.launch(Dispatchers.IO) { runCatching { channel.close() } }
-        }
-    }
 
     /** One batch of shell output into the engine, on Main. `open` so a test can make it fail. */
     internal open fun appendToEmulator(data: ByteArray, length: Int) {
@@ -492,73 +391,22 @@ open class SshConnection(
 
     override fun titleChanged(oldTitle: String?, newTitle: String?) {}
 
-    // Two callers: TerminalEmulator for an OSC 52 request from the remote app (tmux's
-    // `set-clipboard`), and the selection overlay's Copy action. One clipboard write between them.
+    // OSC 52: a program on the server setting the Clipboard, as tmux's `set-clipboard` does. Runs on
+    // Main, with the rest of the engine. The engine bounds the text (its OSC argument limit, 16 KB).
     override fun onCopyTextToClipboard(text: String?) {
-        if (text.isNullOrEmpty()) return
-        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("terminal", text))
+        if (text != null && mayWriteClipboard()) copyToClipboard(context, text)
     }
 
-    // Only the overlay's Paste action calls this; no OSC sequence triggers it from the remote side.
-    // The clipboard read lives here so there is one place that knows how to read it, mirroring
-    // onCopyTextToClipboard. emulator.paste() goes down the same write path as typed input.
+    // Only the user's own Paste calls this; no OSC sequence triggers it from the remote side.
+    // emulator.paste() goes down the same write path as typed input.
     override fun onPasteTextFromClipboard() {
-        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-        val clip = clipboard.primaryClip ?: return
-        if (clip.itemCount == 0) return
-        val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return
-        if (text.isNotEmpty() && ::emulator.isInitialized) emulator.paste(text)
+        val text = clipboardText(context) ?: return
+        if (::emulator.isInitialized) emulator.paste(text)
     }
 
-    private val bellThrottle = BellThrottle(BELL_MIN_INTERVAL_MS)
+    private val bell = SessionBell(context)
 
-    // A plain SharedPreferences read, so no dispatcher hop despite running on Main. At most one
-    // bell a second: a burst of BELs (cat of a binary file, a failing loop) would otherwise vibrate
-    // or post a notification for every one.
-    override fun onBell() {
-        if (!bellThrottle.allow(SystemClock.elapsedRealtime())) return
-        when (BellPreferences.get(context)) {
-            BellMode.SILENT -> {}
-            BellMode.VIBRATE -> vibrateForBell()
-            BellMode.NOTIFY -> notifyForBell()
-        }
-    }
-
-    private fun vibrateForBell() {
-        val vibrator =
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
-        vibrator.vibrate(
-            VibrationEffect.createOneShot(
-                BELL_VIBRATION_MS,
-                VibrationEffect.DEFAULT_AMPLITUDE
-            )
-        )
-    }
-
-    // The one call needing POST_NOTIFICATIONS, which MainActivity requests up front. Denied,
-    // notify() still doesn't throw on API 33+; it just shows nothing.
-    private fun notifyForBell() {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(BELL_CHANNEL_ID) == null) {
-            val channel = NotificationChannel(
-                BELL_CHANNEL_ID,
-                "Terminal Bell",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            channel.description = "Alerts when a connected session rings the terminal Bell."
-            manager.createNotificationChannel(channel)
-        }
-        val notification =
-            NotificationCompat.Builder(context, BELL_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_caret)
-                .setContentTitle("Terminal Bell")
-                .setContentText("A connected session rang the Bell.")
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .build()
-        manager.notify(BELL_NOTIFICATION_ID, notification)
-    }
+    override fun onBell() = bell.ring()
 
     // An OSC colour change is already visible without anything here: that sequence only arrives as
     // part of a read() the reader loop already ticks for.
@@ -591,6 +439,10 @@ open class SshConnection(
         }
     }
 
+    /** Whether the server still answers; see [SshClient.probe]. False once disconnected. */
+    internal open suspend fun probe(timeoutMs: Long): Boolean =
+        if (closing.get()) false else withContext(Dispatchers.IO) { client?.probe(timeoutMs) ?: false }
+
     /**
      * [closing] is set first so the reader loop's own exit, EOF or IOException provoked by the teardown
      * below, doesn't turn around and report itself as a surprise disconnect.
@@ -601,14 +453,10 @@ open class SshConnection(
      * socket is never closed: the app drops the session from its UI while the server keeps the TCP
      * connection and its shell alive indefinitely.
      */
-    /** Whether the server still answers; see [SshClient.probe]. False once disconnected. */
-    internal open suspend fun probe(timeoutMs: Long): Boolean =
-        if (closing.get()) false else withContext(Dispatchers.IO) { client?.probe(timeoutMs) ?: false }
-
     open fun disconnect() {
         closing.set(true)
         readerJob?.cancel()
-        endAgentForwarding()
+        agent.end()
         // Eager, for a prompt "Stop logging"-on-close; the reader loop's own `finally` closes it
         // too (idempotent) for the case a blocked read doesn't unblock until ssh.close() below
         // actually tears down the socket.
@@ -642,16 +490,4 @@ internal fun bannerForTerminal(banner: String): String {
         .filter { it == '\n' || it == '\t' || !it.isISOControl() }
     if (text.isBlank()) return ""
     return text.removeSuffix("\n").replace("\n", "\r\n") + "\r\n"
-}
-
-/** Lets one event through per [minIntervalMs]; the rest of a burst is dropped. Not thread-safe. */
-internal class BellThrottle(private val minIntervalMs: Long) {
-    private var last: Long? = null
-
-    fun allow(now: Long): Boolean {
-        val previous = last
-        if (previous != null && now - previous < minIntervalMs) return false
-        last = now
-        return true
-    }
 }

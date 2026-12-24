@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh.fido
 
-import xyz.frentzel.caret.ssh.sign.verifySshSignature
-import xyz.frentzel.caret.ssh.wire.SshWireReader
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.concurrent.thread
+import xyz.frentzel.caret.ssh.sign.verifySshSignature
+import xyz.frentzel.caret.ssh.wire.SshWireReader
 
 class FidoSignerTest {
     private val authenticator = SoftwareAuthenticator()
@@ -70,7 +70,7 @@ class FidoSignerTest {
         val data = sign(credential)
         assertEquals(0x05, data.flags)
         val pins = screen!!.prompts.filterIsInstance<SecurityKeyPrompt.Pin>()
-        assertEquals(listOf(8 to false, 7 to true), pins.map { it.retries to it.wrong })
+        assertEquals(listOf(null to false, 7 to true), pins.map { it.retries to it.wrong })
     }
 
     @Test
@@ -91,17 +91,17 @@ class FidoSignerTest {
     }
 
     @Test
-    fun `a blocked PIN fails without asking`() {
-        serve()
+    fun `a blocked PIN fails without asking again`() {
+        serve("123456")
         authenticator.retries = 0
         val e = failure { sign(authenticator.create(SK_ED25519, uvRequired = true)) }
         assertTrue(e.message, e is SecurityKeyFailed && e.message!!.contains("blocked"))
-        assertTrue(screen!!.prompts.none { it is SecurityKeyPrompt.Pin })
+        assertEquals(1, screen!!.prompts.count { it is SecurityKeyPrompt.Pin })
     }
 
     @Test
     fun `a key without a PIN can't sign for a verify-required key`() {
-        serve()
+        serve("123456")
         authenticator.pin = null
         val e = failure { sign(authenticator.create(SK_ED25519, uvRequired = true)) }
         assertTrue(e.message, e.message!!.contains("no PIN set"))

@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.HostKeyCheck
-import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /** The steps of opening a session, in order. A jump host has every step but [SHELL]. */
 enum class ConnectStep { REACH, SECURE_CHANNEL, HOST_KEY, SIGN_IN, SHELL }

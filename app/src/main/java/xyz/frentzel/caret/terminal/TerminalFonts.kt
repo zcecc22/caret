@@ -5,8 +5,8 @@ import android.graphics.Typeface
 import android.util.Log
 import androidx.annotation.FontRes
 import androidx.core.content.res.ResourcesCompat
-import xyz.frentzel.caret.R
 import androidx.core.net.toUri
+import xyz.frentzel.caret.R
 
 private const val LOG_TAG = "TerminalFonts"
 

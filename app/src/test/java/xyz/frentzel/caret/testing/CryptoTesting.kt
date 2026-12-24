@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.testing
 
+import java.io.File
+import java.security.Provider
+import java.security.Security
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.SignTarget
@@ -7,9 +10,6 @@ import xyz.frentzel.caret.ssh.connectAndAuthenticate
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.SshBackend
-import java.io.File
-import java.security.Provider
-import java.security.Security
 
 /**
  * Connects with [policy], logs in, runs `echo hi`, and returns what was negotiated. Proves the

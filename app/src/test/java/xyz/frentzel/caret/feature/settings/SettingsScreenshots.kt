@@ -1,12 +1,11 @@
 package xyz.frentzel.caret.feature.settings
 
-import androidx.compose.ui.test.performClick
-import xyz.frentzel.caret.testing.openedScreenshot
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +17,7 @@ import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.assumeScreenshots
+import xyz.frentzel.caret.testing.openedScreenshot
 import xyz.frentzel.caret.testing.screenshot
 
 /** The settings screens, for design review (see testing/Screenshots.kt). */

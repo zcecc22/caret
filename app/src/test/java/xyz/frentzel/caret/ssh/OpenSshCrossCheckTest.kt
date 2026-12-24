@@ -1,11 +1,6 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.withTimings
-import xyz.frentzel.caret.ssh.port.SshTimings
-import xyz.frentzel.caret.testing.FaultyLink
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import xyz.frentzel.caret.testing.EachBackend
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,13 +12,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.ssh.port.SshTimings
+import xyz.frentzel.caret.ssh.port.withTimings
+import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
+import xyz.frentzel.caret.testing.FaultyLink
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.OpenSshServer
 import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
-import java.util.concurrent.CopyOnWriteArrayList
 
 /** The client against real OpenSSH `sshd`: key login, exec, an interactive PTY and a jump host. */
 @RunWith(Parameterized::class)

@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.core.crypto
 
 import android.hardware.biometrics.BiometricPrompt
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -10,7 +11,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The back-to-back biometric prompt race: a prompt started while the previous one's fragment is

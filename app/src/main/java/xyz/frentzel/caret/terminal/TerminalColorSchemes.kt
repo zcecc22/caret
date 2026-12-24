@@ -3,11 +3,11 @@ package xyz.frentzel.caret.terminal
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.termux.terminal.TerminalColors
-import xyz.frentzel.caret.ui.design.Selenized
 import java.util.Properties
+import xyz.frentzel.caret.ui.design.Selenized
 
 /**
- * The terminal's one colour scheme, Selenized Dark, mapped onto the vendored engine's colour model.
+ * The terminal's one colour scheme, Selenized Dark, mapped onto the engine's colour model.
  *
  * The engine's colour array has 259 entries: 0-15 the ANSI colours, 16-231 the colour cube, 232-255
  * the greyscale ramp, 256-258 foreground/background/cursor. Only 0-15 and 256-258 are set here;

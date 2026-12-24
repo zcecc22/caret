@@ -1,6 +1,14 @@
 package xyz.frentzel.caret.ssh
 
 import android.util.Log
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.security.PrivateKey
+import java.security.PublicKey
 import xyz.frentzel.caret.ssh.fido.FidoSigner
 import xyz.frentzel.caret.ssh.fido.SkKey
 import xyz.frentzel.caret.ssh.sign.JcaSigner
@@ -11,14 +19,6 @@ import xyz.frentzel.caret.ssh.wire.SSH_RSA
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ssh.wire.SshWireReader
 import xyz.frentzel.caret.ssh.wire.SshWireWriter
-import java.io.DataInputStream
-import java.io.EOFException
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.nio.ByteBuffer
-import java.security.PrivateKey
-import java.security.PublicKey
 
 private const val LOG_TAG = "AgentForwarding"
 

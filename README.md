@@ -28,8 +28,8 @@ keys, certificates and agent forwarding done properly.
 
 <p>
   <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, edge to edge, with the session pill and key row below">
-  <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: search, open sessions with a live preview of each screen, and servers as tiles in groups">
-  <img src="docs/screenshots/host-editor.png" width="200" alt="The host editor for a new server">
+  <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: open sessions with a live preview of each screen, and servers as tiles">
+  <img src="docs/screenshots/host-editor.png" width="200" alt="The server editor for a new server">
   <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
   <img src="docs/screenshots/settings.png" width="200" alt="Settings on one page: the terminal with a live preview, font, size, line height and cursor">
 </p>
@@ -40,24 +40,23 @@ system keyboard, which the tests can't draw.
 
 <!-- gallery:start -->
 <details>
-<summary>All screens (45)</summary>
+<summary>All screens (40)</summary>
 
 <table>
-<tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open sessions"><br><sub>Servers, with open sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers in groups"><br><sub>Servers in groups</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-collapsed-group.png" width="240" alt="A collapsed group"><br><sub>A collapsed group</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-host-menu.png" width="240" alt="A server’s menu (long-press)"><br><sub>A server’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-session-menu.png" width="240" alt="An open session’s menu (long-press)"><br><sub>An open session’s menu (long-press)</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/home-group-menu.png" width="240" alt="A group’s menu"><br><sub>A group’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-edit-group.png" width="240" alt="Editing a group"><br><sub>Editing a group</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-group.png" width="240" alt="Deleting a group"><br><sub>Deleting a group</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-host.png" width="240" alt="Deleting a server"><br><sub>Deleting a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live session"><br><sub>A live session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the pill in the key row"><br><sub>Sessions, from the pill in the key row</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-hardware-keyboard.png" width="240" alt="With a hardware keyboard"><br><sub>With a hardware keyboard</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-new-group.png" width="240" alt="A new group, from the editor"><br><sub>A new group, from the editor</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a key"><br><sub>Generating a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a key"><br><sub>Importing a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys-signature-menu.png" width="240" alt="Confirm Signatures: every time, or once per host for a period"><br><sub>Confirm Signatures: every time, or once per host for a period</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a key"><br><sub>Renaming a key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a key"><br><sub>Deleting a key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing unused keys"><br><sub>Removing unused keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-key-row-bell.png" width="240" alt="Settings: Key Row and Bell"><br><sub>Settings: Key Row and Bell</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/home-host-menu.png" width="240" alt="A server’s menu (long-press)"><br><sub>A server’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-session-menu.png" width="240" alt="An open Session’s menu (long-press)"><br><sub>An open Session’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-host.png" width="240" alt="Deleting a server"><br><sub>Deleting a server</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live Session"><br><sub>A live Session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the pill in the key row"><br><sub>Sessions, from the pill in the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-hardware-keyboard.png" width="240" alt="With a Physical Keyboard"><br><sub>With a Physical Keyboard</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-signature-menu.png" width="240" alt="Confirm Signatures: every time, or once per Host for a period"><br><sub>Confirm Signatures: every time, or once per Host for a period</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-key-row-bell.png" width="240" alt="Settings: Key Row, Bell and Clipboard"><br><sub>Settings: Key Row, Bell and Clipboard</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
 </table>
 </details>
 <!-- gallery:end -->
@@ -69,12 +68,13 @@ system keyboard, which the tests can't draw.
   included.
 - FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
-  PIN for `verify-required` ones. They can be forwarded through the agent too, a touch per signature.
+  PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent too, a touch per signature.
 - Credentials encrypted with the Android Keystore, with optional biometric unlock, and optional
   biometric confirmation of a key's signatures: every time, or once per host for a period you
   pick (1 minute to 1 hour), which also ends when the screen turns off.
 - Host key verification on first connect, with the fingerprint shown. A changed key blocks the
-  connection; there is no accept-all mode.
+  connection, also when the server presents a key type it never used before; there is no
+  accept-all mode.
 - Post-quantum key exchange with every server that offers one: `mlkem768x25519-sha256` (OpenSSH
   9.9 and later) and `sntrup761x25519-sha512` (OpenSSH 9.0 to 9.8). A modern algorithm set by
   default, with older ones only for the servers you allow them. The session sheet shows what each
@@ -88,8 +88,8 @@ system keyboard, which the tests can't draw.
   network changes. A failed connection shows which step failed: reaching the server, the secure
   channel, the host key, signing in, or the shell. Caret opens a plain login shell: for a session that survives drops, run
   tmux or screen yourself, from your shell profile or `RemoteCommand` in `~/.ssh/config`.
-- One home screen: open sessions as live previews, and servers as tiles, always alphabetical in
-  their groups. Keys and Settings (one page) are a tap away; there is no tab bar.
+- One home screen: open sessions as live previews, and servers as tiles, always
+  alphabetical. Keys and Settings (one page) are a tap away; there is no tab bar.
 - No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
   starts with a session pill that opens the open sessions, search, bell, logging and close. Hold
   an arrow to repeat, and drag away from it to repeat faster.
@@ -97,6 +97,8 @@ system keyboard, which the tests can't draw.
   vim's 3), and arrow keys for less, man and vim on the alternate screen.
 - Inconsolata by default (four more bundled, or your own), and Settings shows how many columns and
   rows each size gives on your phone.
+- Programs on the server, such as tmux, can copy to the clipboard (OSC 52): only from the session
+  you are looking at, and a switch in Settings turns it off.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
 
@@ -122,7 +124,7 @@ Then get it into Caret, either way:
   management, such as a YubiKey 5 with firmware 5.2 or later.
 
 When you connect, Caret asks you to plug the key in or hold it against the phone, then to touch it.
-Keys made with `verify-required` also ask for the PIN, which goes to the key and is never stored.
+Keys made with `verify-required` ask for the PIN first, which goes to the key and is never stored.
 A key that needs your hand doesn't reconnect on its own: retry from the session. Forwarded through
 the agent, the key asks for a touch on each signature, and the prompt names the host asking.
 
@@ -132,9 +134,15 @@ Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/
 the version starts with `0.`, each release is marked as a prerelease.
 Requires Android 12 (API 31) or later.
 
-From v0.2.0, Caret stores its data in a new database layout and cannot read what v0.1.0 or v0.1.1
-saved. If you installed either, uninstall it before installing v0.2.0 or later (its hosts and keys
-do not carry over).
+Two updates need Caret uninstalled first, which **deletes its saved servers and Keys**, because the
+database layout changed and Caret 0.x does not convert old ones:
+
+- from v0.1.0 or v0.1.1 to anything later;
+- from v0.2.0 to v0.9.2, to v0.10.0 or later. Updated in place, Caret crashes when it loads the
+  server list; uninstalling, or clearing the app's data, fixes it.
+
+Keep a copy of any imported private key elsewhere first. A key generated in Caret, or kept in secure
+hardware, can't be taken out: enrol a new one afterwards.
 
 - To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
   `https://github.com/zcecc22/caret` and allow prereleases.
@@ -174,7 +182,8 @@ library. Switching libraries would be a new backend and one line in `AppContaine
 engine runs in the JVM tests too: input, selection, search, an OSC 52 copy from a live server
 reaching the clipboard, inline images filtered out, and pixel-size reports. The database and clipboard tests run on the JVM through
 [Robolectric](https://robolectric.org/), which downloads an Android runtime jar on its first run. The Keystore, biometric and crypto-provider tests
-(`app/src/androidTest`) are instrumented and need a real device.
+(`app/src/androidTest`) are instrumented: CI runs them on an emulator, together with a smoke test of
+the shrunk build against a real `sshd` (`tools/device-tests.sh`).
 
 The app leans on the Android platform rather than libraries: the platform's SQLite, its
 `BiometricPrompt`, its crypto providers and Keystore, and a hand-wired object graph instead of a

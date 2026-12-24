@@ -31,11 +31,11 @@ class ResidentKey(
  */
 fun downloadResidentKeys(gate: SecurityKeyGate, label: String): List<ResidentKey> {
     val owner = Any()
-    return gate.withAuthenticator(owner, label) { authenticator ->
+    return gate.withAuthenticator(owner, label, pinFirst = true) { authenticator, pin ->
         if (!authenticator.supportsCredentialManagement) {
             throw SecurityKeyFailed("This Security Key can't list the Keys stored on it: that needs FIDO 2.1 Credential management.")
         }
-        val token = obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_CREDENTIAL_MANAGEMENT, null)
+        val token = obtainPinToken(gate, authenticator, label, Authenticator.PERMISSION_CREDENTIAL_MANAGEMENT, null, pin)
         try {
             authenticator.residentCredentials(token).mapNotNull(::residentKeyOf)
         } catch (e: FidoException) {

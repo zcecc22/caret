@@ -3,7 +3,10 @@ package xyz.frentzel.caret.ssh
 import xyz.frentzel.caret.ssh.port.Prompter
 
 sealed class AuthMethod {
-    data class Password(val password: String) : AuthMethod()
+    data class Password(val password: String) : AuthMethod() {
+        // Never the secret: a data class's own would put it in any log line or crash that prints this.
+        override fun toString() = "Password(…)"
+    }
 
     data class PrivateKey(
         val privateKeyPem: String,
@@ -13,7 +16,9 @@ sealed class AuthMethod {
         val signApproval: SignApproval? = null,
         /** Set for an `sk-*` key: its signatures come from the security key, see [xyz.frentzel.caret.ssh.fido.FidoSigner]. */
         val securityKey: SecurityKeyAccess? = null,
-    ) : AuthMethod()
+    ) : AuthMethod() {
+        override fun toString() = "PrivateKey(…)"
+    }
 
     data class HardwareKey(
         val alias: String,

@@ -1,21 +1,23 @@
 package xyz.frentzel.caret.ssh
 
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import xyz.frentzel.caret.testing.EachBackend
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.NoopSessionAlerts
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.waitFor
-import java.util.concurrent.CountDownLatch
 
 /** [SessionManager] with real [SshConnection]s: tabs, drops, reconnects and closes against a real server. */
 @RunWith(Parameterized::class)
@@ -109,6 +111,31 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
         server.awaitShell()
         server.dropAllSessions()
         waitFor(message = "never reconnected") { server.shells.size == 2 && status(id) == SessionStatus.CONNECTED }
+    }
+
+    /** The last screen used to be cleared at the first retry, just when the user wants to read it. */
+    @Test
+    fun `the screen from before a drop stays readable until the new one is up`() {
+        val id = open()
+        awaitStatus(id, SessionStatus.CONNECTED)
+        server.awaitShell().send("precious output")
+        val old = manager.summaries.value.first { it.id == id }.connection
+        waitFor(message = "output never arrived") {
+            runBlocking(Dispatchers.Main) { old.emulator.screen.getSelectedText(0, 0, 80, 0).contains("precious") }
+        }
+        val held = CountDownLatch(1)
+        server.passwordGate = held
+        val checks = server.passwordChecks.get()
+        server.dropAllSessions()
+        waitFor(message = "never dialled again") { server.passwordChecks.get() > checks }
+        val during = manager.summaries.value.first { it.id == id }
+        assertEquals(SessionStatus.RECONNECTING, during.status)
+        assertTrue("a new connection is being made", during.connection !== old)
+        assertTrue("the old screen is gone", during.screen === old.emulator)
+        held.countDown()
+        awaitStatus(id, SessionStatus.CONNECTED)
+        val after = manager.summaries.value.first { it.id == id }
+        assertTrue("the new screen isn't shown", after.screen === after.connection.emulator)
     }
 
     @Test

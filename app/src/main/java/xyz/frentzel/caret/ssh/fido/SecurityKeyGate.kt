@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh.fido
 
+import java.io.IOException
+import java.util.concurrent.Semaphore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -10,8 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
-import java.util.concurrent.Semaphore
 
 private const val SECURITY_KEY_TIMEOUT_MS = 60_000L
 
@@ -37,10 +37,10 @@ sealed interface SecurityKeyPrompt {
     data class Touch(override val label: String) : SecurityKeyPrompt
 
     /**
-     * The FIDO2 PIN, with [retries] left; [wrong] after a rejected attempt. Not a data class: each
+     * The FIDO2 PIN, with [retries] left, or null before a key is connected to say; [wrong] after a rejected attempt. Not a data class: each
      * ask is a new prompt, so a [StateFlow] never folds two equal asks into one.
      */
-    class Pin(override val label: String, val retries: Int, val wrong: Boolean) : SecurityKeyPrompt
+    class Pin(override val label: String, val retries: Int?, val wrong: Boolean) : SecurityKeyPrompt
 }
 
 /** Suspends until a security key is connected; cancelling it stops looking. Supplied by the screen. */
@@ -99,8 +99,12 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
      * Blocks the calling thread until a key is connected, then runs [block] with it and closes it.
      * Throws [SecurityKeyRefused] if there is no screen, the user cancels, or nothing is connected
      * in time.
+     *
+     * [pinFirst] asks for the PIN before looking for the key, and passes it to [block]: over NFC,
+     * asking once connected means typing it while holding the key to the phone. It is wiped here
+     * afterwards.
      */
-    fun <T> withAuthenticator(owner: Any, label: String, block: (Authenticator) -> T): T {
+    fun <T> withAuthenticator(owner: Any, label: String, pinFirst: Boolean = false, block: (Authenticator, CharArray?) -> T): T {
         if (source == null) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
         try {
             oneAtATime.acquire()
@@ -110,7 +114,12 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         }
         val operation = Operation(owner)
         current = operation
+        var pin: CharArray? = null
         try {
+            if (pinFirst) {
+                pin = askPin(label, retries = null, wrong = false, next = SecurityKeyPrompt.Connect(label))
+                    ?: throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
+            }
             val source = source ?: throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
             _prompt.value = SecurityKeyPrompt.Connect(label)
             val authenticator = connect(source, operation)
@@ -118,7 +127,7 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
             return authenticator.use {
                 _prompt.value = SecurityKeyPrompt.Touch(label)
                 try {
-                    block(it)
+                    block(it, pin)
                 } catch (e: IOException) {
                     // However the key or the block reported it, an operation the user cancelled
                     // failed because they did.
@@ -129,6 +138,7 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
                 }
             }
         } finally {
+            pin?.fill('\u0000')
             current = null
             _prompt.value = null
             oneAtATime.release()
@@ -157,10 +167,15 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         }
 
     /**
-     * Asks for the FIDO2 PIN, from inside [withAuthenticator]'s block. Null means the user cancelled.
-     * The caller wipes the returned array.
+     * Asks for the FIDO2 PIN, from inside [withAuthenticator], and shows [next] once answered. Null
+     * means the user cancelled. The caller wipes the returned array.
      */
-    fun askPin(label: String, retries: Int, wrong: Boolean): CharArray? {
+    fun askPin(
+        label: String,
+        retries: Int?,
+        wrong: Boolean,
+        next: SecurityKeyPrompt = SecurityKeyPrompt.Touch(label),
+    ): CharArray? {
         val operation = current ?: return null
         val answer = CompletableDeferred<CharArray?>()
         operation.pinAnswer = answer
@@ -178,7 +193,7 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
             return null
         } finally {
             operation.pinAnswer = null
-            _prompt.value = SecurityKeyPrompt.Touch(label)
+            _prompt.value = next
         }
     }
 

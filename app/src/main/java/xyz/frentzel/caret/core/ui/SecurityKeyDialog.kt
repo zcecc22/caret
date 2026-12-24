@@ -1,14 +1,12 @@
 package xyz.frentzel.caret.core.ui
 
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import xyz.frentzel.caret.ui.design.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
@@ -17,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.fido.SecurityKeyPrompt
+import xyz.frentzel.caret.ui.design.AlertDialog
 
 /**
  * What [xyz.frentzel.caret.ssh.fido.SecurityKeyGate] is waiting for: a key to be connected, a
@@ -67,7 +67,8 @@ fun SecurityKeyDialog(
                             if (prompt.wrong) {
                                 "Wrong PIN. ${prompt.retries} attempts left before the Security Key locks."
                             } else {
-                                "Enter the Security Key's PIN. ${prompt.retries} attempts left."
+                                listOfNotNull("Enter the Security Key's PIN.", prompt.retries?.let { "$it attempts left." })
+                                    .joinToString(" ")
                             },
                             color = if (prompt.wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )

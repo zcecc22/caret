@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ContentValues
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -59,10 +61,35 @@ class CaretDatabaseSchemaTest {
     fun tablesAndVersion() {
         assertEquals(1, db.version)
         assertEquals(
-            listOf("credentials", "host_agent_keys", "host_groups", "hosts"),
+            listOf("credentials", "host_agent_keys", "hosts"),
             // android_metadata is the framework's own (the locale).
             rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'android_metadata' ORDER BY name").map { it[0] },
         )
+    }
+
+    /** v0.10.0 had server groups, in the same version 1: its file still opens, and still saves. */
+    @Test
+    fun aFileWithGroupsStillWorks() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        app.openOrCreateDatabase("groups.db", 0, null).use { old ->
+            old.execSQL("CREATE TABLE host_groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, collapsed INTEGER NOT NULL DEFAULT 0)")
+            CaretDatabase.SCHEMA.forEach {
+                old.execSQL(it.replace(" color INTEGER,", " group_id INTEGER REFERENCES host_groups (id) ON DELETE SET NULL, color INTEGER,"))
+            }
+            old.execSQL("CREATE INDEX hosts_group_id ON hosts (group_id)")
+            old.execSQL("INSERT INTO host_groups (id, name, color) VALUES (1, 'Work', 1)")
+            old.execSQL("INSERT INTO credentials (id, type, created_at) VALUES (1, 'PASSWORD', 0)")
+            old.execSQL("INSERT INTO hosts (id, hostname, username, credential_id, group_id, created_at) VALUES (1, 'h', 'u', 1, 1, 0)")
+            old.version = 1
+        }
+        CaretDatabase(app, "groups.db").use { opened ->
+            val saved = opened.hostDao.observeAll().first().single()
+            opened.hostDao.update(saved.copy(hostname = "renamed"))
+            opened.hostDao.insert(saved.copy(id = 0, hostname = "added"))
+            assertEquals(listOf("added", "renamed"), opened.hostDao.observeAll().first().map { it.hostname })
+            opened.hostDao.delete(saved)
+            assertEquals(listOf("added"), opened.hostDao.observeAll().first().map { it.hostname })
+        }
     }
 
     @Test
@@ -73,7 +100,6 @@ class CaretDatabaseSchemaTest {
         assertEquals(
             listOf(
                 listOf("credential_id", "credentials", "RESTRICT"),
-                listOf("group_id", "host_groups", "SET NULL"),
                 listOf("proxy_jump_host_id", "hosts", "RESTRICT"),
             ),
             keys("hosts"),

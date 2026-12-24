@@ -1,19 +1,22 @@
 package xyz.frentzel.caret.core.crypto
 
+import android.hardware.biometrics.BiometricManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.security.InvalidKeyException
+import java.security.KeyStore
+import java.security.Security
+import javax.crypto.KeyGenerator
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.security.InvalidKeyException
-import java.security.KeyStore
-import java.security.Security
-import javax.crypto.KeyGenerator
 
 /**
  * AndroidKeyStore only exists on-device, so this runs instrumented and not as a JVM unit test. Only
@@ -59,6 +62,12 @@ class VaultCryptoTest {
      */
     @Test
     fun ensureKey_windowedBiometricAlias_generatesWithoutRequiringAuthentication() {
+        // The Keystore refuses such a key while no fingerprint is enrolled, as on CI's emulator.
+        val biometrics = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(BiometricManager::class.java)
+        assumeTrue(
+            "no fingerprint enrolled",
+            biometrics.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS,
+        )
         val vaultCrypto = VaultCrypto()
         vaultCrypto.ensureKey(VaultCrypto.ALIAS_BIOMETRIC_WINDOWED, requireBiometric = true)
         // Idempotent, same contract as every other alias - a second call must not throw or attempt
@@ -70,8 +79,8 @@ class VaultCryptoTest {
      * A failing Keystore `Cipher.init` once reported BouncyCastle's `NullPointerException` instead of
      * the real reason.
      *
-     * CaretApplication puts BouncyCastle at position 1 for sshj, which this test reproduces, ahead
-     * of `AndroidKeyStoreBCWorkaround`. An unqualified `Cipher.getInstance` defers provider selection
+     * CaretApplication used to put BouncyCastle at position 1 for sshj, which this test reproduces,
+     * ahead of `AndroidKeyStoreBCWorkaround`. An unqualified `Cipher.getInstance` defers provider selection
      * to `init`, and `Cipher` keeps only the first exception any provider raises. BouncyCastle accepts
      * the key: it declares no key attributes, so `supportsParameter` is true - calls `getEncoded()`,
      * gets `null` because Keystore keys are non-exportable, and dies in `KeyParameter.<init>`. Nobody

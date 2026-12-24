@@ -1,14 +1,14 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.testing.testBackend
-import xyz.frentzel.caret.ssh.sign.verifySshSignature
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.util.Base64
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.security.KeyPairGenerator
-import java.security.Signature
-import java.util.Base64
+import xyz.frentzel.caret.ssh.sign.verifySshSignature
+import xyz.frentzel.caret.testing.testBackend
 
 /**
  * Pure logic, no device dependency. Both the subject key and the CA that signs its certificate are

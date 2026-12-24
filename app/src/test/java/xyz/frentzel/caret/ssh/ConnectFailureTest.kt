@@ -1,14 +1,14 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.SshAuthFailed
-import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
+import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 
 /** [describeConnectFailure] is as much about what it leaves alone as what it rewrites. */
 class ConnectFailureTest {
@@ -89,7 +89,7 @@ class ConnectFailureTest {
             describeConnectFailure(
                 ConnectException("Connection refused"),
                 password
-            ).contains("host and port")
+            ).contains("Host and port")
         )
         assertTrue(
             describeConnectFailure(

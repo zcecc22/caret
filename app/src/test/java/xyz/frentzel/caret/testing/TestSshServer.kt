@@ -1,5 +1,22 @@
 package xyz.frentzel.caret.testing
 
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.file.Files
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.PublicKey
+import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.apache.sshd.agent.SshAgent
 import org.apache.sshd.agent.local.ProxyAgentFactory
 import org.apache.sshd.common.PropertyResolverUtils
@@ -19,29 +36,12 @@ import org.apache.sshd.server.auth.password.UserAuthPasswordFactory
 import org.apache.sshd.server.auth.pubkey.UserAuthPublicKeyFactory
 import org.apache.sshd.server.channel.ChannelSession
 import org.apache.sshd.server.command.Command
+import org.apache.sshd.server.forward.AcceptAllForwardingFilter
 import org.apache.sshd.server.forward.AgentForwardingFilter
 import org.apache.sshd.server.forward.ForwardingFilter
-import org.apache.sshd.server.forward.AcceptAllForwardingFilter
 import org.apache.sshd.server.forward.X11ForwardingFilter
 import org.apache.sshd.server.session.ServerSession
 import org.junit.rules.ExternalResource
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.nio.file.Files
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.PublicKey
-import java.security.spec.ECGenParameterSpec
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 
 /** One prompt of a keyboard-interactive round, and the answer the server accepts for it. */
 data class KiPrompt(val text: String, val echo: Boolean, val expected: String)
@@ -186,8 +186,8 @@ class TestSshServer(
     }
 
     /** New sessions are offered a fresh host key, as after a server reinstall. */
-    fun rotateHostKey() {
-        hostKey = newEcKeyPair()
+    fun rotateHostKey(to: KeyPair = newEcKeyPair()) {
+        hostKey = to
     }
 
     /** Closes every session abruptly, as a network drop would look from the client. */

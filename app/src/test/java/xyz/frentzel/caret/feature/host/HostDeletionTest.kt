@@ -1,16 +1,16 @@
 package xyz.frentzel.caret.feature.host
 
-import xyz.frentzel.caret.core.crypto.CredentialType
-import xyz.frentzel.caret.core.db.dao.CredentialDao
-import xyz.frentzel.caret.core.db.dao.HostDao
-import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.frentzel.caret.core.crypto.CredentialType
+import xyz.frentzel.caret.core.db.dao.CredentialDao
+import xyz.frentzel.caret.core.db.dao.HostDao
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.core.db.entities.HostEntity
 
 private class FakeHostDao(
     private val hosts: MutableMap<Long, HostEntity>,

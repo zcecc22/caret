@@ -1,6 +1,5 @@
 package xyz.frentzel.caret.ssh.wire
 
-import xyz.frentzel.caret.core.crypto.CryptoProviders
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
@@ -15,6 +14,7 @@ import java.security.spec.ECPublicKeySpec
 import java.security.spec.RSAPublicKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import xyz.frentzel.caret.core.crypto.CryptoProviders
 
 const val SSH_RSA = "ssh-rsa"
 const val SSH_ED25519 = "ssh-ed25519"

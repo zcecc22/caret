@@ -1,17 +1,17 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
-import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
-import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import java.io.File
+import java.security.KeyPairGenerator
+import java.security.PublicKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.security.KeyPairGenerator
-import java.security.PublicKey
+import xyz.frentzel.caret.ssh.knownhosts.KnownHostsEntry
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_CERT_AUTHORITY
+import xyz.frentzel.caret.ssh.knownhosts.MARKER_REVOKED
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 class KnownHostsStoreTest {
 
@@ -40,7 +40,7 @@ class KnownHostsStoreTest {
         assertTrue(rows.any { it.hostDisplay == "hostb" && it.marker == null })
         assertTrue(rows.any { it.hostDisplay == "hostc" && it.marker == "@revoked" })
         assertTrue(rows.any { it.hostDisplay == "hostd" && it.marker == "@cert-authority" })
-        assertTrue(rows.any { it.hostDisplay == "hashed host" && it.marker == null })
+        assertTrue(rows.any { it.hostDisplay == "hashed Host" && it.marker == null })
         rows.forEach { assertTrue(it.fingerprint.startsWith("SHA256:")) }
 
         assertTrue(removeKnownHost(file, hostALine))

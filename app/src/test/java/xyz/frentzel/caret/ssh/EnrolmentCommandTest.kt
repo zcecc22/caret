@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.File
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Runs the real enrolment command through `/bin/sh` against a throwaway HOME, so the shell logic is

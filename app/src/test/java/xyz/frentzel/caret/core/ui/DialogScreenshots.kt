@@ -38,7 +38,7 @@ class DialogScreenshots {
     private fun hostKey(mismatch: Boolean) = HostVerificationRequest(
         sessionId = 1, sessionLabel = "deploy@prod.example.com", hostname = "prod.example.com",
         keyType = "ssh-ed25519", fingerprint = SampleData.ED25519_FINGERPRINT, isMismatch = mismatch,
-        previousFingerprints = if (mismatch) listOf(SampleData.ECDSA_FINGERPRINT) else emptyList(), decide = {},
+        previousKeys = if (mismatch) listOf(xyz.frentzel.caret.ssh.TrustedHostKey("ecdsa-sha2-nistp256", SampleData.ECDSA_FINGERPRINT)) else emptyList(), decide = {},
     )
 
     @Test

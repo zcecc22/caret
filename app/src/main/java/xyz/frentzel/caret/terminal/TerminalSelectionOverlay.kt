@@ -39,6 +39,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.termux.terminal.TerminalEmulator
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val ACTION_COPY = 1
 private const val ACTION_SELECT_ALL = 2
@@ -62,8 +63,7 @@ private const val RIGHT_HANDLE_HOTSPOT_FRACTION = 0.25f
 fun TerminalSelectionOverlay(
     state: TerminalSelectionState,
     emulator: TerminalEmulator?,
-    cellWidthPx: Int,
-    cellHeightPx: Int,
+    cells: CellMetrics?,
     topRow: Int,
     onCopy: (String) -> Unit,
     onPaste: () -> Unit,
@@ -90,8 +90,7 @@ fun TerminalSelectionOverlay(
             active = sel != null && emulator != null,
             emulator = emulator,
             selection = sel,
-            cellWidthPx = cellWidthPx,
-            cellHeightPx = cellHeightPx,
+            cells = cells,
             topRow = topRow,
             boxOffsetInRoot = boxOffsetInRoot,
             state = state,
@@ -100,17 +99,16 @@ fun TerminalSelectionOverlay(
             onShare = onShare,
         )
 
-        if (sel != null && emulator != null && cellWidthPx > 0 && cellHeightPx > 0) {
+        if (sel != null && emulator != null && cells != null) {
             SelectionHandlePopup(
                 handleAttr = android.R.attr.textSelectHandleLeft,
                 hotspotFraction = LEFT_HANDLE_HOTSPOT_FRACTION,
-                targetXPx = sel.startCol * cellWidthPx,
-                targetYPx = (sel.startRow - topRow + 1) * cellHeightPx,
+                targetXPx = cells.left(sel.startCol).roundToInt(),
+                targetYPx = cells.top(sel.startRow - topRow + 1).roundToInt(),
                 onDrag = { dx, dy ->
                     state.dragHandle(
                         emulator,
-                        cellWidthPx,
-                        cellHeightPx,
+                        cells,
                         isStart = true,
                         dx = dx,
                         dy = dy
@@ -120,13 +118,12 @@ fun TerminalSelectionOverlay(
             SelectionHandlePopup(
                 handleAttr = android.R.attr.textSelectHandleRight,
                 hotspotFraction = RIGHT_HANDLE_HOTSPOT_FRACTION,
-                targetXPx = (sel.endCol + 1) * cellWidthPx,
-                targetYPx = (sel.endRow - topRow + 1) * cellHeightPx,
+                targetXPx = cells.left(sel.endCol + 1).roundToInt(),
+                targetYPx = cells.top(sel.endRow - topRow + 1).roundToInt(),
                 onDrag = { dx, dy ->
                     state.dragHandle(
                         emulator,
-                        cellWidthPx,
-                        cellHeightPx,
+                        cells,
                         isStart = false,
                         dx = dx,
                         dy = dy
@@ -218,8 +215,7 @@ private fun SelectionHandlePopup(
 private class SelectionMenuContext(
     val emulator: TerminalEmulator?,
     val selection: TerminalSelection?,
-    val cellWidthPx: Int,
-    val cellHeightPx: Int,
+    val cells: CellMetrics?,
     val topRow: Int,
     val boxOffsetInRoot: Offset,
     val state: TerminalSelectionState,
@@ -238,8 +234,7 @@ private fun TerminalSelectionActionMode(
     active: Boolean,
     emulator: TerminalEmulator?,
     selection: TerminalSelection?,
-    cellWidthPx: Int,
-    cellHeightPx: Int,
+    cells: CellMetrics?,
     topRow: Int,
     boxOffsetInRoot: Offset,
     state: TerminalSelectionState,
@@ -254,8 +249,7 @@ private fun TerminalSelectionActionMode(
         SelectionMenuContext(
             emulator,
             selection,
-            cellWidthPx,
-            cellHeightPx,
+            cells,
             topRow,
             boxOffsetInRoot,
             state,
@@ -333,12 +327,13 @@ private fun TerminalSelectionActionMode(
                         override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
                             val ctx = current
                             val sel = ctx.selection
-                            if (sel == null || ctx.cellWidthPx <= 0 || ctx.cellHeightPx <= 0) return
-                            val left = min(sel.startCol, sel.endCol) * ctx.cellWidthPx
-                            val right = (max(sel.startCol, sel.endCol) + 1) * ctx.cellWidthPx
+                            val cells = ctx.cells
+                            if (sel == null || cells == null) return
+                            val left = cells.left(min(sel.startCol, sel.endCol))
+                            val right = cells.left(max(sel.startCol, sel.endCol) + 1)
                             val top =
-                                ((sel.startRow - ctx.topRow) * ctx.cellHeightPx).coerceAtLeast(0)
-                            val bottom = (sel.endRow - ctx.topRow + 1) * ctx.cellHeightPx
+                                cells.top(sel.startRow - ctx.topRow).coerceAtLeast(0f)
+                            val bottom = cells.top(sel.endRow - ctx.topRow + 1)
                             outRect.set(
                                 (ctx.boxOffsetInRoot.x + left).toInt(),
                                 (ctx.boxOffsetInRoot.y + top).toInt(),
@@ -357,7 +352,7 @@ private fun TerminalSelectionActionMode(
 
     // The mode object survives the whole selection; only its position and, after Select All, its
     // content change. Nudge it to re-query onGetContentRect instead of recreating it per frame.
-    LaunchedEffect(selection, cellWidthPx, cellHeightPx, topRow, boxOffsetInRoot) {
+    LaunchedEffect(selection, cells, topRow, boxOffsetInRoot) {
         actionMode?.invalidateContentRect()
     }
 }

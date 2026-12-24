@@ -40,7 +40,7 @@ object Selenized {
         bg2, brRed, brGreen, brYellow, brBlue, brMagenta, brCyan, fg1,
     )
 
-    /** Accent choices offered for host and group tags. */
+    /** Accent choices offered for server tags. */
     // No red or green: beside a server they read as failed and live (the status colours).
     val tagAccents: List<Color> = listOf(orange, yellow, cyan, blue, violet, magenta)
 }

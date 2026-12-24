@@ -1,8 +1,8 @@
 package xyz.frentzel.caret.core.prefs
 
 import android.content.Context
-import xyz.frentzel.caret.core.prefs.BellPreferences.label
 import androidx.core.content.edit
+import xyz.frentzel.caret.core.prefs.BellPreferences.label
 
 enum class BellMode { SILENT, VIBRATE, NOTIFY }
 

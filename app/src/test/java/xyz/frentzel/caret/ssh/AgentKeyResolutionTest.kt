@@ -1,11 +1,11 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.testing.testBackend
+import java.security.KeyPairGenerator
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.security.KeyPairGenerator
+import xyz.frentzel.caret.testing.testBackend
 
 class AgentKeyResolutionTest {
     // The cert-form blob starts with the `-cert-v01@openssh.com` type, which the agent refuses to sign,

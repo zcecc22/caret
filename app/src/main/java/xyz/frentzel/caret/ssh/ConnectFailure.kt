@@ -1,14 +1,14 @@
 package xyz.frentzel.caret.ssh
 
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import xyz.frentzel.caret.ssh.fido.SecurityKeyFailed
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefusal
 import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
 import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 
 /**
  * The message a failed connection shows. A rejected login ([SshAuthFailed.rejected]) gets plain
@@ -56,8 +56,8 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
             "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings."
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".
-        e is ConnectException -> "Could not reach the server: nothing accepted a connection on that host and port."
-        e is UnknownHostException -> "Could not find that host: the name did not resolve."
+        e is ConnectException -> "Could not reach the server: nothing accepted a connection on that Host and port."
+        e is UnknownHostException -> "Could not find that Host: the name did not resolve."
         e is SocketTimeoutException -> "The server did not respond in time."
         else -> e.message ?: "Connection failed"
     }

@@ -1,0 +1,105 @@
+package xyz.frentzel.caret.ssh
+
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import xyz.frentzel.caret.ssh.port.AgentHandler
+import xyz.frentzel.caret.ssh.port.SshStreams
+
+/**
+ * The agent one connection forwards: which Keys it offers, the channels the server opened to it, and
+ * their end. [owner] is the connection, which Signature prompts are raised and cancelled for.
+ */
+internal class SessionAgent(
+    private val owner: Any,
+    private val scope: CoroutineScope,
+    private val onRefused: () -> Unit,
+) {
+    // Read off the UI thread by the serve loops, so replaced and never changed in place.
+    @Volatile private var keys: List<AgentKey> = emptyList()
+    @Volatile private var host = ""
+    @Volatile private var active = false
+    private val jobs = ConcurrentHashMap.newKeySet<Job>()
+    private val channels = ConcurrentHashMap.newKeySet<SshStreams>()
+
+    // Set up before the shell opens: the backend may hand over a channel the moment the server
+    // accepts the request. A disconnect() racing this is caught by connect()'s ensureOpen().
+    fun handlerFor(offered: List<AgentKey>, host: String): AgentHandler {
+        keys = offered.map { it.boundTo(owner, host) }
+        this.host = host
+        active = true
+        return object : AgentHandler {
+            override fun open(channel: SshStreams) = serve(channel)
+
+            override fun refused() {
+                end()
+                onRefused()
+            }
+        }
+    }
+
+    // Throwing makes the backend send an open failure, which is how a channel arriving after
+    // teardown is turned away.
+    private fun serve(channel: SshStreams) {
+        channels.add(channel)
+        if (!active) {
+            channels.remove(channel)
+            throw IOException("agent forwarding has ended")
+        }
+        val offered = keys
+        // ponytail: no read timeout, so a channel the server opens and never writes to holds one IO
+        // thread until disconnect; the backend's cap on agent channels bounds that. A read timeout
+        // per client would time out the idle shell too, so the upgrade is a per-channel watchdog
+        // that closes the channel.
+        val job = scope.launch(Dispatchers.IO) {
+            try {
+                serveAgent(channel.input, channel.output, offered, ::confirm)
+            } finally {
+                // After end(), which has already queued this channel's close, it is no longer here.
+                if (channels.remove(channel)) runCatching { channel.close() }
+            }
+        }
+        jobs.add(job)
+        job.invokeOnCompletion { jobs.remove(job) }
+    }
+
+    private fun confirm(key: AgentKey): SignRefusal? {
+        val approval = key.signApproval ?: return null
+        if (keys.isEmpty()) return SignRefusal.CANCELLED
+        return approval.gate.approve(
+            approval,
+            owner,
+            "agent $host",
+            SignPrompt(
+                "$host wants to use ${key.label}",
+                "Forwarded SSH agent",
+                "A program on that Host asked to sign. This could log in somewhere else or sign data such as a git commit. Approve only if you just ran ssh or git there.",
+                "Refuse",
+            ),
+        )
+    }
+
+    // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will
+    // cancel. Cancelling a job cannot interrupt a loop blocked in a channel read, and on the refusal
+    // path the transport stays up, so the serve loops are ended here rather than by its teardown.
+    // Closing the input stream is a local EOF that frees the read at once; channel.close() alone
+    // waits for the peer's reply, which a hostile server can withhold. If the server then sends more
+    // on that channel, the library may fail the transport: harmless at teardown, and on the refusal path only a
+    // server that opened a channel before refusing can trigger it, ending its own session.
+    fun end() {
+        active = false
+        val gate = keys.firstNotNullOfOrNull { it.signApproval }?.gate
+        val securityKeyGate = keys.firstNotNullOfOrNull { it.securityKey }?.gate
+        keys = emptyList()
+        gate?.cancel(owner)
+        securityKeyGate?.cancel(owner)
+        jobs.forEach { it.cancel() }
+        channels.toList().also { channels.clear() }.forEach { channel ->
+            runCatching { channel.input.close() }
+            scope.launch(Dispatchers.IO) { runCatching { channel.close() } }
+        }
+    }
+}

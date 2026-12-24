@@ -1,12 +1,8 @@
 package xyz.frentzel.caret.feature.session
 
-import androidx.compose.ui.test.onNodeWithContentDescription
-import xyz.frentzel.caret.ssh.HopTrace
-import xyz.frentzel.caret.ssh.StepState
-import xyz.frentzel.caret.ssh.ConnectStep
-import xyz.frentzel.caret.ssh.ConnectTrace
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -16,6 +12,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import xyz.frentzel.caret.ssh.ConnectStep
+import xyz.frentzel.caret.ssh.ConnectTrace
+import xyz.frentzel.caret.ssh.HopTrace
+import xyz.frentzel.caret.ssh.StepState
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.ui.design.CaretTheme
 
@@ -36,7 +36,7 @@ class FailedSessionCardTest {
         }
         compose.onNodeWithText("Connection refused").assertExists()
         compose.onNodeWithText("Retry").performClick()
-        compose.onNodeWithText("Close session").performClick()
+        compose.onNodeWithText("Close Session").performClick()
         assertEquals(listOf("retry", "close"), events)
     }
 
@@ -60,7 +60,7 @@ class FailedSessionCardTest {
         }
         compose.onNodeWithContentDescription("Jump Host, bastion.example.com:22, done").assertExists()
         compose.onNodeWithContentDescription("Reach server, prod.example.com:22, done").assertExists()
-        compose.onNodeWithContentDescription("Secure channel, done").assertExists()
+        compose.onNodeWithContentDescription("Secure Channel, done").assertExists()
         compose.onNodeWithContentDescription("Host Key, done").assertExists()
         compose.onNodeWithContentDescription("Sign in, failed").assertExists()
         compose.onNodeWithContentDescription("Open Shell, not reached").assertExists()

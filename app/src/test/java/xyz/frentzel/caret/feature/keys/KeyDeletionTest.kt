@@ -1,9 +1,9 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.frentzel.caret.core.db.entities.HostEntity
 
 class KeyDeletionTest {
 
@@ -39,7 +39,7 @@ class KeyDeletionTest {
 
     @Test
     fun `a count-only block pluralises and names no host`() {
-        assertTrue(keyDeleteBlockReason("github", 1)!!.contains("1 host."))
-        assertTrue(keyDeleteBlockReason("github", 3)!!.contains("3 hosts."))
+        assertTrue(keyDeleteBlockReason("github", 1)!!.contains("1 server."))
+        assertTrue(keyDeleteBlockReason("github", 3)!!.contains("3 servers."))
     }
 }

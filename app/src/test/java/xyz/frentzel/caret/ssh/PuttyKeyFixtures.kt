@@ -1,9 +1,5 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.PuttyKeyFixtures.ed25519Key
-import org.bouncycastle.crypto.generators.Argon2BytesGenerator
-import org.bouncycastle.crypto.params.Argon2Parameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import java.security.KeyPair
@@ -16,6 +12,10 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator
+import org.bouncycastle.crypto.params.Argon2Parameters
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import xyz.frentzel.caret.ssh.PuttyKeyFixtures.ed25519Key
 
 /**
  * Writes `.ppk` files the way puttygen writes them - header block, AES-CBC body, MAC - so

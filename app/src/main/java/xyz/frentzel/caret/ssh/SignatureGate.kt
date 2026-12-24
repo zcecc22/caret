@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -8,9 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.frentzel.caret.ssh.sign.SshSigner
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 private const val SIGN_CONFIRM_TIMEOUT_MS = 60_000L
 
@@ -77,7 +77,7 @@ class SignatureGate internal constructor(
                         request.result.complete(if (approved) null else SignRefusal.DECLINED)
                     }
                     // Dismissed from here, on serve's (main) thread, not whichever thread completed
-                    // the result: BiometricPrompt's cancel touches the FragmentManager.
+                    // the result: cancelling a prompt belongs on the thread that showed it.
                     val dismiss = launch {
                         request.result.join()
                         prompting.cancel()
@@ -126,7 +126,7 @@ class SignatureGate internal constructor(
         if (approval.windowMs <= 0) return confirm(owner, prompt)
         val key = "${approval.identity}|$scope"
         approvals[key]?.let { until -> if (clock() < until) return null else approvals.remove(key, until) }
-        val note = "Won't ask again for this host for ${periodText(approval.windowMs)}."
+        val note = "Won't ask again for this Host for ${periodText(approval.windowMs)}."
         val refusal = confirm(owner, prompt.copy(description = listOfNotNull(prompt.description, note).joinToString(" ")))
         if (refusal == null) approvals[key] = clock() + approval.windowMs
         return refusal

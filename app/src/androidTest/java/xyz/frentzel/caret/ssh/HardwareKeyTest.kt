@@ -3,6 +3,10 @@ package xyz.frentzel.caret.ssh
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.Security
+import java.security.spec.ECGenParameterSpec
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.signature.SignatureECDSA
 import org.junit.After
@@ -14,10 +18,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.security.KeyPairGenerator
-import java.security.KeyStore
-import java.security.Security
-import java.security.spec.ECGenParameterSpec
 
 @RunWith(AndroidJUnit4::class)
 class HardwareKeyTest {

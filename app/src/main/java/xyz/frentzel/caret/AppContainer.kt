@@ -1,14 +1,13 @@
 package xyz.frentzel.caret
 
-import xyz.frentzel.caret.core.net.AndroidNetworkMonitor
 import android.content.Context
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
 import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.dao.CredentialDao
-import xyz.frentzel.caret.core.db.dao.GroupDao
 import xyz.frentzel.caret.core.db.dao.HostDao
+import xyz.frentzel.caret.core.net.AndroidNetworkMonitor
 import xyz.frentzel.caret.service.AppForeground
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.ssh.HostVerificationGate
@@ -34,7 +33,6 @@ class AppContainer(context: Context) {
     val sshBackend: SshBackend = SshjBackend
 
     val hostDao: HostDao get() = database.hostDao
-    val groupDao: GroupDao get() = database.groupDao
     val credentialDao: CredentialDao get() = database.credentialDao
 
     val vaultCrypto by lazy { VaultCrypto() }

@@ -1,21 +1,7 @@
 package xyz.frentzel.caret.feature.settings
 
-import androidx.compose.ui.text.font.Font
 import android.content.Context
-import xyz.frentzel.caret.ui.design.MachineText
-import xyz.frentzel.caret.terminal.terminalGrid
-import xyz.frentzel.caret.terminal.TerminalRenderer
-import xyz.frentzel.caret.terminal.TerminalGrid
-import xyz.frentzel.caret.terminal.KeyRowHeight
-import xyz.frentzel.caret.terminal.TerminalSideInset
-import androidx.compose.material3.Surface
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.WindowInsets
 import android.content.Intent
-import androidx.core.net.toUri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,22 +18,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import xyz.frentzel.caret.ui.design.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -65,22 +54,32 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.frentzel.caret.terminal.TerminalProfile
+import androidx.core.net.toUri
+import kotlin.math.roundToInt
 import xyz.frentzel.caret.terminal.FONT_SIZE_SP_RANGE
+import xyz.frentzel.caret.terminal.KeyRowHeight
 import xyz.frentzel.caret.terminal.LINE_HEIGHT_MULTIPLIER_RANGE
 import xyz.frentzel.caret.terminal.SCROLLBACK_LINES_RANGE
 import xyz.frentzel.caret.terminal.TerminalCursorStyle
-import xyz.frentzel.caret.terminal.TerminalScheme
 import xyz.frentzel.caret.terminal.TerminalFontFamily
+import xyz.frentzel.caret.terminal.TerminalGrid
+import xyz.frentzel.caret.terminal.TerminalProfile
+import xyz.frentzel.caret.terminal.TerminalRenderer
+import xyz.frentzel.caret.terminal.TerminalScheme
+import xyz.frentzel.caret.terminal.TerminalSideInset
 import xyz.frentzel.caret.terminal.resolveTerminalTypeface
-import kotlin.math.roundToInt
+import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.MachineText
 
 /** The terminal-profile field editors behind Settings → Terminal. */
 @Composable
@@ -136,10 +135,10 @@ internal fun TerminalProfileFields(
                             it
                         ) ?: it.substringAfterLast('/')
                     }"
-                } ?: "No file chosen yet",
+                } ?: "No File chosen yet",
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose Font file…") }
+            TextButton(onClick = { pickCustomFont.launch(arrayOf("*/*")) }) { Text("Choose Font File…") }
         }
 
         Text(
@@ -190,7 +189,7 @@ internal fun TerminalProfileFields(
             scrollbackLines = profile.scrollbackLines,
             onCommit = { onChange(profile.copy(scrollbackLines = it)) })
         Text(
-            "Applies to new sessions, not ones already open.",
+            "Applies to new Sessions, not ones already open.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -331,7 +330,7 @@ internal fun displayNameForUri(context: Context, uriString: String): String? =
 
 /**
  * The grid a session gets on this phone with [profile], upright and sideways, from the terminal's
- * own renderer and [terminalGrid], so it moves with the Font, size and line height as they change.
+ * own renderer and its [CellMetrics], so it moves with the Font, size and line height as they change.
  * The space is the window less the status and navigation bars and the Key Row, keyboard hidden.
  * Sideways swaps the window's sides and keeps the status bar and Key Row: close, not exact, on a
  * phone whose navigation bar moves to the side.
@@ -352,8 +351,8 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     if (window.width == 0 || window.height == 0) return
     val short = minOf(window.width, window.height)
     val long = maxOf(window.width, window.height)
-    val upright = terminalGrid(short - sides, long - statusBar - navigationBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
-    val sideways = terminalGrid(long - sides, short - statusBar - keyRow, renderer.fontWidth, renderer.fontLineSpacing)
+    val upright = renderer.cells.grid(short - sides, long - statusBar - navigationBar - keyRow)
+    val sideways = renderer.cells.grid(long - sides, short - statusBar - keyRow)
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = "On this phone: ${upright.columns} columns by ${upright.rows} rows upright, " +
@@ -365,7 +364,7 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
         GridFigure("Sideways", sideways, Modifier.weight(1f))
     }
     Text(
-        "Columns × rows on this phone, keyboard hidden.",
+        "Columns × Rows on this phone, keyboard hidden.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

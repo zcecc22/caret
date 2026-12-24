@@ -3,8 +3,7 @@ package xyz.frentzel.caret.feature.session
 import xyz.frentzel.caret.core.db.entities.HostEntity
 
 /**
- * A quick-connect session has no saved host, and a session outliving a deleted host row has an id
- * that no longer resolves. Both fall back to the host portion of [identity], not the whole string,
+ * A session can outlive its server's row, and its id then no longer resolves. It falls back to the host portion of [identity], not the whole string,
  * since the identity is shown in full next to it.
  *
  * Takes [hostId]/[identity] and not a `SessionSummary`, which owns a live connection, so this stays

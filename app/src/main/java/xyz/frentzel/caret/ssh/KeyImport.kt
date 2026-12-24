@@ -1,13 +1,13 @@
 package xyz.frentzel.caret.ssh
 
-import xyz.frentzel.caret.ssh.port.KeyFormats
 import android.content.ContentResolver
 import android.net.Uri
+import java.io.IOException
+import java.security.PublicKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.IOException
+import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
-import java.security.PublicKey
 
 /** A key or certificate file is a few KB at most; anything past this is refused rather than read into memory whole. */
 private const val MAX_KEY_FILE_BYTES = 1 * 1024 * 1024
@@ -23,7 +23,7 @@ suspend fun readKeyText(resolver: ContentResolver, uri: Uri): String =
                 if (read == -1) break
                 buffer.write(chunk, 0, read)
                 if (buffer.size() > MAX_KEY_FILE_BYTES) {
-                    throw IOException("That file is larger than 1 MB: not a Key or Certificate")
+                    throw IOException("That File is larger than 1 MB: not a Key or Certificate")
                 }
             }
             buffer.toString(Charsets.UTF_8.name())

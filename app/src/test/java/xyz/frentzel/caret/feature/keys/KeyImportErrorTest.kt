@@ -1,12 +1,12 @@
 package xyz.frentzel.caret.feature.keys
 
-import xyz.frentzel.caret.testing.testBackend
-import xyz.frentzel.caret.ssh.PuttyKeyFixtures
-import xyz.frentzel.caret.ssh.publicKeyLineOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.frentzel.caret.ssh.PuttyKeyFixtures
+import xyz.frentzel.caret.ssh.publicKeyLineOf
+import xyz.frentzel.caret.testing.testBackend
 
 class KeyImportErrorTest {
 
@@ -26,7 +26,7 @@ class KeyImportErrorTest {
         val failure = assertThrows(Exception::class.java) { testBackend.keyFormats.publicKeyLineOf("hello", null) }
 
         val message = keyImportErrorMessage(failure)
-        assertTrue(message, message.startsWith("That isn't a Private Key file"))
+        assertTrue(message, message.startsWith("That isn't a Private Key File"))
         assertTrue(message, message.endsWith("[${failure.message}]"))
     }
 

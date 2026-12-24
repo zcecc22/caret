@@ -29,7 +29,7 @@ fi
 
 # Colours come from ui/design/Selenized.kt via the theme; a literal anywhere else drifts from the
 # palette.
-if grep -rnE 'Color\(0x|android\.graphics\.Color\.[A-Z]+\b' app/src/main/java \
+if grep -rnE 'Color\(0x|\b0x[0-9A-Fa-f]{8}(\.toInt\(\))?\b|android\.graphics\.Color\.[A-Z]+\b' app/src/main/java \
     | grep -v '/ui/design/Selenized\.kt:' \
     | grep -vE '^[^:]*:[0-9]+:\s*(\*|//)'; then
     echo "colour literal above: take it from ui/design/Selenized.kt" >&2

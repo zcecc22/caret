@@ -55,7 +55,10 @@ class SignatureGate internal constructor(
     /** Until when (on [clock]) a Key's approval covers a destination, by "identity|scope". */
     private val approvals = ConcurrentHashMap<String, Long>()
 
-    private class Request(val owner: Any, val prompt: SignPrompt) {
+    /** What approving a request covers from then on: [key] is "identity|scope", for [windowMs]. */
+    private class Cover(val key: String, val windowMs: Long)
+
+    private class Request(val owner: Any, val prompt: SignPrompt, val cover: Cover?) {
         val result = CompletableDeferred<SignRefusal?>()
     }
 
@@ -63,17 +66,27 @@ class SignatureGate internal constructor(
     private val inbox = Channel<Request>(Channel.UNLIMITED)
     private val pending = ConcurrentHashMap.newKeySet<Request>()
 
+    internal val waiting: Int get() = pending.size
+
     suspend fun serve(prompter: suspend (SignPrompt) -> Boolean) {
         screens.incrementAndGet()
         try {
             for (request in inbox) {
                 if (request.result.isCompleted) continue
+                // Approved while it waited behind another request for the same Key and destination.
+                if (request.cover != null && isApproved(request.cover.key)) {
+                    request.result.complete(null)
+                    continue
+                }
                 coroutineScope {
                     val prompting = launch {
                         val approved = prompter(request.prompt)
                         // The prompter may swallow cancellation into "not approved"; leaving the
                         // screen must read as CANCELLED, not as the user refusing.
                         ensureActive()
+                        // Before the answer, so the caller's next Signature already finds it.
+                        val cover = request.cover?.takeIf { approved && !request.result.isCompleted }
+                        if (cover != null) approvals[cover.key] = clock() + cover.windowMs
                         request.result.complete(if (approved) null else SignRefusal.DECLINED)
                     }
                     // Dismissed from here, on serve's (main) thread, not whichever thread completed
@@ -93,9 +106,10 @@ class SignatureGate internal constructor(
     }
 
     /** Blocks the calling IO thread. Null means approved. */
-    fun confirm(owner: Any, prompt: SignPrompt): SignRefusal? {
+    fun confirm(owner: Any, prompt: SignPrompt): SignRefusal? = ask(Request(owner, prompt, cover = null))
+
+    private fun ask(request: Request): SignRefusal? {
         if (screens.get() == 0) return SignRefusal.NO_SCREEN
-        val request = Request(owner, prompt)
         pending.add(request)
         try {
             inbox.trySend(request)
@@ -125,11 +139,16 @@ class SignatureGate internal constructor(
     fun approve(approval: SignApproval, owner: Any, scope: String, prompt: SignPrompt): SignRefusal? {
         if (approval.windowMs <= 0) return confirm(owner, prompt)
         val key = "${approval.identity}|$scope"
-        approvals[key]?.let { until -> if (clock() < until) return null else approvals.remove(key, until) }
+        if (isApproved(key)) return null
         val note = "Approval remains valid for this Host for ${periodText(approval.windowMs)}."
-        val refusal = confirm(owner, prompt.copy(description = note))
-        if (refusal == null) approvals[key] = clock() + approval.windowMs
-        return refusal
+        return ask(Request(owner, prompt.copy(description = note), Cover(key, approval.windowMs)))
+    }
+
+    private fun isApproved(key: String): Boolean {
+        val until = approvals[key] ?: return false
+        if (clock() < until) return true
+        approvals.remove(key, until)
+        return false
     }
 
     /** Ends every period at once: the screen went off, so whoever holds the phone next must ask again. */

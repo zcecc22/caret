@@ -62,7 +62,7 @@ system keyboard, which the tests can't draw.
 
 - Password, private key (imported or generated on device), hardware-backed Keystore keys and
   keyboard-interactive auth. OpenSSH user certificates can be stored with any key, Ed25519
-  included.
+  included, except FIDO2 security keys.
 - FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
   PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent
@@ -219,8 +219,8 @@ Caret also builds on:
 - **Security keys:** FIDO2 keys such as a YubiKey over USB and NFC, `ed25519-sk` and `ecdsa-sk`,
   resident keys read off the key, PIN for `verify-required` keys, and forwarding through the agent
   with a touch prompt that names the host asking.
-- **Certificates:** OpenSSH user certificates for every key type, Ed25519 included, sent exactly
-  as the CA signed them.
+- **Certificates:** OpenSSH user certificates for RSA, ECDSA and Ed25519 keys, sent exactly as the
+  CA signed them.
 - **Post-quantum and hardened crypto:** ML-KEM proven to negotiate, and `sntrup761x25519-sha512`
   added (sshj has no NTRU Prime), so OpenSSH 9.0 to 9.8 servers get a post-quantum exchange too.
   Caret's own algorithm policy drops what ssh-audit flags (NIST curves, group exchange, MACs

@@ -1,5 +1,12 @@
 package xyz.frentzel.caret.feature.home
 
+import xyz.frentzel.caret.testing.testBackend
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.robolectric.RuntimeEnvironment
+import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.SessionSummary
+import xyz.frentzel.caret.ssh.SshConnection
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -57,5 +64,27 @@ class HomeScreenTest {
         assertTrue("NAS comes before Production", nas.top < prod.top || (nas.top == prod.top && nas.left < prod.left))
         compose.onNodeWithContentDescription("Search or user@host").assertDoesNotExist()
         compose.onNodeWithContentDescription("Sort servers").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a server's tile opens its live Session, not one that ended before it`() {
+        val opened = mutableListOf<Long>()
+        val connection = SshConnection(CoroutineScope(SupervisorJob()), RuntimeEnvironment.getApplication(), testBackend)
+        fun session(id: Long, status: SessionStatus) = SessionSummary(
+            id = id, label = "admin@nas.local:22", status = status, error = null, connection = connection,
+            connectedAtElapsedRealtime = null, hostId = 2,
+        )
+        compose.setContent {
+            CaretTheme {
+                HomeScreen(
+                    hosts = hosts,
+                    liveSessions = listOf(session(1, SessionStatus.DISCONNECTED), session(2, SessionStatus.CONNECTED)),
+                    onConnectSaved = {}, onOpenSession = { opened += it },
+                    onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+                )
+            }
+        }
+        compose.onNodeWithText("admin@nas.local").performClick()
+        assertEquals(listOf(2L), opened)
     }
 }

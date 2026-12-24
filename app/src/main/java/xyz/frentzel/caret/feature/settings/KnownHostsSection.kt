@@ -98,8 +98,8 @@ fun KnownHostsSection(knownHostsFile: File) {
                     scope.launch {
                         withContext(Dispatchers.IO) { runCatching { removeKnownHost(knownHostsFile, row.line) } }
                             .onSuccess { removed ->
-                                error = if (removed) null else "That entry is already gone."
                                 reload()
+                                if (!removed) error = "That entry is already gone."
                             }
                             .onFailure {
                                 Log.w(TAG, "failed to remove known_hosts entry", it)

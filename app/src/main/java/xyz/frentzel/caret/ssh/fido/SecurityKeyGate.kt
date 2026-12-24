@@ -2,6 +2,7 @@ package xyz.frentzel.caret.ssh.fido
 
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.coroutines.CompletableDeferred
@@ -45,7 +46,10 @@ sealed interface SecurityKeyPrompt {
     class Pin(override val label: String, val retries: Int?, val wrong: Boolean) : SecurityKeyPrompt
 }
 
-/** Suspends until a security key is connected; cancelling it stops looking. Supplied by the screen. */
+/**
+ * Suspends until a security key is connected; cancelling it stops looking, and closes a key it was
+ * just opening ([openOrClose]). Supplied by the screen.
+ */
 fun interface AuthenticatorSource {
     suspend fun open(): Authenticator
 }
@@ -146,6 +150,8 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
             _prompt.value = SecurityKeyPrompt.Connect(label)
             val authenticator = connect(source, operation)
             operation.authenticator = authenticator
+            // A cancel in between found no key to tell.
+            if (operation.cancelled.isCompleted) authenticator.cancel()
             return authenticator.use {
                 _prompt.value = SecurityKeyPrompt.Touch(label)
                 try {
@@ -166,12 +172,13 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         }
     }
 
-    private fun connect(source: AuthenticatorSource, operation: Operation): Authenticator =
+    private fun connect(source: AuthenticatorSource, operation: Operation): Authenticator {
+        val opened = AtomicReference<Authenticator?>()
         try {
-            runBlocking {
+            return runBlocking {
                 withTimeoutOrNull(timeoutMs) {
                     coroutineScope {
-                        val opening = async { source.open() }
+                        val opening = async { source.open().also(opened::set) }
                         select {
                             opening.onAwait { it }
                             operation.cancelled.onAwait {
@@ -182,10 +189,14 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
                     }
                 } ?: throw SecurityKeyRefused(SecurityKeyRefusal.TIMED_OUT)
             }
-        } catch (_: InterruptedException) {
+        } catch (e: Throwable) {
+            // Connected in the same moment: nobody will use it, and left open it stays claimed.
+            opened.get()?.let { runCatching { it.close() } }
+            if (e !is InterruptedException) throw e
             Thread.currentThread().interrupt()
             throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
         }
+    }
 
     /**
      * Asks for the FIDO2 PIN, from inside [withAuthenticator], and shows [next] once answered. Null

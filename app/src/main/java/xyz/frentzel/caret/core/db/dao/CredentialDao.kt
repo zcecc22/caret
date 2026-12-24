@@ -52,7 +52,7 @@ internal class SqliteCredentialDao(private val db: CaretDatabase) : CredentialDa
         }
 
     override suspend fun insert(credential: CredentialEntity): Long =
-        db.write(CREDENTIALS) { it.insertOrThrow(CREDENTIALS, null, credential.toValues()) }
+        db.write(CREDENTIALS) { db.insertRow(it, CREDENTIALS, credential.toValues()) }
 
     override suspend fun update(credential: CredentialEntity) {
         db.write(CREDENTIALS) { it.update(CREDENTIALS, credential.toValues(), "id = ?", idArg(credential.id)) }
@@ -72,7 +72,7 @@ internal class SqliteCredentialDao(private val db: CaretDatabase) : CredentialDa
 
     // Cascades to the hosts' agent key lists.
     override suspend fun delete(credential: CredentialEntity) {
-        db.write(CREDENTIALS, AGENT_KEYS) { it.delete(CREDENTIALS, "id = ?", idArg(credential.id)) }
+        db.write(CREDENTIALS, AGENT_KEYS) { db.deleteRow(it, CREDENTIALS, credential.id) }
     }
 
     private suspend fun setColumn(id: Long, values: ContentValues) {

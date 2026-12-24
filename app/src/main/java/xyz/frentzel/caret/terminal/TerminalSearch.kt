@@ -60,6 +60,9 @@ class TerminalSearch {
         private set
     var index by mutableIntStateOf(0)
 
+    /** The query whose first match was already scrolled to: a rotation keeps the place. */
+    var landedOn: String? = null
+
     /** What [matches] was found in. While these hold, a row that has left the screen can't change. */
     private data class Scope(
         val emulator: TerminalEmulator,
@@ -81,6 +84,7 @@ class TerminalSearch {
 
     fun hide() {
         open = false
+        landedOn = null
     }
 
     private fun scopeOf(emulator: TerminalEmulator) =

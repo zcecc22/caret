@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -217,5 +218,17 @@ class DaoTest {
         withTimeout(5_000) { collector.join() }
 
         assertEquals(listOf(0, 1), sizes)
+    }
+
+    @Test
+    fun `a new server or Key never gets the id of one deleted while the app runs`() = runBlocking {
+        // An open Session outlives its deleted server and still names it by id.
+        val used = insertCredential()
+        val old = insertHost(used)
+        hosts.delete(hosts.getById(old)!!)
+        assertNotEquals(old, insertHost(used))
+        val oldKey = insertCredential()
+        credentials.delete(credentials.getById(oldKey)!!)
+        assertNotEquals(oldKey, insertCredential())
     }
 }

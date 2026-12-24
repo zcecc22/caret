@@ -95,7 +95,11 @@ fun SessionsScreen(
     // two requests, since `openTerminal` is idempotent when it is already on top, so a session
     // opened while one is showing changes this parameter without recomposing the screen from
     // scratch. With `Unit` that request was silently dropped and the previous session stayed put.
+    // Once per request: a rotation runs this again, and must not undo a switch made since.
+    var handledId by rememberSaveable { mutableStateOf(initialSessionId) }
     LaunchedEffect(initialSessionId) {
+        if (handledId == initialSessionId) return@LaunchedEffect
+        handledId = initialSessionId
         selectSession(
             summaries.firstOrNull { it.id == initialSessionId }?.id ?: selectedId
         )

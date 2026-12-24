@@ -188,7 +188,9 @@ fun HomeScreen(
                     item(key = "servers", span = fullSpan) { SectionLabel("Servers", Modifier.padding(top = SectionGap)) }
                 }
                 items(servers, key = { host -> "host-${host.id}" }) { host ->
-                    val session = liveSessions.firstOrNull { it.hostId == host.id }
+                    // One that ended can still be listed beside a live one: the live one is meant.
+                    val sessions = liveSessions.filter { it.hostId == host.id }
+                    val session = sessions.firstOrNull { it.status in TRANSITIONAL_OR_LIVE } ?: sessions.firstOrNull()
                     HostTile(
                         displayName = host.label ?: host.hostname,
                         identity = "${host.username}@${host.hostname}" +

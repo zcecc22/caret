@@ -25,7 +25,7 @@ fun KeyboardInteractiveDialog(prompt: KeyboardInteractivePrompt, modifier: Modif
 
     AlertDialog(
         modifier = modifier,
-        onDismissRequest = { prompt.respond("") },
+        onDismissRequest = { prompt.cancel() },
         title = { Text(prompt.name.ifBlank { "Server verification" }) },
         text = {
             Column {
@@ -47,6 +47,6 @@ fun KeyboardInteractiveDialog(prompt: KeyboardInteractivePrompt, modifier: Modif
             }
         },
         confirmButton = { TextButton(onClick = { prompt.respond(response) }) { Text("Submit") } },
-        dismissButton = { TextButton(onClick = { prompt.respond("") }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { prompt.cancel() }) { Text("Cancel") } },
     )
 }

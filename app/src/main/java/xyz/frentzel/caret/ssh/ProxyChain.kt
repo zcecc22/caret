@@ -100,7 +100,7 @@ internal fun connectChainAndAuthenticate(
             onHopClient(client)
             checkOpen()
             val prev = previous
-            val hopSign = SignTarget(signOwner, "Jump Host ${hop.username}@${hop.hostname}")
+            val hopSign = SignTarget(signOwner, "Jump Host ${hop.username}@${hop.hostname}:${hop.port}")
             tracer?.next()
             if (prev == null) {
                 connectAndAuthenticate(

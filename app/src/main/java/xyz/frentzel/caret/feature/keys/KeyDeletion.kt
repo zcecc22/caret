@@ -36,7 +36,7 @@ fun keyDeleteBlockReason(keyName: String, usedByCount: Int): String? {
 
 /**
  * Never a block: a forwarding id that outlives its key fails closed, because it is simply not
- * offered at connect and ids are never reused.
+ * offered at connect and its id is not reused while the app runs (`CaretDatabase.insertRow`).
  */
 fun keyDeleteForwardingWarning(forwardedBy: List<HostEntity>): String? {
     if (forwardedBy.isEmpty()) return null

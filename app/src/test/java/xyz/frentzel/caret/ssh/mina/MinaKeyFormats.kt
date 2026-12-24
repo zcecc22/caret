@@ -10,6 +10,7 @@ import xyz.frentzel.caret.ssh.port.DecodedKey
 import xyz.frentzel.caret.ssh.port.KeyDecryptionFailed
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.port.UnsupportedKeyFormat
+import xyz.frentzel.caret.ssh.port.keyFileText
 import xyz.frentzel.caret.ssh.wire.SK_ECDSA_NISTP256
 import xyz.frentzel.caret.ssh.wire.SK_SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
@@ -27,7 +28,9 @@ private val OPENSSH_MAGIC = "openssh-key-v1\u0000".toByteArray()
  * missing passphrase, with MINA's own message kept.
  */
 internal object MinaKeyFormats : KeyFormats {
-    override fun decode(text: String, passphrase: String?): DecodedKey {
+    override fun decode(text: String, passphrase: String?): DecodedKey = read(keyFileText(text), passphrase)
+
+    private fun read(text: String, passphrase: String?): DecodedKey {
         securityKey(text)?.let { return DecodedKey.SecurityKey(it) }
         val trimmed = text.trim()
         if (!trimmed.startsWith(PUTTY_HEADER) && !trimmed.startsWith("-----BEGIN ")) {
@@ -45,7 +48,7 @@ internal object MinaKeyFormats : KeyFormats {
             throw e
         } catch (e: Exception) {
             if (isEncrypted(trimmed)) throw KeyDecryptionFailed(e.message ?: e.javaClass.simpleName, e)
-            throw UnsupportedKeyFormat(e.message ?: e.javaClass.simpleName, e)
+            throw UnsupportedKeyFormat(e.javaClass.simpleName, e)
         }
         return DecodedKey.Software(pair.private, SshPublicKey.fromBlob(pair.public.sshBlob()))
     }

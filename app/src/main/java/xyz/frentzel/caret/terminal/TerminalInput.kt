@@ -201,7 +201,8 @@ fun hardwareKeyCode(event: ComposeKeyEvent, cursorApp: Boolean, keypadApp: Boole
 
     // Not in KeyHandler. Use the base (unshifted, unmodified) character, matching upstream's table.
     if (ctrl) {
-        ctrlChordCode(native.getUnicodeChar(0))?.let { return it.toString() }
+        // Alt with it is Meta, as everywhere else: Emacs' C-M-f is ESC then ^F.
+        ctrlChordCode(native.getUnicodeChar(0))?.let { return if (alt) "\u001B$it" else it.toString() }
     }
 
     return if (alt && !ctrl) altChordCode(native.metaState) { native.getUnicodeChar(it) } else null

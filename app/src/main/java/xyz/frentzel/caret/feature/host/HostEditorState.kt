@@ -12,6 +12,7 @@ import java.io.Serializable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialType
+import xyz.frentzel.caret.feature.keys.keyImportErrorMessage
 import xyz.frentzel.caret.core.crypto.CredentialVault.CredentialSummary
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.ssh.GeneratedKey
@@ -258,7 +259,7 @@ internal class HostEditorState(draft: HostDraft) {
         }
         if (pem != importedPem || passphrase != importedPassphrase) return
         parsedPublicKey = result.getOrNull()
-        importedKeyError = result.exceptionOrNull()?.let { it.message ?: "Could not parse Key" }
+        importedKeyError = result.exceptionOrNull()?.let(::keyImportErrorMessage)
         // Picked for the Key that was here before this one.
         val picked = certificate
         val line = parsedPublicKey
@@ -292,8 +293,11 @@ internal class HostEditorState(draft: HostDraft) {
     }
 }
 
+private val SECURITY_KEY_CERTIFICATE = Regex("^\\s*sk-\\S+-cert-v01@openssh\\.com\\s")
+
 /** Why the Certificate in [text] can't go with the Key in [publicKeyLine], or null if it can. */
 internal fun certificateProblem(text: String, publicKeyLine: String?): String? = when {
+    SECURITY_KEY_CERTIFICATE.containsMatchIn(text) -> "Caret can't sign in with a Certificate for a Security Key yet."
     !parsesAsCertificate(text) -> "Not an OpenSSH Certificate"
     publicKeyLine == null -> "Load the Private Key first."
     !certificateMatchesKey(text, publicKeyLine) -> "That Certificate is for a different Key."

@@ -67,11 +67,20 @@ class ImageSequenceFilterTest {
     }
 
     @Test
-    fun `an image introducer inside another string is data, as the engine reads it`() {
-        val titleWithIntroducer = "$esc]2;a$esc]1337;b$st"
-        assertFilters("${titleWithIntroducer}x", "${titleWithIntroducer}x")
-        val apc = "${esc}_G$esc]1337;x$st"
-        assertFilters("${apc}y", "${apc}y")
+    fun `a string with another sequence inside is dropped whole, and an APC always`() {
+        assertFilters("$esc]2;a$esc]1337;b${st}x", "x")
+        assertFilters("${esc}_G$esc]1337;x${st}y", "y")
+    }
+
+    @Test
+    fun `a Clipboard copy broken into lines arrives as one`() =
+        assertFilters("$esc]52;c;aGVs\r\nbG8=$bel", "$esc]52;c;aGVsbG8=$bel")
+
+    @Test
+    fun `an image is dropped however its introducer is written`() {
+        assertFilters("a$esc]01337;x${bel}b", "ab")
+        assertFilters("a$esc]4294968633;x${bel}b", "ab")
+        assertFilters("a${esc}P${"0".repeat(40)}q#0$st" + "b", "ab")
     }
 
     @Test

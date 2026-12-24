@@ -37,6 +37,7 @@ class TerminalViewState {
     var scrollRemainderPx = 0f
 
     private var scrolledOff = 0
+    private var onAlternateScreen = false
 
     /**
      * The live screen's top, counted in rows since this emulator started, so it only ever grows. A
@@ -52,6 +53,7 @@ class TerminalViewState {
         emulator = next
         topRow = 0
         scrolledOff = 0
+        onAlternateScreen = next?.isAlternateBufferActive == true
         selection.clear()
     }
 
@@ -89,6 +91,9 @@ class TerminalViewState {
      * After output: a scrolled-back view and the selection stay on the text they were on. When the
      * live screen scrolls, external rows are renumbered, so both move by as many rows. The
      * engine's counter is the rows since it was last cleared, so it is always cleared here.
+     *
+     * Neither may outlive its rows: the alternate screen has no Scrollback and its own text, and a
+     * program can clear the Scrollback (`clear` does).
      */
     fun followOutput() {
         val emulator = emulator ?: return
@@ -99,6 +104,11 @@ class TerminalViewState {
         }
         scrolledOff += scrolled
         emulator.clearScrollCounter()
+        scrollBy(0)
+        val swapped = emulator.isAlternateBufferActive != onAlternateScreen
+        onAlternateScreen = emulator.isAlternateBufferActive
+        val lastSelectedRow = selection.selection?.normalized()?.endRow
+        if (swapped || (lastSelectedRow != null && lastSelectedRow < -scrollback)) selection.clear()
     }
 
     fun zoomBy(scale: Float) {

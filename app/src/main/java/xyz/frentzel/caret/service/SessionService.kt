@@ -38,7 +38,7 @@ private const val ACTION_DISCONNECT_ALL = "xyz.frentzel.caret.action.DISCONNECT_
  * there is no IPC boundary for a `Binder` to cross: this and the Activity are two observers of the
  * same in-process object. The job here is holding [Service.startForeground], which keeps the
  * process alive under memory pressure and Doze, and keeping the notification's session state and
- * "Disconnect all" in step with `SessionManager.summaries`. It starts itself from
+ * "Disconnect All" in step with `SessionManager.summaries`. It starts itself from
  * [SessionManager.openSession] and stops once nothing is left to keep alive.
  *
  * [androidx.core.app.ServiceCompat.startForeground] avoids API-level branching for the
@@ -129,7 +129,7 @@ class SessionService : Service() {
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(0, "Disconnect all", disconnectAll)
+            .addAction(0, "Disconnect All", disconnectAll)
             .build()
     }
 

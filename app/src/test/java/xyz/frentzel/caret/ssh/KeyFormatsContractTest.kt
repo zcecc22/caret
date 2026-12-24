@@ -3,6 +3,7 @@ package xyz.frentzel.caret.ssh
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -84,6 +85,52 @@ class KeyFormatsContractTest(backendName: String) : EachBackend(backendName) {
             assertThrows("$type $format", KeyDecryptionFailed::class.java) { backend.keyFormats.decode(text, "wrong") }
             file.delete()
             File("${file.path}.pub").delete()
+        }
+    }
+
+    @Test
+    fun `a key pasted with a BOM, spaces, text around it or its line breaks lost still decodes`() {
+        for (algorithm in GeneratedKeyAlgorithm.entries) {
+            val key = generateKeyPair(algorithm, "test")
+            val pem = key.privateKeyPem
+            val pastes = listOf(
+                "\uFEFF$pem",
+                "\n\n  $pem",
+                pem.lines().joinToString("\r\n") { "  $it  " },
+                pem.replace("\n", " "),
+                "Here is the key:\n$pem\nBye",
+                "-----BEGIN EC PARAMETERS-----\nBggqhkjOPQMBBw==\n-----END EC PARAMETERS-----\n$pem",
+            )
+            for (paste in pastes) assertDecodes(paste, null, key.publicKeyLine)
+        }
+    }
+
+    @Test
+    fun `an encrypted PEM with its headers survives indenting`() {
+        assumeTrue("no ssh-keygen", File(SSH_KEYGEN).canExecute())
+        val file = File(dir.root, "id_indented")
+        val keygen = ProcessBuilder(SSH_KEYGEN, "-q", "-t", "rsa", "-m", "PEM", "-N", "secret", "-f", file.path)
+            .redirectErrorStream(true).start()
+        check(keygen.waitFor() == 0) { keygen.inputStream.bufferedReader().readText() }
+        val indented = file.readText().lines().joinToString("\n") { "  $it" }
+        assertDecodes(indented, "secret", File("${file.path}.pub").readText())
+    }
+
+    @Test
+    fun `a damaged key file is UnsupportedKeyFormat, and never quotes the key`() {
+        for (algorithm in GeneratedKeyAlgorithm.entries) {
+            val pem = generateKeyPair(algorithm, "test").privateKeyPem.trim()
+            val body = pem.lines().drop(1).dropLast(1).joinToString("")
+            val damaged = listOf(
+                pem.take(pem.length / 2),
+                pem.lines().first() + body,
+                pem.replace(body.take(20), "AAAAAAAAAAAAAAAAAAAA"),
+                pem.lines().first() + "\n" + "!".repeat(64) + "\n" + pem.lines().last(),
+            )
+            for (text in damaged) {
+                val error = assertThrows(UnsupportedKeyFormat::class.java) { backend.keyFormats.decode(text, null) }
+                assertFalse("${error.message}", body.chunked(12).any { it in error.message.orEmpty() })
+            }
         }
     }
 

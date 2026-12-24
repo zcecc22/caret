@@ -67,7 +67,7 @@ internal class SqliteHostDao(private val db: CaretDatabase) : HostDao {
 
     override suspend fun insert(host: HostEntity): Long =
         db.write(HOSTS, AGENT_KEYS) { sql ->
-            sql.insertOrThrow(HOSTS, null, host.toValues()).also { sql.replaceAgentKeys(it, host.agentKeyIds) }
+            db.insertRow(sql, HOSTS, host.toValues()).also { sql.replaceAgentKeys(it, host.agentKeyIds) }
         }
 
     override suspend fun update(host: HostEntity) {
@@ -79,7 +79,7 @@ internal class SqliteHostDao(private val db: CaretDatabase) : HostDao {
     }
 
     override suspend fun delete(host: HostEntity) {
-        db.write(HOSTS, AGENT_KEYS) { it.delete(HOSTS, "id = ?", idArg(host.id)) }
+        db.write(HOSTS, AGENT_KEYS) { db.deleteRow(it, HOSTS, host.id) }
     }
 
     override suspend fun getProxyJumpDependents(hostId: Long): List<HostEntity> =

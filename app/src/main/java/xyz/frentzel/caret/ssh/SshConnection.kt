@@ -328,7 +328,7 @@ open class SshConnection(
     override fun titleChanged(oldTitle: String?, newTitle: String?) {}
 
     // OSC 52: a program on the server setting the Clipboard, as tmux's `set-clipboard` does. Runs on
-    // Main, with the rest of the engine. The engine bounds the text (its OSC argument limit, 16 KB).
+    // Main, with the rest of the engine. ImageSequenceFilter bounds the text (about 100 KB).
     override fun onCopyTextToClipboard(text: String?) {
         if (text != null && mayWriteClipboard()) copyToClipboard(context, text)
     }

@@ -24,7 +24,8 @@ sealed interface DecodedKey {
 interface KeyFormats {
     /**
      * Throws on a wrong or missing passphrase ([KeyDecryptionFailed]) and on anything that isn't a
-     * key file it can read.
+     * key file it can read ([UnsupportedKeyFormat]). Neither message may quote the text: it is
+     * shown on screen, and can be a Private Key. [text] goes through [keyFileText] first.
      */
     fun decode(text: String, passphrase: String?): DecodedKey
 }

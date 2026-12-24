@@ -45,10 +45,11 @@ class TerminalSelectionState {
     fun extendTo(emulator: TerminalEmulator, cells: CellMetrics, topRow: Int, offset: Offset) {
         val word = anchor ?: return
         val row = cells.row(offset.y).coerceIn(0, emulator.mRows - 1) + topRow
-        val col = validColumn(emulator, row, cells.column(offset.x).coerceIn(0, emulator.mColumns - 1))
+        val col = cells.column(offset.x).coerceIn(0, emulator.mColumns - 1)
+        val character = characterColumns(emulator, row, col)
         selection = when {
-            row < word.startRow || (row == word.startRow && col < word.startCol) -> word.copy(startCol = col, startRow = row)
-            row > word.endRow || (row == word.endRow && col > word.endCol) -> word.copy(endCol = col, endRow = row)
+            row < word.startRow || (row == word.startRow && col < word.startCol) -> word.copy(startCol = character.first, startRow = row)
+            row > word.endRow || (row == word.endRow && col > word.endCol) -> word.copy(endCol = character.last, endRow = row)
             else -> word
         }
     }
@@ -77,8 +78,9 @@ class TerminalSelectionState {
 
     /**
      * A handle is clamped so it cannot cross the other: dragging start past end holds it at end's
-     * position instead of swapping which handle is "start". [validColumn] then snaps the landing column
-     * off the trailing half of a wide character.
+     * position instead of swapping which handle is "start". It then lands on the edge of the character
+     * there, and what that takes from the drag stays in the remainder, or a slow drag could never
+     * cross a wide character.
      */
     fun dragHandle(
         emulator: TerminalEmulator,
@@ -112,13 +114,17 @@ class TerminalSelectionState {
                 var col = (sel.startCol + colDelta).coerceIn(0, maxCol)
                 if (row > sel.endRow) row = sel.endRow
                 if (row == sel.endRow && col > sel.endCol) col = sel.endCol
-                sel.copy(startRow = row, startCol = validColumn(emulator, row, col))
+                val edge = characterColumns(emulator, row, col).first
+                startRemainderPx += Offset((col - edge) * cells.width, 0f)
+                sel.copy(startRow = row, startCol = edge)
             } else {
                 var row = (sel.endRow + rowDelta).coerceIn(minRow, maxRow)
                 var col = (sel.endCol + colDelta).coerceIn(0, maxCol)
                 if (row < sel.startRow) row = sel.startRow
                 if (row == sel.startRow && col < sel.startCol) col = sel.startCol
-                sel.copy(endRow = row, endCol = validColumn(emulator, row, col))
+                val edge = characterColumns(emulator, row, col).last
+                endRemainderPx += Offset((col - edge) * cells.width, 0f)
+                sel.copy(endRow = row, endCol = edge)
             }
     }
 }

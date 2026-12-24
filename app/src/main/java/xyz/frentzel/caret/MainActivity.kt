@@ -46,7 +46,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIntent(intent)
+        // Fresh launches only: a rotation keeps the intent, and would reopen the terminal over Home.
+        if (savedInstanceState == null) handleIntent(intent)
 
         lifecycleScope.launch {
             // USB and NFC discovery run only while an operation waits for a key; see YubiKeyDiscovery.

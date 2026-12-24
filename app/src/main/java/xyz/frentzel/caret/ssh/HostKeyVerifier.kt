@@ -60,6 +60,7 @@ class HostVerificationGate {
     val pending: StateFlow<Map<Any, HostVerificationRequest>> = _pending
 
     private val inFlight = ConcurrentHashMap<Any, CompletableDeferred<Boolean>>()
+    private val ended = EndedAttempts()
 
     /** Unique to the attempt asking; typically the `TofuKnownHostsVerifier` instance itself. */
     fun requestDecision(
@@ -91,15 +92,18 @@ class HostVerificationGate {
                     }
                 })
             }
+            // Key exchange can outlast its attempt, and nobody would take this dialog down again.
+            if (attemptToken in ended) cancel(attemptToken)
             deferred.await()
         }
 
     /**
      * Dismisses the dialog and resolves the possibly still-blocked [requestDecision] with `false`: a
      * dead attempt rejects the host key rather than leaving anything hanging. Safe to call
-     * unconditionally once an attempt ends.
+     * unconditionally once an attempt ends. A request that arrives later is refused unasked.
      */
     fun cancel(attemptToken: Any) {
+        ended += attemptToken
         val deferred = inFlight.remove(attemptToken)
         if (deferred != null) {
             _pending.update { it - attemptToken }

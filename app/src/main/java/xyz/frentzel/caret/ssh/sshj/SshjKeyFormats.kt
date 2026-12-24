@@ -10,26 +10,25 @@ import xyz.frentzel.caret.ssh.port.DecodedKey
 import xyz.frentzel.caret.ssh.port.KeyDecryptionFailed
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.port.UnsupportedKeyFormat
+import xyz.frentzel.caret.ssh.port.keyFileText
 
 /**
  * Key files through sshj's readers. sshj reports a wrong passphrase as its own exception or, for
  * PuTTY, as "Invalid passphrase"; an unknown format as "No provider available". Both become Caret's
- * neutral exceptions here, with sshj's wording kept as the message.
+ * neutral exceptions here, with sshj's wording kept as the message. Anything else is a file it can't read.
  */
 internal object SshjKeyFormats : KeyFormats {
-    override fun decode(text: String, passphrase: String?): DecodedKey {
-        val provider = try {
-            SSHClient(sshjConfig(CryptoPolicy.MODERN)).loadKeys(text, null, passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) })
-        } catch (e: java.io.IOException) {
+    override fun decode(text: String, passphrase: String?): DecodedKey =
+        try {
+            read(keyFileText(text), passphrase)
+        } catch (e: Exception) {
+            // sshj and Bouncy Castle also throw unchecked exceptions at a damaged file.
             throw translate(e)
         }
-        val private = try {
-            provider.private
-        } catch (e: java.io.IOException) {
-            throw translate(e)
-        } catch (e: KeyDecryptionFailedException) {
-            throw translate(e)
-        }
+
+    private fun read(text: String, passphrase: String?): DecodedKey {
+        val provider = SSHClient(sshjConfig(CryptoPolicy.MODERN)).loadKeys(text, null, passphrase?.let { PasswordUtils.createOneOff(it.toCharArray()) })
+        val private = provider.private
         return if (private is SecurityKeyPrivateKey) {
             DecodedKey.SecurityKey(SkKey(sshjPublicKey(private.publicKey), private.keyHandle, private.flags.toInt() and 0xFF))
         } else {
@@ -43,7 +42,8 @@ internal object SshjKeyFormats : KeyFormats {
             e is KeyDecryptionFailedException || message.contains("passphrase", ignoreCase = true) ||
                 message.contains("password", ignoreCase = true) -> KeyDecryptionFailed(message, e)
             message.contains("No provider available", ignoreCase = true) -> UnsupportedKeyFormat(message, e)
-            else -> e
+            // Never sshj's own wording: it quotes the line it failed on, which can be the Private Key.
+            else -> UnsupportedKeyFormat("The File is damaged, incomplete, or of a Key Type Caret can't read.", e)
         }
     }
 }

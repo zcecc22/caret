@@ -6,6 +6,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -407,5 +412,65 @@ class LiveSessionScrollTest {
         waitFor(message = "never ended") { manager.summaries.value.first().status != SessionStatus.CONNECTED }
         compose.waitForIdle()
         assertTrue("still blinking after the end", !blinksWithin(1_500))
+    }
+
+    private fun openSearch() {
+        compose.onNodeWithContentDescription("Production", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Search").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a latched Alt goes with Backspace, and is spent on it`() {
+        val shell = session("")
+        compose.onNodeWithContentDescription(RowKey.ALT.description).performClick()
+        val field = compose.onNodeWithContentDescription("Terminal, ", substring = true)
+        field.performKeyInput { pressKey(Key.A) }
+        waitFor(message = "no letter") { shell.receivedText().contains("a") }
+        compose.onNodeWithContentDescription(RowKey.ALT.description).performClick()
+        field.performTextReplacement("")
+        waitFor(message = "no Backspace") { shell.receivedText().contains("\u007F") }
+        assertTrue("got ${shell.receivedText().map { it.code }}", shell.receivedText().contains("\u001b\u007F"))
+    }
+
+    @Test
+    fun `a reconnect leaves the focus in the search field`() {
+        manager.reconnectInitialDelayMs = 500
+        session("")
+        openSearch()
+        val field = compose.onNodeWithContentDescription("Search Scrollback")
+        field.performClick()
+        field.assertIsFocused()
+        server.dropAllSessions()
+        waitFor(message = "never dropped") { manager.summaries.value.first().status != SessionStatus.CONNECTED }
+        compose.waitForIdle()
+        waitFor(message = "never reconnected") { manager.summaries.value.first().status == SessionStatus.CONNECTED }
+        compose.waitForIdle()
+        field.assertIsFocused()
+    }
+
+    /** The engine draws the live screen there, so rows counted from the Scrollback would miss. */
+    @Test
+    fun `an app taking the alternate screen while scrolled back returns to the live screen`() {
+        val shell = session((1..200).joinToString("") { "line $it\r\n" }, scrolled = true)
+        drag(600f, slow = true)
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertExists()
+        val emulator = manager.summaries.value.first().connection.emulator
+        shell.send("\u001b[?1049h\u001b[Hready one two")
+        waitFor(message = "no alternate screen") { runBlocking(Dispatchers.Main) { emulator.isAlternateBufferActive } }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an app taking the alternate screen drops the selection made on the other one`() {
+        val shell = session("\u001b[2J\u001b[Hready one two")
+        hold(7, 0)
+        val emulator = manager.summaries.value.first().connection.emulator
+        shell.send("\u001b[?1049h\u001b[Hother text")
+        waitFor(message = "no alternate screen") { runBlocking(Dispatchers.Main) { emulator.isAlternateBufferActive } }
+        compose.waitForIdle()
+        assertSelected(false)
     }
 }

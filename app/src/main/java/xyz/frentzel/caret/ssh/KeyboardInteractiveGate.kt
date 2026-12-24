@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import java.util.Collections
+import java.util.WeakHashMap
 import xyz.frentzel.caret.ssh.port.Prompter
 
 /**
@@ -18,8 +20,24 @@ data class KeyboardInteractivePrompt(
     val instruction: String,
     val prompt: String,
     val echo: Boolean,
+    /** Gives up this login: the questions still to come are not shown. */
+    val cancel: () -> Unit = {},
     val respond: (String) -> Unit,
 )
+
+/**
+ * The attempts that are over, by identity, for the gates: one that has ended must not put another
+ * question on the screen. Weak, since an attempt is known to have ended for as long as it exists.
+ */
+internal class EndedAttempts {
+    private val tokens = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<Any, Boolean>()))
+
+    operator fun contains(token: Any) = token in tokens
+
+    operator fun plusAssign(token: Any) { tokens.add(token) }
+
+    operator fun minusAssign(token: Any) { tokens.remove(token) }
+}
 
 /**
  * The same blocking bridge as [HostVerificationGate], for the keyboard-interactive 2FA dialog. Two
@@ -42,6 +60,8 @@ class KeyboardInteractiveGate {
 
     private val inFlight = ConcurrentHashMap<Any, CompletableDeferred<String>>()
 
+    private val ended = EndedAttempts()
+
     // No session exists yet when newPrompter() is called, so the label is attached separately.
     private val labels = ConcurrentHashMap<Any, String>()
 
@@ -50,6 +70,7 @@ class KeyboardInteractiveGate {
      * [SessionManager.openSession] assigns a session, so [newPrompter] has nothing to attach yet.
      */
     fun label(token: Any, sessionLabel: String) {
+        ended -= token
         labels[token] = sessionLabel
     }
 
@@ -70,7 +91,8 @@ class KeyboardInteractiveGate {
                     name,
                     instruction,
                     prompt,
-                    echo
+                    echo,
+                    cancel = { cancel(token) },
                 ) { response ->
                     if (inFlight.remove(token) != null) {
                         _pending.update { m -> m - token }
@@ -78,6 +100,8 @@ class KeyboardInteractiveGate {
                     }
                 })
             }
+            // A server asks several questions in one go: after the first was cancelled, the rest are too.
+            if (token in ended) cancel(token)
             deferred.await()
         }
 
@@ -88,10 +112,12 @@ class KeyboardInteractiveGate {
      *
      * Two callers, covering different situations. [SessionManager.attemptConnect]'s `finally` is
      * ordinary cleanup; `SessionManager.closeSession` is the one that can free a thread still blocked
-     * on a prompt that is on screen. The dialog's Cancel button resolves a live prompt a third way, by
-     * calling [KeyboardInteractivePrompt.respond] directly.
+     * on a prompt that is on screen. The dialog's Cancel button comes here too, through
+     * [KeyboardInteractivePrompt.cancel]. Until [label] starts the next attempt, later questions get
+     * the same empty response, unasked.
      */
     fun cancel(token: Any) {
+        ended += token
         labels.remove(token) // re-attached by label() before the next attempt on this prompter, if any
         val deferred = inFlight.remove(token)
         if (deferred != null) {

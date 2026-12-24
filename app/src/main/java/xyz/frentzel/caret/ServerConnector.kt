@@ -25,7 +25,11 @@ internal class ServerConnector(
     private val onOpened: (sessionId: Long) -> Unit,
     private val onError: (title: String, message: String) -> Unit,
 ) {
+    /** Servers whose Session is on its way: a second tap would open another. Main thread only. */
+    private val connecting = mutableSetOf<Long>()
+
     fun connect(host: HostEntity) {
+        if (!connecting.add(host.id)) return
         scope.launch {
             // A picked Key that no longer exists is not offered, so a deleted one is never forwarded.
             // No prompt: turning Agent Forwarding on and picking the Keys in the server's settings
@@ -52,7 +56,7 @@ internal class ServerConnector(
                 // failure (lockout, no credential) gets surfaced.
                 if (!e.isBiometricCancellation()) onError(title, unlockFailureMessage(e))
             }
-        }
+        }.invokeOnCompletion { connecting -= host.id }
     }
 
     /** A Key that can't be unlocked costs the forwarding, never the connection. */

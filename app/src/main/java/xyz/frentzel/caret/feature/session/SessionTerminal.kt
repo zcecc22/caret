@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.feature.session
 
 import android.content.Intent
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -168,7 +170,10 @@ internal fun SessionTabBody(
     LaunchedEffect(search.open, search.query) {
         if (search.open && search.query.isNotEmpty()) delay(SEARCH_TYPING_PAUSE_MS)
         search.refresh(view)
-        jumpToMatch(0)
+        if (search.open && search.landedOn != search.query) {
+            search.landedOn = search.query
+            jumpToMatch(0)
+        }
     }
 
     // Live output re-runs the search sampled - not debounced: a build log with no pause would never
@@ -455,7 +460,11 @@ internal fun SessionTabBody(
                     // the previous tab's summary. Any local fun that reads summary must be passed
                     // as a lambda.
                     onText = { sendText(it) },
-                    onBackspace = { n -> send("\u007F".repeat(n)) },
+                    onBackspace = { n ->
+                        // As a key, so a latched Alt or Ctrl goes with the first (Alt: delete a word).
+                        if (n > 0) sendSpecialKey(KeyEvent.KEYCODE_DEL)
+                        if (n > 1) send("\u007F".repeat(n - 1))
+                    },
                     // See TerminalInputCapture for why the field carries this instead of the canvas.
                     // Named per session with its user@host:port, so several can be told apart.
                     accessibilityLabel = "Terminal, ${summary.label}",
@@ -517,10 +526,11 @@ internal fun SessionTabBody(
     // arrival unless connected, and up once when this session first connects. A drop later leaves
     // it alone, and so does the user showing it themselves while connecting.
     val connected = summary.status == SessionStatus.CONNECTED
-    var keyboardRaisedFor by remember { mutableStateOf<Long?>(null) }
+    var keyboardRaisedFor by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(sessionId, connected) {
         if (connected) {
-            focusRequester.requestFocus()
+            // Not from under someone typing in the search bar when a drop is repaired.
+            if (!search.open) focusRequester.requestFocus()
             if (keyboardRaisedFor != sessionId) {
                 keyboardRaisedFor = sessionId
                 keyboardController?.show()

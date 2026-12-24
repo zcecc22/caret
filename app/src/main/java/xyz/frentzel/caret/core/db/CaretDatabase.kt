@@ -1,8 +1,11 @@
 package xyz.frentzel.caret.core.db
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +78,30 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
             tables.forEach { versionOf(it).value++ }
             result
         }
+
+    // The highest id deleted from each table since the app started.
+    private val deletedIds = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Inserts [values] into [table] and returns the row's id. SQLite gives a new row the id of a
+     * deleted last one, but an open Session outlives its deleted server and still names it by id: a
+     * new server would inherit the Session. So an id deleted since the app started is not used again.
+     * Nothing outside the database keeps an id for longer than that.
+     */
+    internal fun insertRow(db: SQLiteDatabase, table: String, values: ContentValues): Long {
+        val deleted = deletedIds[table]
+        if (deleted != null && !values.containsKey("id")) {
+            val last = DatabaseUtils.longForQuery(db, "SELECT COALESCE(MAX(id), 0) FROM $table", null)
+            values.put("id", maxOf(last, deleted) + 1)
+        }
+        return db.insertOrThrow(table, null, values)
+    }
+
+    /** Deletes row [id] of [table], whose id [insertRow] then leaves alone. */
+    internal fun deleteRow(db: SQLiteDatabase, table: String, id: Long) {
+        db.delete(table, "id = ?", idArg(id))
+        deletedIds.merge(table, id, ::maxOf)
+    }
 
     companion object {
         const val DATABASE_NAME = "caret.db"

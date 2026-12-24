@@ -188,12 +188,88 @@ that holding opens.
 approval period still says how long the approval remains valid. Signing in matches: "Authentication
 Request", then which server requests it with which Key.
 
+## Tier 33: a deep bug search after v0.14.1 (2026-12-24)
+
+Every item but the last four has a test that failed before the fix.
+
+### [x] T33.1 Terminal input
+- A latched Alt or Ctrl was ignored by Backspace and stayed on for the next letter.
+- Ctrl+Alt with a letter on a Physical Keyboard lost the Alt (Emacs' C-M-f).
+- A reconnect took the focus out of the search field.
+
+### [x] T33.2 Selection and scrolling
+- After a combining accent or an emoji variation selector, holding selected the wrong text.
+- The right half of a wide (CJK) character selected the next one; an end could take in too much.
+- With the view scrolled back, `clear` or a full-screen program left it pointing at rows that no
+  longer exist; a selection stayed over the other screen's text.
+
+### [x] T33.3 Rotation
+- The terminal went back to the Session it was opened with, undoing a switch.
+- After opening Caret from its notification, each rotation on Home reopened the terminal.
+
+### [x] T33.4 Connecting
+- Two quick taps on a server opened two Sessions.
+- An approval period didn't cover requests for the same Key and Host that were already waiting.
+
+### [x] T33.5 Small ones, without a test of their own
+- A rotation brought back a dismissed keyboard, and moved an open search to its first match.
+- A cancel at the moment a Security Key connects now reaches the key.
+- The README claimed Certificates for every key type: sshj has none for Security Keys. The README
+  says so, and picking one gives the reason (tested).
+- The notification's button is "Disconnect All".
+
+Needs a phone: rotation with a dismissed keyboard, and the search bar while a connection is repaired.
+
+## Tier 34: a second deep bug search (2026-12-24)
+
+Every item has a test that failed before the fix.
+
+### [x] T34.1 Strings from the server
+- The image filter could be passed: after a string too long for the engine, with a leading zero
+  (`01337;`), or with an escape sequence inside a string. The engine would then buffer an image of
+  100 MB or more, enough to end the app and every Session.
+- An OSC, DCS or APC too long for the engine spilled onto the screen, such as a Clipboard copy (OSC 52)
+  over about 100 KB. It is now dropped whole.
+- `ImageSequenceFilter` holds each string back and passes it whole or not at all.
+  `OverlongSequenceTest` checks it against the engine with random input.
+
+### [x] T34.2 Questions while connecting
+- With several login questions, closing the Session or tapping Cancel at the first showed the next.
+- A Host Key that arrived after its attempt had ended opened a dialog nothing would close.
+
+### [x] T34.3 Screens
+- A server's tile opened a Session that had ended, though a live one was open too.
+- Forgetting a Host Key that was already gone cleared its own message at once.
+
+## Tier 35: a third deep bug search (2026-12-24)
+
+Every item has a test that failed before the fix.
+
+### [x] T35.1 A new server could open another one's Session
+- Deleting the newest server while its Session was open, then adding a server, gave the new one the old
+  id: its tile opened the old machine's Session, under the new name. Ids deleted while the app runs
+  are no longer used again (`CaretDatabase.insertRow`; the layout is unchanged).
+
+### [x] T35.2 Private Key files
+- A Key pasted with a space or BOM in front, indented, with its line breaks lost, or with text around
+  it was refused. `keyFileText` (`ssh/port`) keeps only the key block, for every backend.
+- The error for a damaged Key could quote the Private Key on screen (sshj's wording). It has Caret's
+  own wording now, and the server editor explains a wrong Passphrase or File as the Keys screen does.
+
+### [x] T35.3 Security Keys and Jump Hosts
+- Cancelling while a Security Key was being opened left its connection open and the search for keys on.
+- One approval with a period covered every Jump Host on the same address, whatever its port.
+- A login the Jump Host rejected was described by the server's own login type.
+
+Needs a phone: cancelling just as a YubiKey connects, then using it again.
+
 ## Proposed commits
 
-Not yet committed:
-- `fix(ui): shorter, more formal signing prompts` (T32)
+Not yet committed: nothing.
 
 Committed as:
+- `fix: three bug searches: server ids, image filter, pasted Keys, rotation and more` (T33-T35, one commit, the tiers share files)
+- `fix(ui): shorter, more formal signing prompts` (T32)
 - `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)
 - `feat(terminal): select and pinch in tmux, Nerd Font symbols, and three Fonts back` (T29)
 - `refactor(db): remove the one-time conversion` (T28.5)

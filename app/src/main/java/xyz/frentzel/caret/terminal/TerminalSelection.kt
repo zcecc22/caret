@@ -38,7 +38,7 @@ data class TerminalSelection(
  */
 fun wordSelectionAt(emulator: TerminalEmulator, col: Int, row: Int): TerminalSelection {
     val lastCol = emulator.mColumns - 1
-    val clampedCol = validColumn(emulator, row, col.coerceIn(0, lastCol))
+    val clampedCol = characterColumns(emulator, row, col.coerceIn(0, lastCol)).first
     if (emulator.getSelectedText(clampedCol, row, clampedCol, row).isBlank()) {
         return TerminalSelection(clampedCol, row, clampedCol, row)
     }
@@ -53,29 +53,22 @@ fun wordSelectionAt(emulator: TerminalEmulator, col: Int, row: Int): TerminalSel
 }
 
 /**
- * Snaps a handle off the trailing half of a wide (CJK) character, which would otherwise select half
- * a cell and split the glyph.
+ * The columns of the character at [col]: two for a wide (CJK) one, else one. A selection starts on
+ * the first and ends on the last, so it never splits a glyph or takes in the next one.
  */
-fun validColumn(emulator: TerminalEmulator, row: Int, targetCol: Int): Int {
-    val line = emulator.screen.getSelectedText(0, row, targetCol, row)
-    if (line.isEmpty()) return targetCol
+fun characterColumns(emulator: TerminalEmulator, row: Int, col: Int): IntRange {
+    // The whole row: a range ending on a wide character's first column leaves that character out.
+    val line = emulator.screen.getSelectedText(0, row, emulator.mColumns - 1, row)
     var column = 0
     var i = 0
     while (i < line.length) {
-        val ch1 = line[i]
-        if (ch1.code == 0) break
-        val width =
-            if (Character.isHighSurrogate(ch1) && i + 1 < line.length) {
-                val ch2 = line[++i]
-                WcWidth.width(Character.toCodePoint(ch1, ch2))
-            } else {
-                WcWidth.width(ch1.code)
-            }
-        val columnEnd = column + width
-        if (targetCol > column && targetCol < columnEnd) return columnEnd
-        if (columnEnd == column) return column
-        column = columnEnd
-        i++
+        val codePoint = line.codePointAt(i)
+        if (codePoint == 0) break
+        // A combining accent or an emoji's variation selector takes no column of its own.
+        val next = column + WcWidth.width(codePoint).coerceAtLeast(0)
+        if (col in column until next) return column until next
+        column = next
+        i += Character.charCount(codePoint)
     }
-    return targetCol
+    return col..col
 }

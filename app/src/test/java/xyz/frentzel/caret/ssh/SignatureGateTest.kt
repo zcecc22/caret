@@ -202,6 +202,27 @@ class SignatureGateTest {
         assertEquals(1, prompts.get())
     }
 
+    /** Two Sessions to one server at once: the second request is already queued when the first is approved. */
+    @Test
+    fun `an approval covers the same Key and host's requests already waiting`() = runBlocking {
+        val gate = SignatureGate(5_000) { now }
+        val answer = CompletableDeferred<Boolean>()
+        val serving = launch(Dispatchers.Default) { gate.serve(probeThen { prompts.incrementAndGet(); answer.await() }) }
+        awaitScreen(gate)
+        val approval = fiveMinutes.copy(gate = gate)
+        val first = gate.approveAsync(approval, "login a")
+        while (prompts.get() == 0) delay(5)
+        val second = gate.approveAsync(approval, "login a")
+        val other = gate.approveAsync(approval, "login b")
+        while (gate.waiting < 3) delay(5)
+        answer.complete(true)
+        assertNull(first.await())
+        assertNull(second.await())
+        assertNull(other.await())
+        assertEquals("one for each host", 2, prompts.get())
+        serving.cancelAndJoin()
+    }
+
     @Test
     fun `another host, or the period run out, asks again`() = periodGate { gate ->
         val approval = fiveMinutes.copy(gate = gate)

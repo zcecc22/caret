@@ -292,7 +292,7 @@ class SessionManager(
      * pending, because the coroutine sitting in connect() is the very one that's blocked waiting on it:
      * see KeyboardInteractiveGate.cancel's doc. Calling cancel() here, from outside that blocked
      * coroutine, is what actually completes the deferred and frees it. KeyboardInteractiveDialog's own
-     * Cancel button reaches the same gate via `prompt.respond("")`, so this is not the only way out:
+     * Cancel button reaches the same gate, so this is not the only way out:
      * just the one that also tears down the session rather than merely dismissing the prompt.
      */
     fun closeSession(id: Long) {
@@ -427,7 +427,7 @@ class SessionManager(
                 if (!retry || entry.retryPointless) {
                     entry.status = SessionStatus.FAILED
                     // On the error line the user is reading: a notice here can sit behind the keyboard.
-                    entry.error = describeConnectFailure(e, entry.spec.authMethod) +
+                    entry.error = describeConnectFailure(e, entry.failedLogin()) +
                             if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
                 }
             }
@@ -439,6 +439,12 @@ class SessionManager(
             entry.cancelQuestions()
         }
         publish()
+    }
+
+    /** The login of the machine the last attempt failed at: a Jump Host's, or the server's own. */
+    private fun Entry.failedLogin(): AuthMethod {
+        val failedAt = connection.connectTrace?.hops?.indexOfFirst { it.failed } ?: -1
+        return spec.proxyHops.getOrNull(failedAt)?.authMethod ?: spec.authMethod
     }
 
     private fun handleDisconnected(id: Long, clean: Boolean) {

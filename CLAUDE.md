@@ -61,6 +61,13 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   file or print secret values. `docs/RELEASING.md` is the user-facing release guide.
 
 ## Invariants
+- Sane defaults, less is more (the user's rule, 2026-12-24): Caret works perfectly without opening
+  Settings, which holds only the Font, Font size, trusted Host Keys and About. Don't add a setting
+  where a good default will do, or bring back what was removed for this: Key Enrolment, Session
+  logs, the Recent row, line height, Cursor style and blink, Scrollback lines, Wheel speed, the
+  Clipboard and Bell switches, hiding the Key Row. Ask the user first.
+- Fixed terminal behaviour: a blinking bar Cursor (a program may change its shape), 2,000 lines of
+  Scrollback, one wheel step per 5 rows (tmux's), a Bell that vibrates at most once a second.
 - The terminal engine is Termux's `terminal-emulator`, a dependency built by JitPack from termux-app
   at a pinned commit (`termux` in `gradle/libs.versions.toml`; the user's call, 2026-12-22: no
   vendored copy). JitPack may serve only `com.github.termux.termux-app` (the `includeGroup` filter
@@ -114,8 +121,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   connection. Overriding drops all its plain lines, never `@revoked` or `@cert-authority`.
 - Secrets typed or generated in the server editor live in `HostEditors` (a `ViewModel`), never in
   saved instance state. Types that hold one redact `toString()`.
-- A server sets the Clipboard (OSC 52) only from the Session on screen (`shownSessionId`), and only
-  while Settings allows it.
+- A server sets the Clipboard (OSC 52) only from the Session on screen (`shownSessionId`).
 - Connections must notice a dead path. Every backend honours `SshTimings` (`ssh/port`): connect
   timeout, KEX timeout, and keepalives that expect a reply (`keepalive@openssh.com`, want-reply;
   a failure reply counts as alive) closing the transport after `keepAliveMaxMissed` unanswered.
@@ -131,13 +137,13 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `CaretApplication`; activities and services read `context.appContainer`.
 - `MainActivity` (window, permissions) → `CaretApp` (navigation, prompt dialogs) → `ServerConnector`
   (resolve Credentials and Jump Hosts, open a Session).
-- `ssh/`: connection (`SshConnection`, with `SessionBell` and `SessionAgent`; `RemoteExec`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
+- `ssh/`: connection (`SshConnection`, with `SessionBell` and `SessionAgent`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
   agent forwarding (`AgentForwarding`: the agent protocol), host-key verification
   (`TofuKnownHostsVerifier`), `SignatureGate` (biometric confirm bridge for signatures; `approve` lets one approval cover a Key and destination for its period),
   `SecurityKeys`. All on the port, none on the library.
 - `ssh/port/`: the SSH library's interface. `SshBackend` (`newClient`, `keyFormats`), `SshClient`
   (connect, connectVia, password/public key/keyboard-interactive login, tunnel, shell with an
-  optional `AgentHandler`, exec), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
+  optional `AgentHandler`), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
   `DecodedKey`), and the neutral errors (`SshAuthFailed`, `SshHostKeyRejected`,
   `KeyDecryptionFailed`, `UnsupportedKeyFormat`).
 - `ssh/sshj/`: the sshj backend, the only code that imports sshj. `SshjSigning` lets sshj sign
@@ -158,7 +164,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).
 - `core/log/`: `AndroidLogProvider`, the SLF4J 2 binding sshj logs through (to `android.util.Log`).
 - `core/db/`: `CaretDatabase` (platform SQLite, schema v1: hosts, credentials; a file from before
-  2026-12-24 still has an unused `host_groups`) and
+  2026-12-24 still has an unused `host_groups`; `hosts.last_connected_at` is unused too, kept so
+  saved databases still open) and
   its DAOs (interface + `Sqlite*Dao`).
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
@@ -202,13 +209,13 @@ violet, magenta. No red or green: beside a server they read as failed and live (
 2026-12-23). The terminal grid keeps `TerminalSideInset` (4dp) on each side.
 
 Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons or branding):
-- One root, no tab bar: Home ("Servers") holds open sessions as `LiveSessionCard`s, recents, and
+- One root, no tab bar: Home ("Servers") holds open sessions as `LiveSessionCard`s, and
   servers as `HostTile`s in an adaptive grid, always alphabetical (no search, no sort, no
   manual order: the user's call, 2026-12-23; no groups: 2026-12-24). Keys and Settings are top-bar
   actions; Settings is one page. Every other screen is a push with `ScreenScaffold`
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
-  `SessionPill` at the left of the key row (floating beside the keyboard toggle with a hardware keyboard) opens `SessionSheet` (sessions, New session,
-  Search, Bell, logging, Close); back to Servers is the system back.
+  `SessionPill` at the left of the key row opens `SessionSheet` (sessions, New session,
+  Search, Close); back to Servers is the system back.
 - Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
   (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
   types, versions, the terminal and its key row.
@@ -223,7 +230,7 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   `destructiveButtonColors()`.
 - Technical terms are capitalised in UI text, mid-sentence too (the user's rule, 2026-12-23):
   Key (and Keys), Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,
-  Certificate, Fingerprint (a key's; not the finger), Key Type, Key Enrolment, Key Row, Scrollback,
+  Certificate, Fingerprint (a key's; not the finger), Key Type, Key Row, Scrollback,
   Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
   Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, Key
   Exchange, Legacy Algorithms, Quantum-safe, the terminal settings Font, Cursor, Bell,

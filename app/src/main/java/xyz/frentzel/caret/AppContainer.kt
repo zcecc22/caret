@@ -11,9 +11,7 @@ import xyz.frentzel.caret.core.net.AndroidNetworkMonitor
 import xyz.frentzel.caret.service.AppForeground
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.ssh.HostVerificationGate
-import xyz.frentzel.caret.ssh.KeyEnrolment
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
-import xyz.frentzel.caret.ssh.RemoteExec
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
@@ -48,11 +46,9 @@ class AppContainer(context: Context) {
     val credentialVault by lazy {
         CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate)
     }
-    val remoteExec by lazy { RemoteExec(appContext, sshBackend, hostVerificationGate, keyboardInteractiveGate) }
-    val keyEnrolment by lazy { KeyEnrolment(remoteExec) }
     val sessionManager by lazy {
         SessionManager(
-            appContext, hostDao, hostVerificationGate, keyboardInteractiveGate, sessionAlerts, sshBackend,
+            appContext, hostVerificationGate, keyboardInteractiveGate, sessionAlerts, sshBackend,
             AndroidNetworkMonitor(appContext),
         )
     }

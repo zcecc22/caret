@@ -1,7 +1,6 @@
 package xyz.frentzel.caret.feature.host
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import xyz.frentzel.caret.core.db.entities.HostEntity
 
@@ -14,7 +13,6 @@ class HostDuplicationTest {
         port = 22,
         username = "user",
         credentialId = 1L,
-        lastConnectedAt = 123L,
         createdAt = 0L,
         proxyJumpHostId = 4L,
     )
@@ -24,7 +22,6 @@ class HostDuplicationTest {
         val copy = duplicatedHost(original, now = 999L)
         assertEquals(0L, copy.id)
         assertEquals("original (copy)", copy.label)
-        assertNull(copy.lastConnectedAt)
         assertEquals(999L, copy.createdAt)
     }
 

@@ -13,9 +13,7 @@ import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
  * Connect and authenticate one [SshClient]: the half of "open an SSH connection" that has nothing
- * to do with what happens afterwards (a PTY and shell for SshConnection, a headless `exec` for
- * [RemoteExec]). Both callers share every line of it, host key verification and every [AuthMethod]
- * branch included.
+ * to do with the PTY and shell that follow. A Jump Host and the target both go through it.
  *
  * Blocking; callers run it on [kotlinx.coroutines.Dispatchers.IO]. [hostKeyVerifier] is mandatory,
  * as in `SshConnection.connect`: there is no accept-all fallback anywhere in this codebase.

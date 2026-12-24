@@ -36,7 +36,7 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
     private val trust = HostKeyAnswerer(gate) { !it.isMismatch || acceptChangedKeys }
     private val manager by lazy {
         val context = FakeContext(dir.root)
-        SessionManager(context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), backend)
+        SessionManager(context, gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), backend)
             .apply { reconnectInitialDelayMs = 20 }
     }
 

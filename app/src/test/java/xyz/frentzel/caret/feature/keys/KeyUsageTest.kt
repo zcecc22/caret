@@ -20,7 +20,6 @@ class KeyUsageTest {
         port = 22,
         username = "user",
         credentialId = credentialId,
-        lastConnectedAt = null,
         createdAt = 0L,
         agentForwarding = forwarding,
         agentKeyIds = keyIds,

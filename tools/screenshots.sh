@@ -22,7 +22,6 @@ terminal-session-sheet|Sessions, from the pill in the key row
 terminal-search|Scrollback search
 terminal-scrolled-back|Scrolled back
 terminal-failed|A connection that failed
-terminal-hardware-keyboard|With a Physical Keyboard
 host-editor|A new server
 host-editor-existing|Editing a server
 host-editor-sign-in-menu|Sign-in methods
@@ -38,7 +37,6 @@ dialog-rename-key|Renaming a Key
 dialog-delete-key|Deleting a Key
 dialog-remove-unused|Removing Unused Keys
 settings|Settings: one page, the terminal first
-settings-key-row-bell|Settings: Key Row, Bell and Clipboard
 settings-font-menu|Font family
 settings-known-hosts|Settings: trusted Host Keys
 settings-known-hosts-empty|No trusted Host Keys yet

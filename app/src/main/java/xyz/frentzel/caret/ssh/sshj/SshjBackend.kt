@@ -28,7 +28,6 @@ import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
-import xyz.frentzel.caret.ssh.port.SshExec
 import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
 import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.SshShell
@@ -163,16 +162,6 @@ private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) 
         }
     }
 
-    override fun exec(command: String): SshExec {
-        val session = ssh.startSession()
-        return try {
-            SshjExec(session, session.exec(command))
-        } catch (t: Throwable) {
-            runCatching { session.close() }
-            throw t
-        }
-    }
-
     override fun close() = ssh.disconnect()
 
     private inner class SshjShell(
@@ -205,19 +194,6 @@ private class ChannelStreams(private val channel: Channel) : SshStreams {
     override val output: OutputStream get() = channel.outputStream
 
     override fun close() = channel.close()
-}
-
-private class SshjExec(private val session: Session, private val command: Session.Command) : SshExec {
-    override val input: InputStream get() = command.inputStream
-    override val output: OutputStream get() = command.outputStream
-    override val errorInput: InputStream get() = command.errorStream
-
-    override fun exitStatus(timeoutMs: Long): Int? {
-        runCatching { command.join(timeoutMs, TimeUnit.MILLISECONDS) }
-        return command.exitStatus
-    }
-
-    override fun close() = session.close()
 }
 
 /** sshj calls [init] once per round, then [getResponse] per prompt. */

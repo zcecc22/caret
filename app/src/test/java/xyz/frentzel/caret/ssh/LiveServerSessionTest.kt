@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import com.termux.terminal.TerminalEmulator
 import java.security.Signature
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -25,6 +26,7 @@ import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
 import xyz.frentzel.caret.testing.MainDispatcherRule
+import xyz.frentzel.caret.testing.SilentServer
 import xyz.frentzel.caret.testing.TestShell
 import xyz.frentzel.caret.testing.TestSshServer
 import xyz.frentzel.caret.testing.newEcKeyPair
@@ -42,6 +44,9 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
 
     @get:Rule
     val jump = TestSshServer()
+
+    @get:Rule
+    val silent = SilentServer()
 
     @get:Rule
     val dir = TemporaryFolder()
@@ -165,6 +170,31 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         assertTrue("connect must fail once closed", attempt.await().isFailure)
         waitFor(message = "jump or target left open") { jump.openSessions == 0 && server.openSessions == 0 }
         assertEquals(emptyList<TestShell>(), server.shells.toList())
+    }
+
+    @Test(timeout = 15_000)
+    fun `closing the tab while a jump host never answers ends the attempt`() = runBlocking {
+        val hops = listOf(ProxyHop("127.0.0.1", silent.port, "bob", AuthMethod.Password("pw")))
+        val attempt = async(Dispatchers.IO) { runCatching { connect(hops) } }
+        waitFor(message = "never reached the jump host") { silent.connections > 0 }
+        connection.disconnect()
+        assertTrue("connect must fail once closed", attempt.await().isFailure)
+    }
+
+    @Test
+    fun `the cursor is a blinking bar until the server's program changes its shape`() = runBlocking {
+        connect()
+        val shell = server.awaitShell()
+        val emulator = connection.emulator
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emulator.cursorStyle)
+        withContext(Dispatchers.Main) {
+            emulator.setCursorBlinkState(false)
+            assertFalse("the off half of a blink still shows the cursor", emulator.shouldCursorBeVisible())
+            emulator.setCursorBlinkState(true)
+            assertTrue(emulator.shouldCursorBeVisible())
+        }
+        shell.send("\u001b[2 q")
+        waitFor(message = "the shape never changed") { emulator.cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK }
     }
 
     @Test

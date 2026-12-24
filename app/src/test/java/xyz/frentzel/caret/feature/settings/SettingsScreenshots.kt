@@ -61,9 +61,6 @@ class SettingsScreenshots {
     fun settings() = at("settings", null)
 
     @Test
-    fun keyRowAndBell() = at("settings-key-row-bell", "KEY ROW")
-
-    @Test
     fun knownHosts() = at("settings-known-hosts", "TRUSTED HOST KEYS")
 
     @Test

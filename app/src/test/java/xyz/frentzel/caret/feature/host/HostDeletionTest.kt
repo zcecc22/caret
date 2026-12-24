@@ -20,7 +20,6 @@ private class FakeHostDao(
         private set
 
     override fun observeAll(): Flow<List<HostEntity>> = TODO()
-    override fun observeRecents(limit: Int): Flow<List<HostEntity>> = TODO()
     override suspend fun getById(id: Long): HostEntity? = hosts[id]
     override suspend fun insert(host: HostEntity): Long = TODO()
     override suspend fun update(host: HostEntity) = TODO()
@@ -33,9 +32,6 @@ private class FakeHostDao(
         hosts.values.count { it.credentialId == credentialId && it.id != excludeHostId }
     override suspend fun countHostsUsingCredential(credentialId: Long): Int =
         hosts.values.count { it.credentialId == credentialId }
-    override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
-
-
 }
 
 private class FakeCredentialDao(private val credentials: MutableMap<Long, CredentialEntity>) : CredentialDao {
@@ -70,7 +66,6 @@ class HostDeletionTest {
             port = 22,
             username = "user",
             credentialId = 1L,
-            lastConnectedAt = null,
             createdAt = 0L,
         )
 

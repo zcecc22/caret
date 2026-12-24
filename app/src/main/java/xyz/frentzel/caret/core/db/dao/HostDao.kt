@@ -24,9 +24,6 @@ interface HostDao {
     /** By label, then hostname, case-insensitive. */
     fun observeAll(): Flow<List<HostEntity>>
 
-    /** The [limit] most recently connected hosts, newest first. */
-    fun observeRecents(limit: Int = 5): Flow<List<HostEntity>>
-
     suspend fun getById(id: Long): HostEntity?
 
     suspend fun insert(host: HostEntity): Long
@@ -57,8 +54,6 @@ interface HostDao {
      * `SQLiteConstraintException` instead of a block message.
      */
     suspend fun countHostsUsingCredential(credentialId: Long): Int
-
-    suspend fun touchLastConnected(id: Long, timestamp: Long)
 }
 
 private const val BY_NAME = "ORDER BY label COLLATE NOCASE, hostname COLLATE NOCASE"
@@ -66,14 +61,6 @@ private const val BY_NAME = "ORDER BY label COLLATE NOCASE, hostname COLLATE NOC
 internal class SqliteHostDao(private val db: CaretDatabase) : HostDao {
     override fun observeAll(): Flow<List<HostEntity>> =
         db.observe(HOSTS, AGENT_KEYS) { it.hosts("SELECT * FROM hosts $BY_NAME") }
-
-    override fun observeRecents(limit: Int): Flow<List<HostEntity>> =
-        db.observe(HOSTS, AGENT_KEYS) {
-            it.hosts(
-                "SELECT * FROM hosts WHERE last_connected_at IS NOT NULL ORDER BY last_connected_at DESC LIMIT ?",
-                limit.toString(),
-            )
-        }
 
     override suspend fun getById(id: Long): HostEntity? =
         db.read { it.hosts("SELECT * FROM hosts WHERE id = ?", id.toString()).firstOrNull() }
@@ -112,12 +99,6 @@ internal class SqliteHostDao(private val db: CaretDatabase) : HostDao {
             DatabaseUtils.longForQuery(it, "SELECT COUNT(*) FROM hosts WHERE credential_id = ?", idArg(credentialId))
                 .toInt()
         }
-
-    override suspend fun touchLastConnected(id: Long, timestamp: Long) {
-        db.write(HOSTS) {
-            it.update(HOSTS, ContentValues().apply { put("last_connected_at", timestamp) }, "id = ?", idArg(id))
-        }
-    }
 }
 
 /** Hosts from [query], each with its agent keys in their picked order. */
@@ -151,7 +132,6 @@ private fun Cursor.toHost() =
         port = int("port"),
         username = string("username"),
         credentialId = long("credential_id"),
-        lastConnectedAt = longOrNull("last_connected_at"),
         createdAt = long("created_at"),
         proxyJumpHostId = longOrNull("proxy_jump_host_id"),
         color = intOrNull("color"),
@@ -168,7 +148,6 @@ private fun HostEntity.toValues() =
         put("port", port)
         put("username", username)
         put("credential_id", credentialId)
-        putOrNull("last_connected_at", lastConnectedAt)
         put("created_at", createdAt)
         putOrNull("proxy_jump_host_id", proxyJumpHostId)
         putOrNull("color", color)

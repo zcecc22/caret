@@ -9,7 +9,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -17,51 +16,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.frentzel.caret.core.db.dao.HostDao
-import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.port.HostKeyCheck
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.NoopSessionAlerts
 import xyz.frentzel.caret.testing.testBackend
-
-internal class EmptyHostDao : HostDao {
-    val touchCalls = AtomicInteger(0)
-
-    /** Makes the last-used and use-count writes throw, as a full or locked database would. */
-    @Volatile
-    var failWrites = false
-
-    override fun observeAll(): Flow<List<HostEntity>> = TODO("not used")
-    override fun observeRecents(limit: Int): Flow<List<HostEntity>> = TODO("not used")
-    override suspend fun getById(id: Long): HostEntity? = HostEntity(
-        id = id,
-        label = null,
-        hostname = "example.invalid",
-        port = 22,
-        username = "user",
-        credentialId = 1L,
-        lastConnectedAt = null,
-        createdAt = 0L,
-    )
-    override suspend fun insert(host: HostEntity): Long = TODO("not used")
-    override suspend fun update(host: HostEntity) = TODO("not used")
-    override suspend fun delete(host: HostEntity) = TODO("not used")
-    override suspend fun getProxyJumpDependents(hostId: Long): List<HostEntity> = TODO("not used")
-    override suspend fun countOtherHostsUsingCredential(credentialId: Long, excludeHostId: Long): Int =
-        TODO("not used")
-
-    override suspend fun countHostsUsingCredential(credentialId: Long): Int = TODO("not used")
-
-    override suspend fun touchLastConnected(id: Long, timestamp: Long) {
-        if (failWrites) throw android.database.sqlite.SQLiteFullException("database or disk is full")
-        touchCalls.incrementAndGet()
-    }
-
-
-
-}
 
 /**
  * A fake [SshConnection] whose [connect] suspends on [connectGate] instead of touching a real
@@ -105,9 +65,6 @@ private class FakeSshConnection(
         rows: Int,
         cellWidthPx: Int,
         cellHeightPx: Int,
-        cursorStyle: Int?,
-        cursorBlink: Boolean,
-        transcriptRows: Int?,
         hops: List<ProxyHop>,
         agentKeys: List<AgentKey>,
         policy: CryptoPolicy,
@@ -141,13 +98,11 @@ class SessionManagerTest {
 
     private fun newManager(
         tempDir: File,
-        hostDao: EmptyHostDao = EmptyHostDao(),
         networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
     ): SessionManager {
         val context = FakeContext(tempDir)
         return SessionManager(
             context,
-            hostDao,
             HostVerificationGate(),
             KeyboardInteractiveGate(),
             NoopSessionAlerts(context, notices),
@@ -504,54 +459,6 @@ class SessionManagerTest {
         assertEquals(SessionStatus.CONNECTING, summaryOf(manager, id).status)
     }
 
-    @Test
-    fun aDatabaseErrorAfterConnectingLeavesTheSessionConnected() {
-        val tempDir = createTempDir()
-        val hostDao = EmptyHostDao().apply { failWrites = true }
-        val manager = newManager(tempDir, hostDao)
-        lateinit var fake: FakeSshConnection
-        manager.connectionFactory = {
-            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir))
-                .also { fake = it }
-        }
-        val id = manager.openSession(spec().copy(hostId = 1L))
-        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
-        waitUntil(message = "connect() never reached") { fake.connectStarted }
-        fake.connectGate.complete(Unit)
-        waitUntil(message = "never left CONNECTING") { summaryOf(manager, id).status != SessionStatus.CONNECTING }
-        assertEquals(SessionStatus.CONNECTED, summaryOf(manager, id).status)
-        assertEquals(null, summaryOf(manager, id).error)
-    }
-
-    /** Every attempt, a reconnect too, updates the last-connected time the Recent row sorts by. */
-    @Test
-    fun reconnectAfterDrop_touchesLastConnectedEveryAttempt() {
-        val tempDir = createTempDir()
-        val hostDao = EmptyHostDao()
-        val manager = newManager(tempDir, hostDao)
-        val factoryCalls = AtomicInteger(0)
-        manager.connectionFactory = { id ->
-            factoryCalls.incrementAndGet()
-            FakeSshConnection(
-                CoroutineScope(SupervisorJob() + Dispatchers.Default),
-                FakeContext(tempDir),
-            ).apply { connectGate.complete(Unit) }
-        }
-
-        val id = manager.openSession(spec().copy(hostId = 1L))
-        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
-        waitUntil(message = "timed out waiting for first touch") { hostDao.touchCalls.get() == 1 }
-
-        handleDisconnected(manager, id, clean = true)
-        manager.reconnectNow(id)
-        waitUntil(message = "timed out waiting for second touch") {
-            hostDao.touchCalls.get() == 2
-        }
-
-        assertEquals(2, factoryCalls.get())
-        assertEquals(2, hostDao.touchCalls.get())
-    }
-
     /**
      * `closeSession` must complete a still-pending keyboard-interactive prompt for that session
      * rather than leaving it (and attemptConnect's `finally`) blocked forever - see closeSession's
@@ -567,7 +474,6 @@ class SessionManagerTest {
         val context = FakeContext(tempDir)
         val manager = SessionManager(
             context,
-            EmptyHostDao(),
             HostVerificationGate(),
             gate,
             NoopSessionAlerts(context),

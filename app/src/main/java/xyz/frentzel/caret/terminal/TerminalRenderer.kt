@@ -27,8 +27,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * Saves font metrics, so it must be recreated when the typeface, font size or
- * [lineHeightMultiplier] changes. One [Paint] is reused across frames and rows; never allocate one
+ * Saves font metrics, so it must be recreated when the typeface or font size
+ * changes. One [Paint] is reused across frames and rows; never allocate one
  * per draw call.
  *
  * Cell width always comes from a single reference-glyph measurement ([fontWidth]) applied
@@ -36,7 +36,7 @@ import kotlin.math.ceil
  * lie. [render]'s `fontWidthMismatch` handling scales a run to fit its column width when a glyph
  * doesn't measure up, but no individual glyph ever redefines the grid.
  */
-class TerminalRenderer(textSize: Int, typeface: Typeface, lineHeightMultiplier: Float = 1f) {
+class TerminalRenderer(textSize: Int, typeface: Typeface) {
 
     private val textPaint =
         Paint().apply {
@@ -47,7 +47,7 @@ class TerminalRenderer(textSize: Int, typeface: Typeface, lineHeightMultiplier: 
 
     val fontWidth: Float = textPaint.measureText("X")
 
-    val fontLineSpacing: Int = ceil(textPaint.fontSpacing.toDouble() * lineHeightMultiplier).toInt()
+    val fontLineSpacing: Int = ceil(textPaint.fontSpacing.toDouble()).toInt()
 
     private val fontAscent: Int = ceil(textPaint.ascent().toDouble()).toInt()
 

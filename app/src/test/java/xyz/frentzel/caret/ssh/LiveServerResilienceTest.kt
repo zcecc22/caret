@@ -46,7 +46,7 @@ class LiveServerResilienceTest(backendName: String) : EachBackend(backendName) {
     private val manager by lazy {
         val context = FakeContext(dir.root)
         SessionManager(
-            context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context),
+            context, gate, KeyboardInteractiveGate(), NoopSessionAlerts(context),
             backend.withTimings(FAST),
         ).apply { reconnectInitialDelayMs = 20 }
     }

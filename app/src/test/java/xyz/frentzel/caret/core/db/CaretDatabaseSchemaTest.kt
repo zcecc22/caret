@@ -92,6 +92,23 @@ class CaretDatabaseSchemaTest {
         }
     }
 
+    /** Up to v0.11.0 a connection was dated. Nothing reads the column now; a file with dates still opens and saves. */
+    @Test
+    fun aFileWithLastConnectedTimesStillWorks() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        app.openOrCreateDatabase("dated.db", 0, null).use { old ->
+            CaretDatabase.SCHEMA.forEach(old::execSQL)
+            old.execSQL("INSERT INTO credentials (id, type, created_at) VALUES (1, 'PASSWORD', 0)")
+            old.execSQL("INSERT INTO hosts (id, hostname, username, credential_id, last_connected_at, created_at) VALUES (1, 'h', 'u', 1, 42, 0)")
+            old.version = 1
+        }
+        CaretDatabase(app, "dated.db").use { opened ->
+            val saved = opened.hostDao.observeAll().first().single()
+            opened.hostDao.update(saved.copy(hostname = "renamed"))
+            assertEquals("renamed", opened.hostDao.getById(1)!!.hostname)
+        }
+    }
+
     @Test
     fun foreignKeysAndTheirDeleteRules() {
         // Column, referenced table, on delete; a bare PRAGMA through rawQuery comes back empty.

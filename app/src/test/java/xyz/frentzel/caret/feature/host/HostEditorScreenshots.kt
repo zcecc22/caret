@@ -24,10 +24,7 @@ import xyz.frentzel.caret.core.crypto.VaultCrypto
 import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
-import xyz.frentzel.caret.ssh.HostVerificationGate
-import xyz.frentzel.caret.ssh.KeyEnrolment
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
-import xyz.frentzel.caret.ssh.RemoteExec
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.SampleData
@@ -58,21 +55,18 @@ class HostEditorScreenshots {
 
     @Test
     fun newHost() {
-        val app = RuntimeEnvironment.getApplication()
         val credentials = SqliteCredentialDao(db)
         val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
-        val enrolment = KeyEnrolment(RemoteExec(app, testBackend, HostVerificationGate(), KeyboardInteractiveGate()))
         compose.screenshot("host-editor") {
             AddEditHostScreen(
                 existing = null, hostDao = SqliteHostDao(db), credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
+                credentialDao = credentials, onDone = {},
             )
         }
     }
 
     @Test
     fun existingHost() {
-        val app = RuntimeEnvironment.getApplication()
         val credentials = SqliteCredentialDao(db)
         val hosts = SqliteHostDao(db)
         val saved = runBlocking {
@@ -81,7 +75,6 @@ class HostEditorScreenshots {
             hosts.getById(id)!!
         }
         val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
-        val enrolment = KeyEnrolment(RemoteExec(app, testBackend, HostVerificationGate(), KeyboardInteractiveGate()))
         compose.screenshot("host-editor-existing", beforeCapture = {
             compose.onNodeWithContentDescription("Connection").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Appearance").performScrollTo().performClick()
@@ -89,20 +82,18 @@ class HostEditorScreenshots {
         }) {
             AddEditHostScreen(
                 existing = saved, hostDao = hosts, credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
+                credentialDao = credentials, onDone = {},
             )
         }
     }
 
     private fun newEditor(name: String, popup: Boolean = false, act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit) {
-        val app = RuntimeEnvironment.getApplication()
         val credentials = SqliteCredentialDao(db)
         val vault = CredentialVault(VaultCrypto(), credentials, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
-        val enrolment = KeyEnrolment(RemoteExec(app, testBackend, HostVerificationGate(), KeyboardInteractiveGate()))
         compose.openedScreenshot(name, popup = popup, act = act) {
             AddEditHostScreen(
                 existing = null, hostDao = SqliteHostDao(db), credentialVault = vault, keyFormats = testBackend.keyFormats,
-                credentialDao = credentials, keyEnrolment = enrolment, onDone = {},
+                credentialDao = credentials, onDone = {},
             )
         }
     }

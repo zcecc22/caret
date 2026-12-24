@@ -8,7 +8,6 @@ fun duplicatedHost(host: HostEntity, now: Long): HostEntity =
     host.copy(
         id = 0,
         label = "${host.label ?: host.hostname} (copy)",
-        lastConnectedAt = null,
         createdAt = now,
     )
 

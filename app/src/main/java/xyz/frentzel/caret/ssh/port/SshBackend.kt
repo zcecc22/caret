@@ -93,9 +93,6 @@ interface SshClient : Closeable {
      */
     fun openShell(pty: PtySpec, agent: AgentHandler?): SshShell
 
-    /** A command on its own `exec` channel, without agent forwarding. */
-    fun exec(command: String): SshExec
-
     /**
      * Whether the server still answers: one `keepalive@openssh.com` with want-reply, waiting up to
      * [timeoutMs]. Any reply counts, a failure included (OpenSSH answers that way). False if the
@@ -118,13 +115,6 @@ interface SshTunnel : SshStreams
 
 interface SshShell : SshStreams {
     fun resize(cols: Int, rows: Int)
-}
-
-interface SshExec : SshStreams {
-    val errorInput: InputStream
-
-    /** Waits up to [timeoutMs] for the exit status after the streams end; null if none came. */
-    fun exitStatus(timeoutMs: Long): Int?
 }
 
 /** Serves agent forwarding for one shell. Both calls come from the backend's own threads. */

@@ -3,12 +3,9 @@ package xyz.frentzel.caret.feature.session
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
-import xyz.frentzel.caret.core.prefs.BellMode
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.testing.PHONE
@@ -42,19 +38,14 @@ class SessionSheetTest {
     private val events = mutableListOf<String>()
 
     private var open by mutableStateOf(true)
-    private var logging by mutableStateOf(false)
-    private var loggable by mutableStateOf(true)
     private var started = false
 
     /** Shows the sheet; the content is set once, later calls reopen it. */
-    private fun sheet(isLogging: Boolean = false, canLog: Boolean = true) {
-        logging = isLogging
-        loggable = canLog
+    private fun sheet() {
         open = true
         if (started) return compose.waitForIdle()
         started = true
         compose.setContent {
-            var bell by remember { mutableStateOf(BellMode.entries.first()) }
             CaretTheme {
                 SessionPill(current = sessions[0], count = sessions.size, onClick = { open = true })
                 if (open) {
@@ -62,9 +53,6 @@ class SessionSheetTest {
                         sessions = sessions, selectedId = 1,
                         onSelect = { events += "select $it" }, onCloseSession = { events += "close $it" },
                         onNewSession = { events += "new" }, onSearch = { events += "search" },
-                        bellMode = bell, onBellMode = { bell = it; events += "bell ${it.name}" },
-                        isLogging = logging, canLog = loggable,
-                        onStartLogging = { events += "log" }, onStopLogging = { events += "stop" },
                         onDismiss = { open = false; events += "dismiss" },
                     )
                 }
@@ -123,19 +111,4 @@ class SessionSheetTest {
         )
     }
 
-    @Test
-    fun `bell cycles through the modes in place`() {
-        sheet()
-        compose.onNodeWithText("Bell").performClick()
-        assertEquals(listOf("bell ${BellMode.entries[1].name}"), events)
-    }
-
-    @Test
-    fun `logging shows Stop while logging, and Log only when it can`() {
-        sheet(isLogging = true)
-        compose.onNodeWithText("Stop logging").performClick()
-        assertEquals(listOf("dismiss", "stop"), events)
-        sheet(isLogging = false, canLog = false)
-        compose.onAllNodesWithText("Log Session to File…").assertCountEquals(0)
-    }
 }

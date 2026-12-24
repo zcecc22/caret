@@ -53,7 +53,7 @@ class DaoTest {
         hosts.insert(
             HostEntity(
                 label = label ?: "host-$credentialId-$proxyJumpHostId", hostname = "10.0.0.1", port = 22, username = "u",
-                credentialId = credentialId, lastConnectedAt = null, createdAt = 0L, proxyJumpHostId = proxyJumpHostId,
+                credentialId = credentialId, createdAt = 0L, proxyJumpHostId = proxyJumpHostId,
             ),
         )
 
@@ -126,13 +126,11 @@ class DaoTest {
         credentials.setLabel(credentialId, "new")
         credentials.setCertificate(credentialId, "cert")
         credentials.setSignatureConfirmation(credentialId, xyz.frentzel.caret.core.db.entities.SignatureConfirmation.FIVE_MINUTES)
-        hosts.touchLastConnected(hostId, 42L)
 
         val credential = credentials.getById(credentialId)!!
         assertEquals(Triple("new", "cert", true), Triple(credential.label, credential.certificate, credential.confirmEachSignature))
         assertEquals(300, credential.signaturePeriodSeconds)
         val host = hosts.getById(hostId)!!
-        assertEquals(42L, host.lastConnectedAt)
 
         hosts.update(host.copy(port = 2200, username = "root"))
         assertEquals(2200 to "root", hosts.getById(hostId)!!.let { it.port to it.username })
@@ -147,14 +145,10 @@ class DaoTest {
         val credentialId = insertCredential()
         insertCredential(label = "newer", createdAt = 10L)
         insertHost(credentialId, label = "beta")
-        val alpha = insertHost(credentialId, label = "Alpha")
-        val gamma = insertHost(credentialId, label = "gamma")
-        hosts.touchLastConnected(alpha, 1L)
-        hosts.touchLastConnected(gamma, 2L)
+        insertHost(credentialId, label = "Alpha")
+        insertHost(credentialId, label = "gamma")
 
         assertEquals(listOf("Alpha", "beta", "gamma"), hosts.observeAll().first().map { it.label })
-        assertEquals(listOf("gamma", "Alpha"), hosts.observeRecents().first().map { it.label })
-        assertEquals(listOf("gamma"), hosts.observeRecents(limit = 1).first().map { it.label })
         assertEquals(listOf("newer", null), credentials.observeAll().first().map { it.label })
     }
 

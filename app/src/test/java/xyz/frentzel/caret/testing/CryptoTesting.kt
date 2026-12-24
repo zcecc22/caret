@@ -9,10 +9,11 @@ import xyz.frentzel.caret.ssh.SignTarget
 import xyz.frentzel.caret.ssh.connectAndAuthenticate
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
 import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshBackend
 
 /**
- * Connects with [policy], logs in, runs `echo hi`, and returns what was negotiated. Proves the
+ * Connects with [policy], logs in, has a shell echo a line, and returns what was negotiated. Proves the
  * whole transport works under that key exchange, not just that KEXINIT agreed on a name.
  */
 fun negotiateAndRun(
@@ -29,8 +30,17 @@ fun negotiateAndRun(
         backend.newClient(policy = policy).use { ssh ->
             try {
                 connectAndAuthenticate(ssh, "127.0.0.1", port, user, auth, verifier, SignTarget(Any(), "test"), backend.keyFormats)
-                val output = ssh.exec("echo hi").use { it.input.bufferedReader().readText() }
-                check(output.trim() == "hi") { "unexpected output: $output" }
+                // The PTY or the server's shell sends back what it is given.
+                ssh.openShell(PtySpec("xterm-256color", 80, 24), agent = null).use { shell ->
+                    shell.output.write("hi\n".toByteArray())
+                    shell.output.flush()
+                    val seen = StringBuilder()
+                    while (!seen.contains("hi")) {
+                        val byte = shell.input.read()
+                        check(byte >= 0) { "the shell ended after: $seen" }
+                        seen.append(byte.toChar())
+                    }
+                }
                 checkNotNull(ssh.negotiated) { "nothing recorded as negotiated" }
             } finally {
                 verifier.cancel()

@@ -3,12 +3,10 @@ package xyz.frentzel.caret.feature.session
 import android.content.Intent
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -36,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -44,27 +41,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalEmulator
 import kotlin.math.abs
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
-import kotlinx.coroutines.isActive
-import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
-import xyz.frentzel.caret.core.prefs.WheelSpeedPreferences
+import xyz.frentzel.caret.terminal.CURSOR_BLINK_MS
 import xyz.frentzel.caret.core.prefs.rememberPrefState
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SshConnection
 import xyz.frentzel.caret.ssh.TerminalSize
 import xyz.frentzel.caret.terminal.CellMetrics
-import xyz.frentzel.caret.terminal.FloatingKeyboardToggle
 import xyz.frentzel.caret.terminal.KeyRow
 import xyz.frentzel.caret.terminal.TerminalCanvas
 import xyz.frentzel.caret.terminal.TerminalFontFamily
@@ -84,7 +83,6 @@ import xyz.frentzel.caret.terminal.isPasteLike
 import xyz.frentzel.caret.terminal.linkAt
 import xyz.frentzel.caret.terminal.openableUri
 import xyz.frentzel.caret.terminal.resolveTerminalTypeface
-import xyz.frentzel.caret.terminal.shouldHideKeyBar
 import xyz.frentzel.caret.terminal.terminalGestures
 import xyz.frentzel.caret.terminal.wheelButton
 import xyz.frentzel.caret.ui.design.MachineText
@@ -120,8 +118,7 @@ internal fun SessionTabBody(
     val keyboardController = LocalSoftwareKeyboardController.current
     val imeVisible = WindowInsets.isImeVisible
 
-    // Unlike cursor style and scrollback - baked into the connection at connect() time - font and
-    // line height touch only this composable's renderer, so they apply live with no reconnect.
+    // The Font touches only this composable's renderer, so it applies live with no reconnect.
     val profile by rememberPrefState { TerminalProfilePreferences.get(it) }
     val fontFamily = TerminalFontFamily.fromStored(profile.fontFamily)
     val typeface = remember(fontFamily, profile.customFontUri) {
@@ -135,25 +132,10 @@ internal fun SessionTabBody(
         grid?.let { g -> cells?.let { c -> TerminalSize(g.columns, g.rows, c.widthPx, c.height) } }
     }
 
-    val hideKeyBarPref by rememberPrefState { SessionLayoutPreferences.getHideKeyBarWithKeyboard(it) }
-    val configuration = LocalConfiguration.current
-    val keyBarHidden = shouldHideKeyBar(
-        hideKeyBarPref,
-        configuration.keyboard,
-        configuration.hardKeyboardHidden,
-        rememberKeyboardDevices(),
-    )
-    LaunchedEffect(keyBarHidden) {
-        if (keyBarHidden) {
-            view.ctrlLatched = false
-            view.altLatched = false
-        }
-    }
-
-    val wheelSpeed by rememberPrefState { WheelSpeedPreferences.get(it) }
     var detectedLink by remember { mutableStateOf<TerminalLink?>(null) }
     val redrawRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     val frame = remember { mutableIntStateOf(0) }
+    val typed = remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         for (unused in redrawRequests) {
@@ -217,20 +199,23 @@ internal fun SessionTabBody(
         }
     }
 
-    // TerminalEmulator has no internal blink timer, only the boolean, so this loop is the schedule.
-    // setCursorBlinkingEnabled is re-applied live rather than trusting what connect() baked in, so
-    // toggling the setting reaches an open session - unlike cursor style and scrollback depth,
-    // which the engine reads only at connection time.
-    LaunchedEffect(view.emulator, profile.cursorBlink) {
+    // The engine has no blink timer, only the state, so this loop is the schedule. It runs only for
+    // a connected session on screen; otherwise the cursor stays put. Typing restarts it, so the
+    // cursor is visible while it moves.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(view.emulator, summary.status, typed.intValue, lifecycleOwner) {
         val emulator = view.emulator ?: return@LaunchedEffect
-        emulator.setCursorBlinkingEnabled(profile.cursorBlink)
-        if (!profile.cursorBlink) return@LaunchedEffect
-        var visible = true
-        while (isActive) {
-            delay(530)
-            visible = !visible
-            emulator.setCursorBlinkState(visible)
-            redrawRequests.trySend(Unit)
+        emulator.setCursorBlinkState(true)
+        redrawRequests.trySend(Unit)
+        if (summary.status != SessionStatus.CONNECTED) return@LaunchedEffect
+        lifecycleOwner.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().collectLatest { onScreen ->
+            var visible = true
+            while (onScreen) {
+                delay(CURSOR_BLINK_MS)
+                visible = !visible
+                emulator.setCursorBlinkState(visible)
+                redrawRequests.trySend(Unit)
+            }
         }
     }
 
@@ -254,6 +239,7 @@ internal fun SessionTabBody(
     // Everything typed goes through here. It answers what is on the live screen, so that is shown.
     fun send(text: String) {
         view.scrollToBottom()
+        typed.intValue++
         connection.write(text)
     }
 
@@ -310,11 +296,11 @@ internal fun SessionTabBody(
         )
     }
 
-    // One wheel step per `rowsPerStep` rows of finger travel: tmux moves 5 lines a step, so at a
+    // One wheel step per WHEEL_ROWS_PER_STEP rows of finger travel: tmux moves 5 lines a step, so at a
     // step per row the text ran five times ahead of the finger.
     fun sendMouseWheel(offset: Offset, dy: Float) {
         val metrics = cells ?: return
-        val (notches, remainder) = dragRows(view.scrollRemainderPx + dy, metrics.height * wheelSpeed.rowsPerStep)
+        val (notches, remainder) = dragRows(view.scrollRemainderPx + dy, metrics.height * WHEEL_ROWS_PER_STEP)
         view.scrollRemainderPx = remainder
         repeat(abs(notches)) { sendMouse(wheelButton(notches), offset, pressed = true) }
     }
@@ -370,7 +356,7 @@ internal fun SessionTabBody(
         }
     }
 
-    // imePadding lives on KeyRow or its stand-in below, not on this Column - see that call site.
+    // imePadding lives on KeyRow below, not on this Column - see that call site.
     Column(modifier = modifier) {
         if (search.open) {
             TerminalSearchBar(
@@ -392,10 +378,6 @@ internal fun SessionTabBody(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    // With the Key Row hidden, the pill and keyboard toggle float in a strip of
-                    // their own below the grid: over it, they hid the bottom rows (a full
-                    // screen's prompt, a long command typed at the right).
-                    .padding(bottom = if (keyBarHidden) FloatingStripHeight else 0.dp)
                     .background(TerminalScheme.backgroundColor)
                     // Before the gestures, so touch offsets are measured from the grid's own edge.
                     .padding(horizontal = TerminalSideInset)
@@ -442,7 +424,6 @@ internal fun SessionTabBody(
                     modifier = Modifier.matchParentSize(),
                     fontSizeSp = view.fontSizeSp.sp,
                     typeface = typeface,
-                    lineHeightMultiplier = profile.lineHeightMultiplier,
                     topRow = view.topRow,
                     selection = view.selection.selection,
                     // Every other colour comes from emulator.mColors.
@@ -489,35 +470,19 @@ internal fun SessionTabBody(
                     linesBack = -view.topRow,
                     onClick = view::scrollToBottom,
                     modifier = Modifier
-                        // Hidden Key Row: at the strip's start, clear of the pill at its end.
-                        .align(if (keyBarHidden) Alignment.BottomStart else Alignment.BottomEnd)
+                        .align(Alignment.BottomEnd)
                         .padding(12.dp),
                 )
             }
-            if (keyBarHidden) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(horizontal = 12.dp, vertical = FloatingStripPadding)
-                        .height(48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    pill()
-                    FloatingKeyboardToggle(visible = imeVisible, onClick = toggleKeyboard)
-                }
-            }
         }
-        // `imePadding()` belongs here, on the key bar or its stand-in, never on the outer Column. With it on
+        // `imePadding()` belongs here, on the Key Row, never on the outer Column. With it on
         // the Column - whose other child is a `weight(1f)` Box - each frame of the IME-hide
         // animation recomputes the remaining-space split from a bottom padding that is itself still
         // animating. If one frame's inset makes the padding read larger than the Column's height,
         // `weight(1f)` clamps the terminal to zero for that frame and the key bar is placed
         // immediately after it, at the top, which reads as a second key bar flashing. Padding only
         // this one removes the weighted sibling from the equation.
-        if (keyBarHidden) {
-            Spacer(modifier = Modifier.imePadding())
-        } else KeyRow(
+        KeyRow(
             ctrlLatched = view.ctrlLatched,
             altLatched = view.altLatched,
             onCtrlToggle = { view.ctrlLatched = !view.ctrlLatched },
@@ -552,6 +517,8 @@ internal fun SessionTabBody(
     }
 }
 
+/** tmux scrolls 5 lines a wheel step in copy mode, so its text follows the finger. */
+private const val WHEEL_ROWS_PER_STEP = 5
 private const val SEARCH_TYPING_PAUSE_MS = 200L
 private const val SEARCH_REFRESH_MS = 300L
 private const val SCREEN_TEXT_MS = 400L
@@ -591,10 +558,6 @@ private fun JumpToBottomBadge(linesBack: Int, onClick: () -> Unit, modifier: Mod
         )
     }
 }
-
-/** The strip under the grid that holds the floating pill and keyboard toggle (48dp) with the Key Row hidden. */
-internal val FloatingStripPadding = 6.dp
-internal val FloatingStripHeight = 48.dp + FloatingStripPadding * 2
 
 /**
  * The key row's one-shot CTRL/ALT applied to the first typed character, both at once when both are

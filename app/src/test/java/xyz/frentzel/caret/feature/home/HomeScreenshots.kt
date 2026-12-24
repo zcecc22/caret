@@ -68,7 +68,7 @@ class HomeScreenshots {
     @Test
     fun empty() = compose.screenshot("home-empty") {
         HomeScreen(
-            hosts = emptyList(), recents = emptyList(),
+            hosts = emptyList(),
             onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
@@ -76,7 +76,7 @@ class HomeScreenshots {
     @Test
     fun servers() = compose.screenshot("home-servers") {
         HomeScreen(
-            hosts = hosts, recents = emptyList(),
+            hosts = hosts,
             onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
@@ -89,7 +89,7 @@ class HomeScreenshots {
         )
         compose.screenshot("home-sessions") {
             HomeScreen(
-                hosts = hosts, recents = emptyList(), liveSessions = sessions,
+                hosts = hosts, liveSessions = sessions,
                 onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }
@@ -120,7 +120,7 @@ class HomeScreenshots {
 
     private val homeScreen: @androidx.compose.runtime.Composable () -> Unit = {
         HomeScreen(
-            hosts = hosts, recents = emptyList(),
+            hosts = hosts,
             onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
         )
     }
@@ -143,7 +143,7 @@ class HomeScreenshots {
             onAllNodesWithText("Production")[0].performTouchInput { longClick() }
         }) {
             HomeScreen(
-                hosts = hosts, recents = emptyList(), liveSessions = sessions,
+                hosts = hosts, liveSessions = sessions,
                 onConnectSaved = {}, onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )
         }

@@ -7,7 +7,6 @@ import com.termux.terminal.TerminalOutput
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import java.io.IOException
-import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -103,49 +102,6 @@ open class SshConnection(
     private val _outputTick = MutableStateFlow(0)
     val outputTick: StateFlow<Int> = _outputTick
 
-    // Optional session log: every byte the reader loop feeds the emulator also goes here, raw. Set
-    // via [startLogging], cleared on a write failure ([SessionLogSink] reports that once) or by
-    // [closeLogging].
-    @Volatile
-    private var logSink: SessionLogSink? = null
-
-    private val _isLogging = MutableStateFlow(false)
-    val isLogging: StateFlow<Boolean> = _isLogging
-
-    /** [onFailure] fires at most once, the moment a write to [out] fails; logging is off by then. */
-    fun startLogging(out: OutputStream, onFailure: () -> Unit) {
-        closeLogging()
-        logSink = SessionLogSink(out) {
-            logSink = null
-            _isLogging.value = false
-            onFailure()
-        }
-        _isLogging.value = true
-    }
-
-    fun stopLogging() = closeLogging()
-
-    /**
-     * Idempotent, and the one place every session-end path routes through: [disconnect] calls it
-     * directly for an explicit close, and the reader loop's `finally` calls it again for a drop it
-     * detects itself - a clean EOF or an IOException - which never goes through [disconnect] at
-     * all (see [SessionManager.handleDisconnected]'s clean-exit branch). A log must not outlive the
-     * session it belongs to either way.
-     */
-    private fun closeLogging() {
-        val sink = logSink ?: return
-        logSink = null
-        _isLogging.value = false
-        scope.launch(Dispatchers.IO) { sink.close() }
-    }
-
-    // Set once, before emulator construction, by connect()'s cursorStyle parameter. Like scrollback
-    // depth, TerminalEmulator only queries this callback at construction (and on reset()), so
-    // changing the setting while a session is open has no live effect on it. @Volatile rather than
-    // Compose state: sessionClient runs on whatever thread calls into the emulator.
-    @Volatile
-    private var cursorStyleOverride: Int? = null
-
     // The TerminalSession-typed callbacks belong to Termux's local-shell session, which Caret
     // never creates: the engine is driven from the SSH channel, and its output callbacks (bell,
     // clipboard, title) arrive through TerminalOutput instead.
@@ -169,7 +125,7 @@ open class SshConnection(
 
             override fun onTerminalCursorStateChange(state: Boolean) {}
 
-            override fun getTerminalCursorStyle(): Int? = cursorStyleOverride
+            override fun getTerminalCursorStyle(): Int = TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR
 
             override fun logError(tag: String, message: String) {
                 Log.e(tag, message)
@@ -212,11 +168,6 @@ open class SshConnection(
      * [cellWidthPx] and [cellHeightPx] are the measured cell size, which the engine reports to
      * programs that ask for the terminal's size in pixels (CSI 14t, 16t).
      *
-     * [cursorStyle] is applied once, here; see [cursorStyleOverride] for why a later settings change
-     * leaves an open session alone. [transcriptRows] goes straight to [TerminalEmulator], which quietly
-     * clamps it to `[100, 50000]` and reads `null` as 2000, so an invalid value has to be caught in the
-     * settings UI to be caught visibly at all.
-     *
      * [agentKeys] are forwarded to the server only if it accepts the request; a refusal connects
      * without them. The list is copied on entry because the serve loops read it off the UI thread.
      *
@@ -233,19 +184,13 @@ open class SshConnection(
         rows: Int,
         cellWidthPx: Int = 0,
         cellHeightPx: Int = 0,
-        cursorStyle: Int? = null,
-        cursorBlink: Boolean = false,
-        transcriptRows: Int? = null,
         hops: List<ProxyHop> = emptyList(),
         agentKeys: List<AgentKey> = emptyList(),
         policy: CryptoPolicy = CryptoPolicy.MODERN,
     ) {
-        cursorStyleOverride = cursorStyle
         val tracer = ConnectTracer()
         val ssh = backend.newClient(policy = policy).also { client = it }
         withContext(Dispatchers.IO) {
-            // Connect + authenticate is shared with RemoteExec's one-shot commands. Everything
-            // below (PTY, shell, reader loop) is interactive-only.
             chainResources = try {
                 connectChainAndAuthenticate(
                     backend,
@@ -293,20 +238,19 @@ open class SshConnection(
                         rows,
                         cellWidthPx,
                         cellHeightPx,
-                        transcriptRows,
+                        TerminalEmulator.DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
                         sessionClient
                     )
                     // The engine has no blink timer: this only sets whether the cursor should blink.
-                    // SessionsScreen drives the on/off schedule.
-                    emulator.setCursorBlinkingEnabled(cursorBlink)
+                    // SessionTerminal drives the on/off schedule.
+                    emulator.setCursorBlinkingEnabled(true)
                     val banner = bannerForTerminal(ssh.banner).toByteArray(Charsets.UTF_8)
                     emulator.append(banner, banner.size)
                 }
 
                 readerJob = scope.launch(Dispatchers.IO) {
                     val buffer = ByteArray(READ_BUFFER_SIZE)
-                    // Images never reach the engine: see ImageSequenceFilter. The log keeps the raw
-                    // bytes, since it records what the server sent.
+                    // Images never reach the engine: see ImageSequenceFilter.
                     val imageFilter = ImageSequenceFilter()
                     val filtered = ByteArray(imageFilter.maxOutput(READ_BUFFER_SIZE))
                     val input = newShell.input
@@ -318,7 +262,6 @@ open class SshConnection(
                             // withContext suspends until the Main-thread append completes, so reusing
                             // `filtered` next iteration is safe.
                             if (kept > 0) withContext(Dispatchers.Main) { appendToEmulator(filtered, kept) }
-                            logSink?.write(buffer, 0, read)
                             _outputTick.value++
                         }
                         if (!closing.get()) onDisconnected(true)
@@ -334,11 +277,6 @@ open class SshConnection(
                         Log.e(LOG_TAG, "reader failed", e)
                         if (!closing.get()) onDisconnected(false)
                     } finally {
-                        // Every path the reader loop can leave by - clean EOF, a socket IOException, or
-                        // being cancelled out from under a blocked read by disconnect() - funnels
-                        // through here, so this is the one place logging is guaranteed to stop with the
-                        // session, not just on an explicit disconnect().
-                        closeLogging()
                         agent.end()
                         // The shell is gone, so nothing uses the transport or the jump hosts any
                         // more; the emulator and its screen stay for the user to read.
@@ -457,10 +395,6 @@ open class SshConnection(
         closing.set(true)
         readerJob?.cancel()
         agent.end()
-        // Eager, for a prompt "Stop logging"-on-close; the reader loop's own `finally` closes it
-        // too (idempotent) for the case a blocked read doesn't unblock until ssh.close() below
-        // actually tears down the socket.
-        closeLogging()
         scope.launch(Dispatchers.IO) { releaseTransport() }
     }
 

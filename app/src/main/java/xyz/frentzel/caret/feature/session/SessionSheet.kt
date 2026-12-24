@@ -41,8 +41,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import xyz.frentzel.caret.R
-import xyz.frentzel.caret.core.prefs.BellMode
-import xyz.frentzel.caret.core.prefs.BellPreferences
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ui.design.AgentMarker
@@ -112,10 +110,7 @@ fun SessionPill(current: SessionItem, count: Int, onClick: () -> Unit, modifier:
 
 /**
  * Everything the terminal's top bar and its menu held: the open sessions (tap switches, x closes),
- * New session, and this session's Search, Bell, logging and Close. Back to Servers is the system back.
- *
- * [canLog] is true only while the session is connected; Stop logging stays reachable through a
- * reconnect, and Close through a stuck connect.
+ * New session, and this session's Search and Close. Back to Servers is the system back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,12 +121,6 @@ fun SessionSheet(
     onCloseSession: (Long) -> Unit,
     onNewSession: () -> Unit,
     onSearch: () -> Unit,
-    bellMode: BellMode,
-    onBellMode: (BellMode) -> Unit,
-    isLogging: Boolean,
-    canLog: Boolean,
-    onStartLogging: () -> Unit,
-    onStopLogging: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -177,20 +166,6 @@ fun SessionSheet(
                     leading = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
                     onClick = { act(onSearch) },
                 )
-                BellRow(bellMode, onBellMode)
-                if (isLogging) {
-                    GroupedRow(
-                        title = "Stop logging",
-                        leading = { Icon(painterResource(R.drawable.ic_sym_stop_circle), contentDescription = null) },
-                        onClick = { act(onStopLogging) },
-                    )
-                } else if (canLog) {
-                    GroupedRow(
-                        title = "Log Session to File…",
-                        leading = { Icon(painterResource(R.drawable.ic_sym_save), contentDescription = null) },
-                        onClick = { act(onStartLogging) },
-                    )
-                }
                 GroupedRow(
                     title = "Close Session",
                     titleColor = MaterialTheme.colorScheme.error,
@@ -291,16 +266,4 @@ private fun QuantumSafeBadge(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelSmall,
         )
     }
-}
-
-/** The bell mode cycles in place: one row, its value as the supporting text. */
-@Composable
-private fun BellRow(mode: BellMode, onBellMode: (BellMode) -> Unit) {
-    val modes = BellMode.entries
-    GroupedRow(
-        title = "Bell",
-        supporting = BellPreferences.modeName(mode),
-        leading = { Icon(painterResource(R.drawable.ic_sym_notifications), contentDescription = null) },
-        onClick = { onBellMode(modes[(modes.indexOf(mode) + 1) % modes.size]) },
-    )
 }

@@ -20,17 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.BellPreferences
-import xyz.frentzel.caret.core.prefs.rememberPrefState
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.terminal.TerminalViewStates
@@ -74,8 +70,6 @@ fun SessionsScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    val startLogging = rememberSessionLogStarter { id -> sessionManager.summaries.value.firstOrNull { it.id == id }?.connection }
-
     val activity = LocalActivity.current as ComponentActivity
     val views = remember(activity) { ViewModelProvider(activity)[TerminalViewStates::class.java] }
     LaunchedEffect(summaries) { views.keepOnly(summaries.mapTo(mutableSetOf()) { it.id }) }
@@ -108,19 +102,10 @@ fun SessionsScreen(
         )
     }
 
-    val bellContext = LocalContext.current
-    val bellMode by rememberPrefState { BellPreferences.get(it) }
-
     Column(modifier = modifier.fillMaxSize()) {
         val current = summaries.firstOrNull { it.id == selectedId }
         ConnectResultHaptics(selectedId, current?.status)
 
-        // current.connection, not a CONNECTED-gated one: "Stop logging" must stay reachable through a
-        // drop or reconnect. Memoized per connection, which a reconnect replaces.
-        val loggingFlow = remember(current?.connection) {
-            current?.connection?.isLogging ?: MutableStateFlow(false)
-        }
-        val isLogging by loggingFlow.collectAsState()
         val items = summaries.map { summary ->
             val host = hosts.firstOrNull { it.id == summary.hostId }
             SessionItem(
@@ -146,12 +131,6 @@ fun SessionsScreen(
                 onCloseSession = sessionManager::closeSession,
                 onNewSession = onNewSession,
                 onSearch = terminalView.search::show,
-                bellMode = bellMode,
-                onBellMode = { mode -> BellPreferences.set(bellContext, mode) },
-                isLogging = isLogging,
-                canLog = current?.status == SessionStatus.CONNECTED,
-                onStartLogging = { startLogging(selectedId) },
-                onStopLogging = { current?.connection?.stopLogging() },
                 onDismiss = { sheetOpen = false },
             )
         }

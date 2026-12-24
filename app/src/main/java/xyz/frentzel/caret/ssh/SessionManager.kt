@@ -21,18 +21,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.net.NetworkMonitor
-import xyz.frentzel.caret.core.prefs.ClipboardPreferences
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.ssh.port.Negotiated
 import xyz.frentzel.caret.ssh.port.SshBackend
-import xyz.frentzel.caret.terminal.TerminalCursorStyle
-import xyz.frentzel.caret.terminal.toEngineConstant
 
-/** Shared with `RemoteExec`, so key enrolment and an interactive session trust the same known_hosts file. */
+/** The known_hosts file every Session trusts. */
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
 private const val RECONNECT_INITIAL_DELAY_MS = 2_000L
 private const val RECONNECT_MAX_DELAY_MS = 30_000L
@@ -101,7 +97,6 @@ data class SessionSummary(
  */
 class SessionManager(
     private val context: Context,
-    private val hostDao: HostDao,
     private val hostVerificationGate: HostVerificationGate,
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val sessionAlerts: SessionAlerts,
@@ -314,7 +309,7 @@ class SessionManager(
             onAgentForwardingRefused = { handleAgentForwardingRefused(id) },
             // Only the session being looked at: one in the background could otherwise replace what
             // the user copied elsewhere, with nothing on screen to show for it.
-            mayWriteClipboard = { shownSessionId == id && ClipboardPreferences.getServersMayWrite(context) },
+            mayWriteClipboard = { shownSessionId == id },
         )
 
     internal fun handleAgentForwardingRefused(id: Long) {
@@ -378,10 +373,6 @@ class SessionManager(
                 size.rows,
                 cellWidthPx = size.cellWidthPx,
                 cellHeightPx = size.cellHeightPx,
-                cursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
-                    .toEngineConstant(),
-                cursorBlink = profile.cursorBlink,
-                transcriptRows = profile.scrollbackLines,
                 hops = entry.spec.proxyHops,
                 agentKeys = entry.agentKeys,
                 policy = entry.spec.policy,
@@ -405,7 +396,6 @@ class SessionManager(
             if (latest != null && latest != size) {
                 entry.connection.resize(latest.cols, latest.rows, latest.cellWidthPx, latest.cellHeightPx)
             }
-            recordUse(entry)
         } catch (e: Exception) {
             // This coroutine was cancelled: closed, or replaced by a newer attempt that speaks for
             // the entry now. A cancellation from inside the connection is a failure like any other.
@@ -435,17 +425,6 @@ class SessionManager(
             }
         }
         publish()
-    }
-
-    /** Bookkeeping only: a database error here must not fail a session that is connected. */
-    private suspend fun recordUse(entry: Entry) {
-        val hostId = entry.spec.hostId ?: return
-        try {
-            hostDao.touchLastConnected(hostId, System.currentTimeMillis())
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            Log.w(TAG, "could not record use of host $hostId", e)
-        }
     }
 
     private fun handleDisconnected(id: Long, clean: Boolean) {

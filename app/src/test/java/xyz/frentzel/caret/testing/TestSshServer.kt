@@ -1,13 +1,11 @@
 package xyz.frentzel.caret.testing
 
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.nio.file.Files
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.PublicKey
@@ -62,9 +60,7 @@ fun newEcKeyPair(): KeyPair =
  *
  * Logins are whatever the test configures: [passwords], [authorizedKeys] and a scripted
  * [keyboardInteractive] exchange, all checked by the server itself. A shell request gets a
- * [TestShell] that echoes input and records PTY sizes; an `exec` request runs the command through
- * the real `/bin/sh` with `HOME` set to [home], so remote commands such as key enrolment do real file
- * work in a temporary directory. `direct-tcpip` is accepted, so two instances chain as jump host and
+ * [TestShell] that echoes input and records PTY sizes. `direct-tcpip` is accepted, so two instances chain as jump host and
  * target, and agent forwarding is accepted unless [allowAgent] is false.
  */
 class TestSshServer(
@@ -98,10 +94,6 @@ class TestSshServer(
 
     val passwordChecks = AtomicInteger()
     val shells = CopyOnWriteArrayList<TestShell>()
-    val execs = CopyOnWriteArrayList<String>()
-
-    lateinit var home: File
-        private set
 
     @Volatile
     var hostKey: KeyPair = newEcKeyPair()
@@ -119,7 +111,6 @@ class TestSshServer(
     override fun after() = stop()
 
     fun start() {
-        home = Files.createTempDirectory("caret-sshd").toFile()
         server = SshServer.setUpDefaultServer().apply {
             host = "127.0.0.1"
             port = 0
@@ -160,14 +151,12 @@ class TestSshServer(
                 if (!allowShell) throw java.io.IOException("shell refused")
                 TestShell().also { shells += it }
             }
-            setCommandFactory { _, command -> execs += command; ShellCommand(command, home) }
         }
         server.start()
     }
 
     fun stop() {
         runCatching { server.stop(true) }
-        runCatching { home.deleteRecursively() }
     }
 
     /** Accepts the key in an OpenSSH public key line, as a line of `authorized_keys` would. */
@@ -367,61 +356,12 @@ class TestShell : Command {
     }
 }
 
-/** An `exec` request run by the real `/bin/sh`, with `HOME` pointing at the server's scratch home. */
-private class ShellCommand(private val command: String, private val home: File) : Command {
-    private lateinit var output: OutputStream
-    private lateinit var error: OutputStream
-    private var exit: ExitCallback? = null
-
-    @Volatile
-    private var process: Process? = null
-
-    override fun setInputStream(`in`: InputStream) = Unit
-
-    override fun setOutputStream(out: OutputStream) {
-        output = out
-    }
-
-    override fun setErrorStream(err: OutputStream) {
-        error = err
-    }
-
-    override fun setExitCallback(callback: ExitCallback) {
-        exit = callback
-    }
-
-    override fun start(channel: ChannelSession, env: Environment) {
-        val builder = ProcessBuilder("/bin/sh", "-c", command).directory(home)
-        builder.environment()["HOME"] = home.absolutePath
-        val started = builder.start()
-        process = started
-        started.outputStream.close()
-        thread(isDaemon = true, name = "test-exec") {
-            val out = thread(isDaemon = true) { copy(started.inputStream, output) }
-            val err = thread(isDaemon = true) { copy(started.errorStream, error) }
-            val status = started.waitFor()
-            out.join()
-            err.join()
-            exit?.onExit(status)
-        }
-    }
-
-    private fun copy(from: InputStream, to: OutputStream) {
-        runCatching {
-            from.copyTo(to)
-            to.flush()
-        }
-    }
-
-    override fun destroy(channel: ChannelSession) {
-        process?.destroyForcibly()
-    }
-}
-
 /** Accepts TCP connections and never says anything: a server that hangs before key exchange. */
 class SilentServer : ExternalResource() {
     private lateinit var socket: ServerSocket
     private val accepted = CopyOnWriteArrayList<Socket>()
+
+    val connections: Int get() = accepted.size
 
     val port: Int get() = socket.localPort
 

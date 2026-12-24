@@ -25,7 +25,7 @@ import xyz.frentzel.caret.testing.OpenSshServer
 import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.testing.waitFor
 
-/** The client against real OpenSSH `sshd`: key login, exec, an interactive PTY and a jump host. */
+/** The client against real OpenSSH `sshd`: key login, an interactive PTY and a jump host. */
 @RunWith(Parameterized::class)
 class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
     @get:Rule
@@ -55,15 +55,25 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
         scope.cancel()
     }
 
-    private fun exec(command: String, hops: List<ProxyHop> = emptyList()) = runBlocking {
-        RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate())
-            .runCapture("test", "127.0.0.1", sshd.port, sshd.user, auth, command, hops)
+    /** Opens a Session, waits for the script's first line, and closes it. Throws what the login threw. */
+    private fun signIn(auth: AuthMethod, hops: List<ProxyHop> = emptyList()) = runBlocking {
+        val connection = SshConnection(scope, FakeContext(dir.root), backend, {})
+        try {
+            connection.connect(
+                "127.0.0.1", sshd.port, sshd.user, auth, verifierIn(dir.root, gate), cols = 80, rows = 24, hops = hops,
+            )
+            waitFor(message = "no ready line") {
+                runBlocking(Dispatchers.Main) { connection.emulator.screen.transcriptText }.contains(OpenSshServer.READY)
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     @Test
-    fun `a generated key signs in and a command runs`() {
+    fun `a generated key signs in and gets a shell`() {
         sshd.authorize(key.publicKeyLine)
-        assertEquals(CaptureResult("hi\n", "", false, false, 0, null), exec("echo hi"))
+        signIn(auth)
     }
 
     @Test
@@ -71,13 +81,8 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
         val failures = GeneratedKeyAlgorithm.entries.mapNotNull { algorithm ->
             val subject = generateKeyPair(algorithm, "test")
             val certificate = sshd.signUserCertificate(subject.publicKeyLine, algorithm.name.lowercase())
-            val result = runBlocking {
-                RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate()).runCapture(
-                    "test", "127.0.0.1", sshd.port, sshd.user,
-                    AuthMethod.PrivateKey(subject.privateKeyPem, null, certificate), "echo hi", emptyList(),
-                )
-            }
-            if (result == CaptureResult("hi\n", "", false, false, 0, null)) null else "$algorithm: $result"
+            runCatching { signIn(AuthMethod.PrivateKey(subject.privateKeyPem, null, certificate)) }
+                .exceptionOrNull()?.let { "$algorithm: $it" }
         }
         assertEquals(emptyList<String>(), failures)
     }
@@ -94,11 +99,7 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
             )) {
                 sshd.authorize(credential.publicKeyLine())
                 val skAuth = AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey"))
-                val result = runBlocking {
-                    RemoteExec(FakeContext(dir.root), backend, gate, KeyboardInteractiveGate())
-                        .runCapture("test", "127.0.0.1", sshd.port, sshd.user, skAuth, "echo hi", emptyList())
-                }
-                assertEquals(credential.type, CaptureResult("hi\n", "", false, false, 0, null), result)
+                signIn(skAuth)
             }
         } finally {
             screen.close()
@@ -108,16 +109,16 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
     @Test
     fun `the fingerprint shown for trust matches ssh-keygen`() {
         sshd.authorize(key.publicKeyLine)
-        exec("echo hi")
+        signIn(auth)
         assertEquals(listOf(sshd.hostKeyFingerprint()), trust.seen.map { it.fingerprint })
     }
 
     @Test
-    fun `a command runs through an OpenSSH jump host`() {
+    fun `a session opens through an OpenSSH jump host`() {
         sshd.authorize(key.publicKeyLine)
         jumpSshd.authorize(key.publicKeyLine)
         val hops = listOf(ProxyHop("127.0.0.1", jumpSshd.port, jumpSshd.user, auth))
-        assertEquals("hi\n", exec("echo hi", hops).stdout)
+        signIn(auth, hops)
     }
 
     @Test

@@ -15,7 +15,6 @@ class KeyDeletionTest {
             port = 22,
             username = "user",
             credentialId = 1L,
-            lastConnectedAt = null,
             createdAt = 0L,
         )
 

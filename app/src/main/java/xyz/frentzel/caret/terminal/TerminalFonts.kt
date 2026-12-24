@@ -20,9 +20,6 @@ private const val LOG_TAG = "TerminalFonts"
 enum class TerminalFontFamily(val displayName: String, @FontRes val fontRes: Int?) {
     INCONSOLATA("Inconsolata", R.font.inconsolata),
     JETBRAINS_MONO("JetBrains Mono", R.font.jetbrains_mono),
-    FIRA_CODE("Fira Code", R.font.fira_code),
-    SOURCE_CODE_PRO("Source Code Pro", R.font.source_code_pro),
-    ROBOTO_MONO("Roboto Mono", R.font.roboto_mono),
     CUSTOM("Custom Font…", null),
     ;
 

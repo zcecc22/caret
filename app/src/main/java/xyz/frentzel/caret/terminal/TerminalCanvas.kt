@@ -46,7 +46,6 @@ fun TerminalCanvas(
     modifier: Modifier = Modifier,
     fontSizeSp: TextUnit = DEFAULT_TERMINAL_TEXT_SIZE_SP,
     typeface: Typeface = Typeface.MONOSPACE,
-    lineHeightMultiplier: Float = 1f,
     topRow: Int = 0,
     selection: TerminalSelection? = null,
     /** Asked for on every draw, so highlights move with the text under them. */
@@ -54,9 +53,9 @@ fun TerminalCanvas(
 ) {
     val density = LocalDensity.current
     val renderer =
-        remember(density, fontSizeSp, typeface, lineHeightMultiplier) {
+        remember(density, fontSizeSp, typeface) {
             val textSizePx = with(density) { fontSizeSp.toPx() }.toInt()
-            TerminalRenderer(textSizePx, typeface, lineHeightMultiplier)
+            TerminalRenderer(textSizePx, typeface)
         }
 
     // A font resize changes the cell grid without the layout box resizing, so cols/rows have to be

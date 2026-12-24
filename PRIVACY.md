@@ -21,10 +21,7 @@ preferences and the Android Keystore. None of it is sent to the developer or any
 - **Credentials** (passwords and private keys) you choose to save, encrypted with Android's
   hardware-backed Keystore. Access can be gated behind biometric authentication.
 - **Trusted host keys**, so a changed server key can be detected.
-- **App preferences**, such as the terminal font and bell settings.
-- **The last-connected time per server**, used for the Recent row on the server list.
-- **Session logs**, only when you start one: the session's output, written as plain text to a file
-  you pick. It can hold anything the server printed, and it stays there when Caret is uninstalled.
+- **App preferences**, such as the terminal font.
 
 ## Data the app transmits
 
@@ -41,7 +38,7 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 - **Network state**: to check open connections when the phone changes network, and to wait for one
   before reconnecting.
 - **Foreground service**: to keep SSH sessions running while the app is in the background.
-- **Notifications**: to show session status and terminal bell alerts.
+- **Notifications**: to show session status.
 - **Vibrate**: for the terminal bell.
 - **NFC and USB**: to talk to a FIDO2 security key (such as a YubiKey) you tap against the phone
   or plug in, only while Caret is waiting for one to sign in or to read the keys stored on it.
@@ -53,7 +50,7 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 ## Data deletion
 
 All data lives only on your device. Uninstalling the app (or deleting individual hosts and
-credentials within it) permanently removes it, except session logs, which you delete yourself.
+credentials within it) permanently removes it.
 
 ## Children's privacy
 

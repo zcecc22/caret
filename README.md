@@ -16,8 +16,8 @@
 
 Caret is a fork of [Shellwave](https://github.com/LordOfPolls/Shellwave) by the Shellwave
 contributors, cut down to an SSH client and rebuilt around it: no scripts, widgets or tiles, no
-SFTP, no port forwarding, no themes. One palette, one key row, one terminal profile, and security
-keys, certificates and agent forwarding done properly.
+SFTP, no port forwarding, no themes, and next to no settings. One palette, one key row, and
+security keys, certificates and agent forwarding done properly.
 
 Every change is checked by the build, lint and end-to-end tests against real SSH servers, OpenSSH
 included. Caret is developed with the help of an AI coding assistant.
@@ -38,23 +38,22 @@ system keyboard, which the tests can't draw.
 
 <!-- gallery:start -->
 <details>
-<summary>All screens (40)</summary>
+<summary>All screens (38)</summary>
 
 <table>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-host-menu.png" width="240" alt="A server’s menu (long-press)"><br><sub>A server’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-session-menu.png" width="240" alt="An open Session’s menu (long-press)"><br><sub>An open Session’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-host.png" width="240" alt="Deleting a server"><br><sub>Deleting a server</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live Session"><br><sub>A live Session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the pill in the key row"><br><sub>Sessions, from the pill in the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-hardware-keyboard.png" width="240" alt="With a Physical Keyboard"><br><sub>With a Physical Keyboard</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-signature-menu.png" width="240" alt="Confirm Signatures: every time, or once per Host for a period"><br><sub>Confirm Signatures: every time, or once per Host for a period</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-key-row-bell.png" width="240" alt="Settings: Key Row, Bell and Clipboard"><br><sub>Settings: Key Row, Bell and Clipboard</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-signature-menu.png" width="240" alt="Confirm Signatures: every time, or once per Host for a period"><br><sub>Confirm Signatures: every time, or once per Host for a period</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
 </table>
 </details>
 <!-- gallery:end -->
@@ -79,8 +78,8 @@ system keyboard, which the tests can't draw.
   default, with older ones only for the servers you allow them. The session sheet shows what each
   connection negotiated, marked Quantum-safe when it is.
 - ProxyJump chains and SSH agent forwarding from the keys stored in the app.
-- Key enrolment: generate a key, install it in the host's `authorized_keys`, replace the saved
-  credential. The private key never leaves the device.
+- Keys generated on the phone, whose private key never leaves it: copy the public key and add it to
+  the server's `authorized_keys`.
 - Dropped connections reconnect on their own, and stop retrying when the server refuses the login
   or the host key changes. A connection that silently died (a NAT timeout, Wi-Fi to cellular) is
   noticed within a minute by keepalives that expect an answer, and at once when the phone's
@@ -90,14 +89,15 @@ system keyboard, which the tests can't draw.
 - One home screen: open sessions as live previews, and servers as tiles, always
   alphabetical. Keys and Settings (one page) are a tap away; there is no tab bar.
 - No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
-  starts with a session pill that opens the open sessions, search, bell, logging and close. Hold
+  starts with a session pill that opens the open sessions, search and close. Hold
   an arrow to repeat, and drag away from it to repeat faster.
-- Scrolling made for tmux: flicks carry on, a Wheel speed that matches tmux's 5-line steps (or
-  vim's 3), and arrow keys for less, man and vim on the alternate screen.
-- Inconsolata by default (four more bundled, or your own), and Settings shows how many columns and
-  rows each size gives on your phone.
+- Scrolling made for tmux: flicks carry on, wheel steps match tmux's 5 lines, and arrow keys for
+  less, man and vim on the alternate screen.
+- Good defaults instead of settings: Inconsolata (or JetBrains Mono, or your own font file), a
+  blinking bar cursor, 2,000 lines of scrollback. Settings shows how many columns and rows each font
+  size gives on your phone.
 - Programs on the server, such as tmux, can copy to the clipboard (OSC 52): only from the session
-  you are looking at, and a switch in Settings turns it off.
+  you are looking at.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
 
@@ -148,7 +148,7 @@ Keys.** Updated in place, it crashes when it loads the server list, until you un
 its data.
 
 Keep a copy of any imported private key elsewhere first. A key generated in Caret can't be taken
-out: enrol a new one afterwards.
+out: generate a new one afterwards and add it to your servers.
 
 ## Building
 
@@ -171,7 +171,7 @@ GRADLE_USER_HOME=$(mktemp -d) ./gradlew --no-daemon --no-configuration-cache \
 
 The unit tests include end-to-end tests of the SSH client (`app/src/test/.../ssh/LiveServer*Test.kt`)
 against an in-JVM [Apache MINA SSHD](https://mina.apache.org/sshd-project/) server: every login
-type, host-key trust, ProxyJump, agent forwarding, reconnects and key enrolment. Security keys are
+type, host-key trust, ProxyJump, agent forwarding and reconnects. Security keys are
 tested the same way, with a software FIDO2 authenticator (`SoftwareAuthenticator`) in place of the
 YubiKey. If OpenSSH's `sshd` is installed, `OpenSshCrossCheckTest` also runs the client against a
 real `sshd`, started as the current user on a random port; it is skipped otherwise. These tests,
@@ -252,7 +252,7 @@ Caret also builds on:
 - **Removed:** scripts and automation, widgets and tiles, SFTP and the remote editor, port
   forwarding, the reachability probe, config import/export, the fold/split layout, themes, the
   tmux-backed resilient session (run tmux or screen on the server instead),
-  billing, and upstream's store and release tooling (replaced by a tag-driven GitHub release).
+  key enrolment, session logs, most terminal settings, billing, and upstream's store and release tooling (replaced by a tag-driven GitHub release).
 
 ## Terminal engine
 

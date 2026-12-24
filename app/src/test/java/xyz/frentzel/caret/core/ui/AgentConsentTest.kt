@@ -15,7 +15,6 @@ class AgentConsentTest {
         port = 22,
         username = "u",
         credentialId = 1L,
-        lastConnectedAt = null,
         createdAt = 0L,
         agentForwarding = forwarding,
         agentKeyIds = keyIds,

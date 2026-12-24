@@ -17,7 +17,6 @@ import xyz.frentzel.caret.core.db.entities.HostEntity
 
 private class ProxyChainFakeHostDao(private val hosts: Map<Long, HostEntity>) : HostDao {
     override fun observeAll(): Flow<List<HostEntity>> = TODO()
-    override fun observeRecents(limit: Int): Flow<List<HostEntity>> = TODO()
     override suspend fun getById(id: Long): HostEntity? = hosts[id]
     override suspend fun insert(host: HostEntity): Long = TODO()
     override suspend fun update(host: HostEntity) = TODO()
@@ -25,9 +24,6 @@ private class ProxyChainFakeHostDao(private val hosts: Map<Long, HostEntity>) : 
     override suspend fun getProxyJumpDependents(hostId: Long): List<HostEntity> = TODO()
     override suspend fun countOtherHostsUsingCredential(credentialId: Long, excludeHostId: Long): Int = TODO()
     override suspend fun countHostsUsingCredential(credentialId: Long): Int = TODO()
-    override suspend fun touchLastConnected(id: Long, timestamp: Long) = TODO()
-
-
 }
 
 /** Never reached: [ProxyChainFakeCredentialVault] overrides [CredentialVault.resolve]. */
@@ -61,7 +57,6 @@ class ProxyChainTest {
             port = 22,
             username = "user",
             credentialId = 1L,
-            lastConnectedAt = null,
             createdAt = 0L,
             proxyJumpHostId = proxyJumpHostId,
         )

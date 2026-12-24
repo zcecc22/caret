@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -288,14 +286,6 @@ private fun KeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** The toggle on its own, floating over the terminal while a physical keyboard hides the row. */
-@Composable
-fun FloatingKeyboardToggle(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        KeyboardToggle(visible = visible, onClick = onClick, modifier = Modifier.size(FloatingToggleSize))
-    }
-}
-
 internal val KeyRowHeight = 44.dp
 private const val DisabledKeyAlpha = 0.38f
 private val KeyStripPadding = 4.dp
@@ -304,7 +294,6 @@ private val KeyShape = RoundedCornerShape(8.dp)
 // narrower screens scroll the keys (the button stays pinned).
 private val MinCellWidth = 28.dp
 private val KeyIconSize = 18.dp
-private val FloatingToggleSize = 48.dp
 private val IconSize = 20.dp
 
 /** How far the finger must drag from a held key for each step up in repeat speed. */

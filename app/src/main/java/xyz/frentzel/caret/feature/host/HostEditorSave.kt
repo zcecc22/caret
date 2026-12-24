@@ -34,7 +34,7 @@ internal suspend fun HostEditorState.save(
     }
     val base = existing ?: HostEntity(
         label = null, hostname = "", port = 22, username = "", credentialId = credentialId,
-        lastConnectedAt = null, createdAt = System.currentTimeMillis(),
+        createdAt = System.currentTimeMillis(),
     )
     val host = base.copy(
         label = label.ifBlank { null },

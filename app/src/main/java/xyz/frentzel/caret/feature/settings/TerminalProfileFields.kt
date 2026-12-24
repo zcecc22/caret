@@ -11,13 +11,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,37 +22,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -66,11 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import kotlin.math.roundToInt
+import xyz.frentzel.caret.terminal.CURSOR_BLINK_MS
 import xyz.frentzel.caret.terminal.FONT_SIZE_SP_RANGE
 import xyz.frentzel.caret.terminal.KeyRowHeight
-import xyz.frentzel.caret.terminal.LINE_HEIGHT_MULTIPLIER_RANGE
-import xyz.frentzel.caret.terminal.SCROLLBACK_LINES_RANGE
-import xyz.frentzel.caret.terminal.TerminalCursorStyle
 import xyz.frentzel.caret.terminal.TerminalFontFamily
 import xyz.frentzel.caret.terminal.TerminalGrid
 import xyz.frentzel.caret.terminal.TerminalProfile
@@ -78,7 +61,6 @@ import xyz.frentzel.caret.terminal.TerminalRenderer
 import xyz.frentzel.caret.terminal.TerminalScheme
 import xyz.frentzel.caret.terminal.TerminalSideInset
 import xyz.frentzel.caret.terminal.resolveTerminalTypeface
-import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.MachineText
 
 /** The terminal-profile field editors behind Settings → Terminal. */
@@ -154,45 +136,6 @@ internal fun TerminalProfileFields(
         )
         TerminalGridEstimate(profile = profile)
 
-        Text(
-            "Line height: ${"%.1f".format(profile.lineHeightMultiplier)}×",
-            style = MaterialTheme.typography.labelLarge
-        )
-        PlainSlider(
-            value = profile.lineHeightMultiplier,
-            onValueChange = { onChange(profile.copy(lineHeightMultiplier = it)) },
-            valueRange = LINE_HEIGHT_MULTIPLIER_RANGE,
-            modifier = Modifier.semantics { contentDescription = "Line height" },
-        )
-
-        Text("Cursor style", style = MaterialTheme.typography.labelLarge)
-        val currentCursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            TerminalCursorStyle.entries.forEachIndexed { index, style ->
-                SegmentedButton(
-                    selected = currentCursorStyle == style,
-                    onClick = { onChange(profile.copy(cursorStyle = style.name)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, TerminalCursorStyle.entries.size),
-                    icon = {},
-                ) { Text(style.displayName) }
-            }
-        }
-
-        SettingsSwitch(
-            title = "Cursor blink",
-            description = null,
-            checked = profile.cursorBlink,
-            onCheckedChange = { onChange(profile.copy(cursorBlink = it)) },
-        )
-
-        ScrollbackField(
-            scrollbackLines = profile.scrollbackLines,
-            onCommit = { onChange(profile.copy(scrollbackLines = it)) })
-        Text(
-            "Applies to new Sessions, not ones already open.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -225,32 +168,7 @@ private fun PlainSlider(
     )
 }
 
-/**
- * Committed on each keystroke that lands inside [SCROLLBACK_LINES_RANGE] and never clamped, so
- * typing "5" on the way to "50000" isn't snapped to 100 before the rest of the digits land. The
- * engine gives no feedback when it substitutes a rejected value, so this is the one place validation
- * happens: out-of-range input is flagged and left uncommitted instead of becoming the engine's
- * silent 2000.
- */
-@Composable
-internal fun ScrollbackField(scrollbackLines: Int, onCommit: (Int) -> Unit) {
-    var text by remember(scrollbackLines) { mutableStateOf(scrollbackLines.toString()) }
-    val inRange = text.toIntOrNull()?.let { it in SCROLLBACK_LINES_RANGE } == true
-    OutlinedTextField(
-        value = text,
-        onValueChange = { typed ->
-            text = typed.filter(Char::isDigit)
-            text.toIntOrNull()?.takeIf { it in SCROLLBACK_LINES_RANGE }?.let(onCommit)
-        },
-        label = { Text("Scrollback lines") },
-        supportingText = { Text("%,d–%,d lines".format(SCROLLBACK_LINES_RANGE.first, SCROLLBACK_LINES_RANGE.last)) },
-        isError = !inRange,
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-/** The cursor is a one-space cell, so its width matches the font's own cell at this size. */
+/** The cursor is a bar a quarter of a cell wide, as `TerminalRenderer` draws it. */
 @Composable
 private fun TerminalProfilePreview(profile: TerminalProfile) {
     val context = LocalContext.current
@@ -269,17 +187,11 @@ private fun TerminalProfilePreview(profile: TerminalProfile) {
             color = Color(TerminalScheme.foreground),
             fontFamily = fontFamily,
             fontSize = profile.fontSizeSp.sp,
-            lineHeight = (profile.fontSizeSp * profile.lineHeightMultiplier).sp,
+            lineHeight = profile.fontSizeSp.sp,
         )
-    val cursorStyle = TerminalCursorStyle.fromStored(profile.cursorStyle)
     val cursorColor = Color(TerminalScheme.cursor)
-    val blinkPhase =
-        if (profile.cursorBlink) {
-            rememberInfiniteTransition(label = "cursor blink")
-                .animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "phase")
-        } else {
-            null
-        }
+    val blinkPhase = rememberInfiniteTransition(label = "cursor blink")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2 * CURSOR_BLINK_MS.toInt(), easing = LinearEasing)), label = "phase")
 
     Column(
         modifier = Modifier
@@ -296,14 +208,7 @@ private fun TerminalProfilePreview(profile: TerminalProfile) {
                 " ",
                 style = textStyle,
                 modifier = Modifier.drawBehind {
-                    if (blinkPhase != null && blinkPhase.value >= 0.5f) return@drawBehind
-                    val thickness = 2.dp.toPx()
-                    when (cursorStyle) {
-                        TerminalCursorStyle.BLOCK -> drawRect(cursorColor)
-                        TerminalCursorStyle.UNDERLINE ->
-                            drawRect(cursorColor, Offset(0f, size.height - thickness), Size(size.width, thickness))
-                        TerminalCursorStyle.BAR -> drawRect(cursorColor, size = Size(thickness, size.height))
-                    }
+                    if (blinkPhase.value < 0.5f) drawRect(cursorColor, size = Size(size.width / 4, size.height))
                 },
             )
         }
@@ -330,7 +235,7 @@ internal fun displayNameForUri(context: Context, uriString: String): String? =
 
 /**
  * The grid a session gets on this phone with [profile], upright and sideways, from the terminal's
- * own renderer and its [CellMetrics], so it moves with the Font, size and line height as they change.
+ * own renderer and its [CellMetrics], so it moves with the Font and size as they change.
  * The space is the window less the status and navigation bars and the Key Row, keyboard hidden.
  * Sideways swaps the window's sides and keeps the status bar and Key Row: close, not exact, on a
  * phone whose navigation bar moves to the side.
@@ -344,9 +249,9 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
     val keyRow = with(density) { KeyRowHeight.roundToPx() }
     val sides = with(density) { (TerminalSideInset * 2).roundToPx() }
-    val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, profile.lineHeightMultiplier, density) {
+    val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, density) {
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.fromStored(profile.fontFamily), profile.customFontUri)
-        TerminalRenderer(with(density) { profile.fontSizeSp.sp.toPx() }.toInt(), typeface, profile.lineHeightMultiplier)
+        TerminalRenderer(with(density) { profile.fontSizeSp.sp.toPx() }.toInt(), typeface)
     }
     if (window.width == 0 || window.height == 0) return
     val short = minOf(window.width, window.height)

@@ -2,7 +2,6 @@ package xyz.frentzel.caret.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,8 +46,6 @@ import xyz.frentzel.caret.ui.design.HostTile
 import xyz.frentzel.caret.ui.design.LargeTitleBar
 import xyz.frentzel.caret.ui.design.LiveSessionCard
 import xyz.frentzel.caret.ui.design.LocalReadableInset
-import xyz.frentzel.caret.ui.design.MachineText
-import xyz.frentzel.caret.ui.design.PillShape
 import xyz.frentzel.caret.ui.design.destructiveButtonColors
 
 
@@ -63,8 +59,8 @@ private val TileMinWidth = 160.dp
 private val TileGap = 12.dp
 
 /**
- * The app's start screen and the root of its navigation: open sessions as live cards, recents,
- * then saved servers as tiles, always alphabetical. No groups, search or sort: the order is always
+ * The app's start screen and the root of its navigation: open sessions as live cards, then
+ * saved servers as tiles, always alphabetical. No groups, search or sort: the order is always
  * the same, so a server is always where it was.
  *
  * One lazy grid and nothing wrapping it, so the large title collapses as it scrolls.
@@ -73,14 +69,13 @@ private val TileGap = 12.dp
  * pre-check that names dependent hosts runs before the dialog, so a blocked delete shows its reason
  * rather than a Delete button; `MainActivity` checks again against the database.
  *
- * [recents] is recently connected saved hosts. [hosts] is null until the database has answered, so
+ * [hosts] is null until the database has answered, so
  * a phone with servers never flashes "No servers yet".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     hosts: List<HostEntity>?,
-    recents: List<HostEntity>,
     modifier: Modifier = Modifier,
     liveSessions: List<SessionSummary> = emptyList(),
     onConnectSaved: (HostEntity) -> Unit,
@@ -176,37 +171,6 @@ fun HomeScreen(
                 }
             }
 
-            if (recents.isNotEmpty()) {
-                item(key = "recents", span = fullSpan) {
-                    Column(
-                        modifier = Modifier.padding(top = SectionGap),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        SectionLabel("Recent")
-                        // FlowRow over a LazyRow: a horizontally scrolling row hides its overflow
-                        // off the right edge. Capped at one line, so saved servers stay on the
-                        // first screenful.
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            maxLines = 1,
-                        ) {
-                            recents.forEach { host ->
-                                AssistChip(
-                                    onClick = { onConnectSaved(host) },
-                                    shape = PillShape,
-                                    // A host with no label falls back to its hostname, which is
-                                    // machine truth, hence MachineText on that branch.
-                                    label = {
-                                        val label = host.label
-                                        if (label != null) Text(label) else MachineText(host.hostname)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             if (hosts?.isEmpty() == true) {
                 item(key = "empty", span = fullSpan) {
                     EmptyState(
@@ -220,7 +184,7 @@ fun HomeScreen(
 
             if (servers.isNotEmpty()) {
                 // Alone, it would only repeat the title.
-                if (liveSessions.isNotEmpty() || recents.isNotEmpty()) {
+                if (liveSessions.isNotEmpty()) {
                     item(key = "servers", span = fullSpan) { SectionLabel("Servers", Modifier.padding(top = SectionGap)) }
                 }
                 items(servers, key = { host -> "host-${host.id}" }) { host ->

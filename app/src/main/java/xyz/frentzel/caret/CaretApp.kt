@@ -123,15 +123,12 @@ internal fun CaretApp(
 
     // Collected here, once: a query per screen started over on every visit, and each began empty.
     val hostsFlow = remember(container) { container.hostDao.observeAll() }
-    val recentsFlow = remember(container) { container.hostDao.observeRecents() }
     val hosts by hostsFlow.collectAsState<List<HostEntity>, List<HostEntity>?>(initial = null)
-    val recents by recentsFlow.collectAsState(initial = emptyList())
 
     val content: @Composable (Screen, Modifier) -> Unit = { current, modifier ->
         when (current) {
             Screen.Home -> HomeScreen(
                 hosts = hosts,
-                recents = recents,
                 liveSessions = summaries,
                 onOpenSession = ::openTerminal,
                 onReconnectSession = container.sessionManager::reconnectNow,
@@ -160,7 +157,6 @@ internal fun CaretApp(
                     credentialVault = container.credentialVault,
                     keyFormats = container.sshBackend.keyFormats,
                     credentialDao = container.credentialDao,
-                    keyEnrolment = container.keyEnrolment,
                     onDone = ::pop,
                     modifier = modifier,
                 )

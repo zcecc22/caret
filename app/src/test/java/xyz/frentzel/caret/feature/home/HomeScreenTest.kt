@@ -1,14 +1,10 @@
 package xyz.frentzel.caret.feature.home
 
 import android.app.Application
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,16 +26,16 @@ class HomeScreenTest {
 
     private val hosts = listOf(
         HostEntity(id = 1, label = "Production", hostname = "prod.example.com", port = 22, username = "deploy",
-            credentialId = 1, lastConnectedAt = null, createdAt = 0),
+            credentialId = 1, createdAt = 0),
         HostEntity(id = 2, label = "NAS", hostname = "nas.local", port = 22, username = "admin",
-            credentialId = 1, lastConnectedAt = null, createdAt = 0),
+            credentialId = 1, createdAt = 0),
     )
     private val connected = mutableListOf<String>()
 
     private fun show() = compose.setContent {
         CaretTheme {
             HomeScreen(
-                hosts = hosts, recents = emptyList(),
+                hosts = hosts,
                 onConnectSaved = { connected += it.hostname },
                 onAddHost = {}, onEditHost = {}, onDeleteHost = {},
             )

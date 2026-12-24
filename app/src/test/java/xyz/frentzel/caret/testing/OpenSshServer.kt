@@ -42,11 +42,9 @@ class OpenSshServer(private val extraConfig: String = "") : ExternalResource() {
         script.writeText(
             """
             |#!/bin/sh
-            |case "${'$'}SSH_ORIGINAL_COMMAND" in
-            |  "") echo "$READY"; exec cat ;;
-            |  "echo hi") echo hi ;;
-            |  *) echo "refused" >&2; exit 1 ;;
-            |esac
+            |[ -z "${'$'}SSH_ORIGINAL_COMMAND" ] || exit 1
+            |echo "$READY"
+            |exec cat
             |""".trimMargin(),
         )
         script.setExecutable(true)

@@ -33,10 +33,8 @@ import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.ssh.KeyEnrolment
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ui.design.AlertDialog
-import xyz.frentzel.caret.ui.design.CollapsibleSection
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.destructiveButtonColors
@@ -55,7 +53,6 @@ fun AddEditHostScreen(
     credentialVault: CredentialVault,
     keyFormats: KeyFormats,
     credentialDao: CredentialDao,
-    keyEnrolment: KeyEnrolment,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -148,20 +145,6 @@ fun AddEditHostScreen(
             SignInFields(form, storedKeys, loginKeys, keyFormats, credentialVault, activity)
             ConnectionFields(form, hostDao, storedKeys)
             AppearanceFields(form)
-            if (existing != null) {
-                CollapsibleSection("Key Enrolment") {
-                    KeyEnrolmentSection(
-                        host = existing,
-                        credentialVault = credentialVault,
-                        hostDao = hostDao,
-                        keyEnrolment = keyEnrolment,
-                        credentialDao = credentialDao,
-                        activity = activity,
-                    )
-                }
-            } else {
-                DimText("Key Enrolment appears here once the server is saved.")
-            }
         }
     }
 }

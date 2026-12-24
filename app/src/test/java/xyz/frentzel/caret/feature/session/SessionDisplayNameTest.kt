@@ -18,7 +18,6 @@ class SessionDisplayNameTest {
             port = 22,
             username = "user",
             credentialId = 1,
-            lastConnectedAt = null,
             createdAt = 0,
         )
 

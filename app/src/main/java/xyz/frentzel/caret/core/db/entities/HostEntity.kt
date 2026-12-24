@@ -13,7 +13,6 @@ data class HostEntity(
     val port: Int,
     val username: String,
     val credentialId: Long,
-    val lastConnectedAt: Long?,
     val createdAt: Long,
     /**
      * N hops fall out of chaining, so there is no list or join table: if the host this points at has

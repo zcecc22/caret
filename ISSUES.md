@@ -76,8 +76,9 @@ A server that took its colour from its group is now uncoloured. Older files keep
 
 ### [x] T26.1 CI builds with R8
 ### [x] T26.2 Device tests and a smoke test of the shrunk build
-CI's `device` job, `tools/device-tests.sh`. Both test APKs build here, but nothing has run: there is
-no emulator on this machine, so the first push is the first run. The device tests had not compiled
+CI's `device` job, `tools/device-tests.sh`; there is no emulator on this machine. The device tests
+passed in CI (2026-12-24). The first run was green without proof that the shrunk build signed in, so
+the script now fails unless `sshd` logged a login. The device tests had not compiled
 since `setSignatureConfirmation` was added.
 ### [x] T26.3 Full exceptions, and reports kept from failed runs
 ### [x] T26.4 Actions pinned to commits
@@ -98,12 +99,29 @@ since `setSignatureConfirmation` was added.
 Host, Session, File, Channel, Unused Keys, Key Handle, Secret and Columns × Rows capitalised; every
 word on buttons; "server" for saved entries.
 
+## Tier 28: sane defaults, less is more (the user's, 2026-12-24)
+
+### [x] T28.1 Removed: Key Enrolment, Session logs, the Recent row, the trusted Host Keys filter
+Nothing in the app runs one-shot commands any more, so `exec` is gone from `ssh/port`. The sign-in
+tests open a shell instead, `ShrunkSmokeTest` too. `hosts.last_connected_at` stays, unused.
+### [x] T28.2 Settings is Font, Font size, trusted Host Keys and About
+Removed: Fira Code, Source Code Pro, Roboto Mono, line height, Cursor style and blink, Scrollback
+lines, Wheel speed, the Clipboard and Bell switches, hiding the Key Row. Stored values are ignored.
+### [x] T28.3 A blinking bar Cursor
+Blinks only for a connected Session on screen; typing restarts it, so it is visible while it moves.
+### Needs a device
+- A Physical Keyboard with the Key Row showing.
+- The Bell, and that its old notification channel is gone from the system's settings.
+- Scrolling in tmux and vim, and the Cursor in both.
+- The rewritten smoke test runs in CI only.
+
 ## Proposed commits
 
 Not yet committed:
 - (nothing)
 
 Committed as:
+- `feat!: sane defaults, less is more: ...` (T28)
 - `feat!: a full review: ...` (T22-T27, one commit, the tiers share files)
 
 ## Open follow-ups (for the user)

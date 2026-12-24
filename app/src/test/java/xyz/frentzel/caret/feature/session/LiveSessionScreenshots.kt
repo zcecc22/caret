@@ -1,9 +1,6 @@
 package xyz.frentzel.caret.feature.session
 
 import android.app.Application
-import android.content.res.Configuration
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -26,10 +23,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.prefs.SessionLayoutPreferences
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.ConnectionSpec
-import xyz.frentzel.caret.ssh.EmptyHostDao
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
@@ -102,7 +97,7 @@ class LiveSessionScreenshots {
     private val trust = HostKeyAnswerer(gate)
     private val manager by lazy {
         val context = RuntimeEnvironment.getApplication()
-        SessionManager(context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), testBackend)
+        SessionManager(context, gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), testBackend)
     }
 
     @After
@@ -175,22 +170,6 @@ class LiveSessionScreenshots {
     }
 
     @Test
-    fun hardwareKeyboard() {
-        SessionLayoutPreferences.setHideKeyBarWithKeyboard(RuntimeEnvironment.getApplication(), true)
-        val prod = twoSessions()
-        compose.screenshot("terminal-hardware-keyboard", beforeCapture = { print(prod, "\u001b[2J\u001b[H$OUTPUT", "403") }) {
-            // A phone with a keyboard attached. Robolectric's qualifiers can't set hardKeyboardHidden.
-            val attached = Configuration(LocalConfiguration.current).apply {
-                keyboard = Configuration.KEYBOARD_QWERTY
-                hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
-            }
-            CompositionLocalProvider(LocalConfiguration provides attached) {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
-            }
-        }
-    }
-
-    @Test
     fun failed() {
         TerminalScheme.applyAsDefault()
         // A port nobody listens on: the connection is refused at once.
@@ -235,6 +214,6 @@ class LiveSessionScreenshots {
 
     private fun host(id: Long, label: String) = HostEntity(
         id = id, label = label, hostname = "127.0.0.1", port = 22, username = "alice",
-        credentialId = 1, lastConnectedAt = null, createdAt = 0,
+        credentialId = 1, createdAt = 0,
     )
 }

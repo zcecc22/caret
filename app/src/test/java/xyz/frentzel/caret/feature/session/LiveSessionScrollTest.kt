@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -22,11 +21,8 @@ import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
-import xyz.frentzel.caret.core.prefs.WheelSpeed
-import xyz.frentzel.caret.core.prefs.WheelSpeedPreferences
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.ConnectionSpec
-import xyz.frentzel.caret.ssh.EmptyHostDao
 import xyz.frentzel.caret.ssh.HostVerificationGate
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
@@ -70,7 +66,7 @@ class LiveSessionScrollTest {
     private val trust = HostKeyAnswerer(gate)
     private val context get() = RuntimeEnvironment.getApplication()
     private val manager by lazy {
-        SessionManager(context, EmptyHostDao(), gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), testBackend)
+        SessionManager(context, gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), testBackend)
     }
 
     @After
@@ -83,7 +79,7 @@ class LiveSessionScrollTest {
     private fun session(modes: String, scrolled: Boolean = false): TestShell {
         server.passwords["alice"] = "hunter2"
         val id = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"), hostId = 1))
-        val host = HostEntity(id = 1, label = "Production", hostname = "127.0.0.1", port = 22, username = "alice", credentialId = 1, lastConnectedAt = null, createdAt = 0)
+        val host = HostEntity(id = 1, label = "Production", hostname = "127.0.0.1", port = 22, username = "alice", credentialId = 1, createdAt = 0)
         compose.setContent {
             CaretTheme { SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = listOf(host), initialSessionId = id) }
         }
@@ -136,19 +132,17 @@ class LiveSessionScrollTest {
     }
 
     @Test
-    fun `with mouse tracking, wheel steps follow the Wheel speed setting`() {
-        WheelSpeedPreferences.set(context, WheelSpeed.FAST)
+    fun `with mouse tracking, a wheel step is sent per 5 rows, as tmux scrolls`() {
         val shell = session("\u001b[?1000h\u001b[?1006h")
-        drag(600f, slow = true)
-        val fast = shell.count("\u001b[<64;")
-
-        WheelSpeedPreferences.set(context, WheelSpeed.SLOW)
-        compose.waitForIdle()
-        drag(600f, slow = true)
-        val slow = shell.count("\u001b[<64;") - fast
-        assertTrue("a step per row: $fast steps", fast >= 5)
-        assertTrue("a step per 5 rows: $slow steps against $fast", slow in 1..(fast / 4))
-        WheelSpeedPreferences.set(context, WheelSpeed.SLOW)
+        val typeface = resolveTerminalTypeface(context, TerminalFontFamily.INCONSOLATA, null)
+        val metrics = context.resources
+        val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * metrics.displayMetrics.density * metrics.configuration.fontScale
+        val rowPx = TerminalRenderer(textSize.toInt(), typeface).fontLineSpacing
+        val distance = rowPx * 5 * 3.5f
+        drag(distance, slow = true)
+        val steps = shell.count("\u001b[<64;")
+        // The touch slop costs a little of the travel.
+        assertTrue("a drag of 17.5 rows sent $steps steps", steps in 2..3)
     }
 
     @Test
@@ -211,9 +205,23 @@ class LiveSessionScrollTest {
         compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertDoesNotExist()
     }
 
+    /** Whether the cursor is ever hidden while [ms] of the app's time pass. */
+    private fun blinksWithin(ms: Long): Boolean {
+        val emulator = manager.summaries.value.first().connection.emulator
+        repeat((ms / 100).toInt()) {
+            compose.mainClock.advanceTimeBy(100)
+            if (compose.runOnIdle { !emulator.shouldCursorBeVisible() }) return true
+        }
+        return false
+    }
+
     @Test
-    fun `wheel speed lists the slowest first, which matches tmux`() {
-        assertEquals(WheelSpeed.SLOW, WheelSpeedPreferences.get(context))
-        assertEquals(5, WheelSpeed.SLOW.rowsPerStep)
+    fun `the cursor blinks while connected, and stays put once the session has ended`() {
+        val shell = session("")
+        assertTrue("never blinked", blinksWithin(1_500))
+        shell.exit(0)
+        waitFor(message = "never ended") { manager.summaries.value.first().status != SessionStatus.CONNECTED }
+        compose.waitForIdle()
+        assertTrue("still blinking after the end", !blinksWithin(1_500))
     }
 }

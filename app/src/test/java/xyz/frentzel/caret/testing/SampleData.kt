@@ -43,7 +43,7 @@ internal object SampleData {
         color: Color? = null,
     ) = HostEntity(
         id = id, label = label, hostname = hostname, port = port, username = user, credentialId = 1,
-        lastConnectedAt = null, createdAt = 0, color = color?.toArgb(),
+        createdAt = 0, color = color?.toArgb(),
     )
 
     fun key(id: Long, label: String, publicKey: String) = CredentialEntity(

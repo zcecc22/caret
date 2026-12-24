@@ -7,7 +7,6 @@ import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.net.Socket
 import java.security.KeyPair
 import java.security.PublicKey
 import java.time.Duration
@@ -25,9 +24,7 @@ import org.apache.sshd.client.auth.keyboard.UserInteraction
 import org.apache.sshd.client.auth.password.UserAuthPasswordFactory
 import org.apache.sshd.client.auth.pubkey.UserAuthPublicKeyFactory
 import org.apache.sshd.client.channel.ChannelDirectTcpip
-import org.apache.sshd.client.channel.ChannelExec
 import org.apache.sshd.client.channel.ChannelShell
-import org.apache.sshd.client.channel.ClientChannelEvent
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver
 import org.apache.sshd.client.future.DefaultOpenFuture
 import org.apache.sshd.client.future.OpenFuture
@@ -62,7 +59,6 @@ import xyz.frentzel.caret.ssh.port.PtySpec
 import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
-import xyz.frentzel.caret.ssh.port.SshExec
 import xyz.frentzel.caret.ssh.port.SshHostKeyRejected
 import xyz.frentzel.caret.ssh.port.SshNegotiationFailed
 import xyz.frentzel.caret.ssh.port.SshShell
@@ -264,12 +260,6 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
         return MinaShell(channel)
     }
 
-    override fun exec(command: String): SshExec {
-        val channel = checkNotNull(session).createExecChannel(command)
-        channel.open().verify(TIMEOUT_MS)
-        return MinaExec(channel)
-    }
-
     override fun close() {
         runCatching { relay?.close() }
         runCatching { session?.close(true) }
@@ -429,17 +419,3 @@ private class MinaShell(private val channel: ChannelShell) : SshShell {
     }
 }
 
-private class MinaExec(private val channel: ChannelExec) : SshExec {
-    override val input: InputStream = EofChecked(channel.invertedOut, channel)
-    override val output: OutputStream get() = channel.invertedIn
-    override val errorInput: InputStream = EofChecked(channel.invertedErr, channel)
-
-    override fun exitStatus(timeoutMs: Long): Int? {
-        channel.waitFor(EnumSet.of(ClientChannelEvent.EXIT_STATUS, ClientChannelEvent.CLOSED), timeoutMs)
-        return channel.exitStatus
-    }
-
-    override fun close() {
-        channel.close(false)
-    }
-}

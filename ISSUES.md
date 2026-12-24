@@ -134,6 +134,8 @@ faster (was 8), over twice the distance.
 Symbols Nerd Font Mono 3.5.1 is the fallback behind every Font, a picked File too. Fira Code, Source
 Code Pro and Roboto Mono are back (T28.2 removed them). `⏴⏵⏶⏷`, in no Android font, are drawn as
 `◂▸▴▾`.
+### [x] T29.4 A calmer Agent Forwarding prompt
+"Sign with …?", who asked, and Cancel, like the sign-in prompt.
 ### Needs a device
 - Holding and dragging in tmux, the scroll speed, and a dragged arrow key.
 
@@ -143,6 +145,7 @@ Not yet committed:
 - (nothing)
 
 Committed as:
+- `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)
 - `feat(terminal): select and pinch in tmux, Nerd Font symbols, and three Fonts back` (T29)
 - `refactor(db): remove the one-time conversion` (T28.5)
 - `feat(db): convert the database once to its final layout` (T28.4)

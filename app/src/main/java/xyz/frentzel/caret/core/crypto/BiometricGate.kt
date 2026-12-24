@@ -63,7 +63,6 @@ class BiometricGate {
         title: String,
         subtitle: String? = null,
         description: String? = null,
-        negativeLabel: String = "Cancel",
     ): Unit =
         withContext(Dispatchers.Main.immediate) {
             sequencer.run(
@@ -72,7 +71,7 @@ class BiometricGate {
                     !activity.isFinishing && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
                 },
             ) {
-                prompt(activity, title = title, subtitle = subtitle, description = description, negativeLabel = negativeLabel)
+                prompt(activity, title = title, subtitle = subtitle, description = description)
             }
         }
 
@@ -81,7 +80,6 @@ class BiometricGate {
         title: String,
         subtitle: String?,
         description: String?,
-        negativeLabel: String,
     ): Unit =
         suspendCancellableCoroutine { cont ->
             val executor = activity.mainExecutor
@@ -95,8 +93,8 @@ class BiometricGate {
                     .setTitle(title)
                     .apply { if (subtitle != null) setSubtitle(subtitle) }
                     .apply { if (description != null) setDescription(description) }
-                    .setNegativeButton(negativeLabel, executor) { _, _ ->
-                        finish(BiometricAuthException(ERROR_NEGATIVE_BUTTON, negativeLabel))
+                    .setNegativeButton("Cancel", executor) { _, _ ->
+                        finish(BiometricAuthException(ERROR_NEGATIVE_BUTTON, "Cancel"))
                     }
                     .setAllowedAuthenticators(BIOMETRIC_STRONG)
                     .build()

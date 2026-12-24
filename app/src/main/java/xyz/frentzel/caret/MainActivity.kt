@@ -105,7 +105,6 @@ class MainActivity : ComponentActivity() {
                 p.title,
                 p.subtitle,
                 description = p.description,
-                negativeLabel = p.negativeLabel,
             )
             true
         } catch (e: CancellationException) {

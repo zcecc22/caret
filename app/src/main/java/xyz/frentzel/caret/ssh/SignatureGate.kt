@@ -23,7 +23,6 @@ data class SignPrompt(
     val title: String,
     val subtitle: String,
     val description: String? = null,
-    val negativeLabel: String = "Cancel",
 )
 
 /**

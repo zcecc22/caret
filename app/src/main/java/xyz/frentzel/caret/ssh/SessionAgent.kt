@@ -74,10 +74,9 @@ internal class SessionAgent(
             owner,
             "agent $host",
             SignPrompt(
-                "$host wants to use ${key.label}",
-                "Forwarded SSH agent",
-                "A program on that Host asked to sign. This could log in somewhere else or sign data such as a git commit. Approve only if you just ran ssh or git there.",
-                "Refuse",
+                "Sign with ${key.label}?",
+                "Requested by $host",
+                "Through Agent Forwarding, for ssh or git on that Host.",
             ),
         )
     }

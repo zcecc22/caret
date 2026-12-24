@@ -65,6 +65,28 @@ class CaretDatabaseSchemaTest {
         )
     }
 
+    /** The layout is final. A change here needs a new [CaretDatabase.VERSION] and a conversion, or saved files crash. */
+    @Test
+    fun columns() {
+        fun columns(table: String) = rows("SELECT name FROM pragma_table_info('$table') ORDER BY cid").map { it[0] }
+        assertEquals(
+            listOf(
+                "id", "type", "label", "keystore_alias", "secret_iv", "secret_ciphertext", "passphrase_iv",
+                "passphrase_ciphertext", "public_key_text", "certificate", "confirm_each_signature",
+                "signature_period_seconds", "created_at",
+            ),
+            columns("credentials"),
+        )
+        assertEquals(
+            listOf(
+                "id", "label", "hostname", "port", "username", "credential_id", "proxy_jump_host_id", "color",
+                "agent_forwarding", "allow_legacy_algorithms", "created_at",
+            ),
+            columns("hosts"),
+        )
+        assertEquals(listOf("host_id", "credential_id", "position"), columns("host_agent_keys"))
+    }
+
     @Test
     fun foreignKeysAndTheirDeleteRules() {
         // Column, referenced table, on delete; a bare PRAGMA through rawQuery comes back empty.

@@ -1,7 +1,6 @@
 package xyz.frentzel.caret
 
 import android.app.Application
-import android.app.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,8 +27,6 @@ class CaretApplication : Application() {
         // Every emulator copies its colours from the engine's static template at construction, and
         // the scheme never changes, so setting it once here covers every session.
         TerminalScheme.applyAsDefault()
-        // The Bell used to notify too. A channel stays in the system's settings until it is deleted.
-        getSystemService(NotificationManager::class.java).deleteNotificationChannel("bell")
 
         // Process-long, like the application itself.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

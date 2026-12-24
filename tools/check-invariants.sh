@@ -15,9 +15,7 @@ if [[ "$jitpack" -ne "$filtered" ]]; then
     exit 1
 fi
 
-# The one-time conversion, temporary, may drop the old tables once it has copied them.
 if grep -rniE 'fallbackToDestructiveMigration|deleteDatabase|DROP TABLE|PromiscuousVerifier' app/src/main \
-    | grep -vE '/core/db/OneTimeConversion\.kt:[0-9]+:.*DROP TABLE' \
     | grep -vE '^[^:]*:[0-9]+:\s*(\*|//|/\*.*\*/\s*$)'; then
     echo "banned API above: destroys the vault (database deleted or dropped) or accepts any host key" >&2
     exit 1

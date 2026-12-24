@@ -92,10 +92,10 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - The database is the platform's SQLite (`core/db/CaretDatabase`, a `SQLiteOpenHelper`), schema
   `CaretDatabase.SCHEMA` at version 2, the final layout: snake_case, rowid keys, integrity in the
   schema (foreign keys with RESTRICT / CASCADE, CHECKs, defaults), covered by
-  `CaretDatabaseSchemaTest`. A saved Key must survive every update. No conversion code stays in the
-  codebase (the user's call, 2026-12-24; the user's phone is the only install): v0.11.0 converts a
-  version 1 file once (`OneTimeConversion.kt`, the only file allowed a `DROP TABLE`), and once the
-  user confirms it on the phone, v0.12.0 removes that file, its tests and its exception.
+  `CaretDatabaseSchemaTest`. A saved Key must survive every update. If the
+  layout ever has to change, one release raises `VERSION` and converts the file, tested with the old
+  layout; once the user confirms it on the phone (the only install), the next release removes the
+  conversion. None stays in the codebase (the user's call, 2026-12-24).
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't
   put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any

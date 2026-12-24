@@ -22,8 +22,7 @@ import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
  * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and defaults. The file holds the
- * credential vault, so nothing here deletes it. A version 1 file (v0.2.0 to v0.10.2) is converted
- * once, by [convertToVersion2]; the release after v0.11.0 drops that code.
+ * credential vault, so nothing here deletes it or drops a table.
  *
  * @param name null for an in-memory database (tests).
  */
@@ -40,11 +39,8 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
         SCHEMA.forEach(db::execSQL)
     }
 
-    // Runs in the helper's own transaction: a failure leaves the file as it was.
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion == 1) { "No migration from schema $oldVersion to $newVersion" }
-        convertToVersion2(db)
-    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        throw IllegalStateException("No migration from schema $oldVersion to $newVersion")
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
         throw IllegalStateException("Schema $oldVersion is newer than this app's $newVersion")

@@ -140,15 +140,6 @@ Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases),
   `apksigner verify --print-certs caret-X.Y.Z.apk`. The certificate never changes between
   releases, and each APK ships with a `.sha256` file.
 
-### Updating from an older version
-
-Install v0.11.0 over the old version: servers and Keys stay. v0.11.0 is the only version that
-converts data from v0.2.0 to v0.10.2, so don't skip it. v0.10.0 to v0.10.2 crash at start when
-updated from v0.9.2 or earlier; v0.11.0 fixes that too. **Don't uninstall Caret or clear its data to
-get past the crash: that deletes its servers and Keys.**
-
-v0.1.0 and v0.1.1 can't be updated: uninstall those first.
-
 ## Building
 
 JDK 21 and an Android SDK with platform `android-37.2` and build-tools `37.0.0`.

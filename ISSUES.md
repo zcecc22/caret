@@ -114,17 +114,13 @@ v0.10.0 added two columns to version 1 without converting saved files, so an upd
 as soon as the server list loaded. `OneTimeConversion.kt` rebuilds a version 1 file (v0.2.0 to
 v0.10.2) in the final layout, version 2, in one transaction. Tested with each shipped layout, and on
 the emulator with a Key sealed by the Keystore.
-### [ ] T28.5 v0.12.0 drops the conversion
-- Depends: the user confirms on the phone that v0.11.0 lists the servers and signs in with the Key
-- Delete `OneTimeConversion.kt`, its call, `OneTimeConversionTest`, `OneTimeConversionDeviceTest`,
-  the exception in `tools/check-invariants.sh`, the `bell` channel removal in `CaretApplication`, and
-  the notes on old layouts in README and `CLAUDE.md`.
+### [x] T28.5 The next release drops the conversion
+v0.11.0 converted the user's phone, the only install (confirmed 2026-12-24). The conversion, its
+tests, its exception in the invariant check and the `bell` channel removal are gone.
 ### Needs a device
-- An update in place over the crashing v0.10.2.
 - A Physical Keyboard with the Key Row showing.
-- The Bell, and that its old notification channel is gone from the system's settings.
+- The Bell.
 - Scrolling in tmux and vim, and the Cursor in both.
-- The rewritten smoke test runs in CI only.
 
 ## Proposed commits
 
@@ -132,6 +128,7 @@ Not yet committed:
 - (nothing)
 
 Committed as:
+- `refactor(db): remove the one-time conversion` (T28.5)
 - `feat(db): convert the database once to its final layout` (T28.4)
 - `fix(db): open files saved before v0.10.0` (T28.4)
 - `feat!: sane defaults, less is more: ...` (T28)

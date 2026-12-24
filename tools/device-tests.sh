@@ -28,7 +28,7 @@ StrictModes no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 EOF
-/usr/sbin/sshd -D -e -f "$dir/sshd_config" &
+/usr/sbin/sshd -D -e -f "$dir/sshd_config" 2> "$dir/sshd.log" &
 sshd_pid=$!
 
 # 10.0.2.2 is this machine's loopback, seen from the emulator.
@@ -36,3 +36,9 @@ arg=-Pandroid.testInstrumentationRunnerArguments
 ./gradlew --no-daemon connectedReleaseAndroidTest -Pcaret.testShrunk -Pcaret.allowDebugSignedRelease=true \
     "$arg.class=xyz.frentzel.caret.ssh.ShrunkSmokeTest" "$arg.sshHost=10.0.2.2" "$arg.sshPort=2222" \
     "$arg.sshUser=$(id -un)" "$arg.sshKey=$(base64 -w0 "$dir/user_key")"
+
+# A skipped test passes too, so ask the server: no login means the shrunk build was never tried.
+find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE '<testsuite |<testcase |<skipped' {} + || true
+cat "$dir/sshd.log"
+grep -q 'Accepted publickey' "$dir/sshd.log" \
+    || { echo "the shrunk build never signed in to sshd" >&2; exit 1; }

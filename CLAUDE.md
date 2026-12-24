@@ -90,14 +90,12 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `android.graphics.Color.X` elsewhere (enforced by `tools/check-invariants.sh`). XML that needs a
   colour before Compose draws (window background, launcher icon) uses `res/values/colors.xml`.
 - The database is the platform's SQLite (`core/db/CaretDatabase`, a `SQLiteOpenHelper`), schema
-  `CaretDatabase.SCHEMA` at version 1: snake_case, rowid keys, integrity in the schema (foreign keys
-  with RESTRICT / SET NULL / CASCADE, CHECKs, defaults), covered by `CaretDatabaseSchemaTest`. It
-  replaced the Room schema of v0.1.0 and v0.1.1 before anyone installed them (the user's call,
-  2026-12-22), so a v0.1.x database is not supported. While Caret is 0.x, a schema change edits
-  version 1 in place, and a new column also goes into `ADDED_COLUMNS`, which `onOpen` adds to older
-  files: a saved Key must survive every update from v0.2.0 on (the user's call, 2026-12-24,
-  replacing "prereleases may break a saved database"). From 1.0, a schema change bumps `VERSION`, adds an `onUpgrade` step and a test that
-  upgrades a file from the version before.
+  `CaretDatabase.SCHEMA` at version 2, the final layout: snake_case, rowid keys, integrity in the
+  schema (foreign keys with RESTRICT / CASCADE, CHECKs, defaults), covered by
+  `CaretDatabaseSchemaTest`. A saved Key must survive every update. No conversion code stays in the
+  codebase (the user's call, 2026-12-24; the user's phone is the only install): v0.11.0 converts a
+  version 1 file once (`OneTimeConversion.kt`, the only file allowed a `DROP TABLE`), and once the
+  user confirms it on the phone, v0.12.0 removes that file, its tests and its exception.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't
   put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
@@ -164,10 +162,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once),
   `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).
 - `core/log/`: `AndroidLogProvider`, the SLF4J 2 binding sshj logs through (to `android.util.Log`).
-- `core/db/`: `CaretDatabase` (platform SQLite, schema v1: hosts, credentials; a file from before
-  2026-12-24 still has an unused `host_groups`; `hosts.last_connected_at` is unused too, kept so
-  saved databases still open) and
-  its DAOs (interface + `Sqlite*Dao`).
+- `core/db/`: `CaretDatabase` (platform SQLite: hosts, credentials) and its DAOs (interface +
+  `Sqlite*Dao`).
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `CellMetrics` (`TerminalGrid.kt`: the only

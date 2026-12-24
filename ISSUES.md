@@ -103,16 +103,22 @@ word on buttons; "server" for saved entries.
 
 ### [x] T28.1 Removed: Key Enrolment, Session logs, the Recent row, the trusted Host Keys filter
 Nothing in the app runs one-shot commands any more, so `exec` is gone from `ssh/port`. The sign-in
-tests open a shell instead, `ShrunkSmokeTest` too. `hosts.last_connected_at` stays, unused.
+tests open a shell instead, `ShrunkSmokeTest` too.
 ### [x] T28.2 Settings is Font, Font size, trusted Host Keys and About
 Removed: Fira Code, Source Code Pro, Roboto Mono, line height, Cursor style and blink, Scrollback
 lines, Wheel speed, the Clipboard and Bell switches, hiding the Key Row. Stored values are ignored.
 ### [x] T28.3 A blinking bar Cursor
 Blinks only for a connected Session on screen; typing restarts it, so it is visible while it moves.
-### [x] T28.4 Files from v0.2.0 to v0.9.2 open again
+### [x] T28.4 v0.11.0 converts the database, once
 v0.10.0 added two columns to version 1 without converting saved files, so an update in place crashed
-as soon as the server list loaded. `CaretDatabase.onOpen` adds the missing columns; tested with
-v0.9.2's schema. Replaces the earlier decision to only document it.
+as soon as the server list loaded. `OneTimeConversion.kt` rebuilds a version 1 file (v0.2.0 to
+v0.10.2) in the final layout, version 2, in one transaction. Tested with each shipped layout, and on
+the emulator with a Key sealed by the Keystore.
+### [ ] T28.5 v0.12.0 drops the conversion
+- Depends: the user confirms on the phone that v0.11.0 lists the servers and signs in with the Key
+- Delete `OneTimeConversion.kt`, its call, `OneTimeConversionTest`, `OneTimeConversionDeviceTest`,
+  the exception in `tools/check-invariants.sh`, the `bell` channel removal in `CaretApplication`, and
+  the notes on old layouts in README and `CLAUDE.md`.
 ### Needs a device
 - An update in place over the crashing v0.10.2.
 - A Physical Keyboard with the Key Row showing.
@@ -126,6 +132,7 @@ Not yet committed:
 - (nothing)
 
 Committed as:
+- `feat(db): convert the database once to its final layout` (T28.4)
 - `fix(db): open files saved before v0.10.0` (T28.4)
 - `feat!: sane defaults, less is more: ...` (T28)
 - `feat!: a full review: ...` (T22-T27, one commit, the tiers share files)

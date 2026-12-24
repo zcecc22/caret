@@ -1,10 +1,8 @@
 package xyz.frentzel.caret.core.db
 
 import android.content.Context
-import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import androidx.core.database.sqlite.transaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,16 +18,12 @@ import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 
 /**
- * The hosts and credentials database, on the platform's SQLite. [SCHEMA] is version 1.
+ * The hosts and credentials database, on the platform's SQLite, in the layout [SCHEMA].
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
- * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and
- * defaults. While Caret is 0.x, a schema change edits version 1 in place, and a new column also goes
- * into [ADDED_COLUMNS], so files saved before it still open; from 1.0, it bumps [VERSION], adds an
- * [onUpgrade] step and a test that upgrades a file from the version before. Nothing here ever drops
- * a table or deletes the file: that would destroy the credential vault. So a file made by v0.10.2 or
- * before keeps its `host_groups` table and `hosts.group_id`, from when servers had groups; nothing
- * reads or writes them.
+ * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and defaults. The file holds the
+ * credential vault, so nothing here deletes it. A version 1 file (v0.2.0 to v0.10.2) is converted
+ * once, by [convertToVersion2]; the release after v0.11.0 drops that code.
  *
  * @param name null for an in-memory database (tests).
  */
@@ -46,24 +40,11 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
         SCHEMA.forEach(db::execSQL)
     }
 
-    // v0.10.0 added columns without a new version, so a file from v0.2.0 to v0.9.2 crashed the app.
-    override fun onOpen(db: SQLiteDatabase) {
-        if (db.isReadOnly) return
-        db.transaction {
-            for ((table, column, definition) in ADDED_COLUMNS) {
-                val present =
-                    DatabaseUtils.longForQuery(
-                        this,
-                        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
-                        arrayOf(table, column),
-                    ) > 0
-                if (!present) execSQL("ALTER TABLE $table ADD COLUMN $definition")
-            }
-        }
+    // Runs in the helper's own transaction: a failure leaves the file as it was.
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        check(oldVersion == 1) { "No migration from schema $oldVersion to $newVersion" }
+        convertToVersion2(db)
     }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
-        throw IllegalStateException("No migration from schema $oldVersion to $newVersion")
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
         throw IllegalStateException("Schema $oldVersion is newer than this app's $newVersion")
@@ -101,7 +82,7 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
 
     companion object {
         const val DATABASE_NAME = "caret.db"
-        const val VERSION = 1
+        const val VERSION = 2
 
         internal const val HOSTS = "hosts"
         internal const val CREDENTIALS = "credentials"
@@ -109,18 +90,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
         private val TABLES = listOf(HOSTS, CREDENTIALS, AGENT_KEYS)
 
         private fun bool(column: String) = "$column INTEGER NOT NULL DEFAULT 0 CHECK ($column IN (0, 1))"
-
-        private val SIGNATURE_PERIOD =
-            "signature_period_seconds INTEGER NOT NULL DEFAULT 0 " +
-                "CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()}))"
-        private val ALLOW_LEGACY = bool("allow_legacy_algorithms")
-
-        /** Table, column, definition: columns [SCHEMA] gained since v0.2.0, added to older files in [onOpen]. */
-        private val ADDED_COLUMNS =
-            listOf(
-                Triple(CREDENTIALS, "signature_period_seconds", SIGNATURE_PERIOD),
-                Triple(HOSTS, "allow_legacy_algorithms", ALLOW_LEGACY),
-            )
 
         internal val SCHEMA =
             listOf(
@@ -137,7 +106,8 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     public_key_text TEXT,
                     certificate TEXT,
                     ${bool("confirm_each_signature")},
-                    $SIGNATURE_PERIOD,
+                    signature_period_seconds INTEGER NOT NULL DEFAULT 0
+                        CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()})),
                     created_at INTEGER NOT NULL
                 )
                 """,
@@ -152,8 +122,7 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     proxy_jump_host_id INTEGER REFERENCES hosts (id) ON DELETE RESTRICT,
                     color INTEGER,
                     ${bool("agent_forwarding")},
-                    $ALLOW_LEGACY,
-                    last_connected_at INTEGER,
+                    ${bool("allow_legacy_algorithms")},
                     created_at INTEGER NOT NULL
                 )
                 """,

@@ -142,11 +142,12 @@ Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases),
 
 ### Updating from an older version
 
-Install the new version over the old one: servers and Keys stay. v0.10.0 to v0.10.2 crash at start
-when updated from v0.9.2 or earlier; v0.11.0 fixes that. **Don't uninstall Caret or clear its data
-to get past the crash: that deletes its servers and Keys.**
+Install v0.11.0 over the old version: servers and Keys stay. v0.11.0 is the only version that
+converts data from v0.2.0 to v0.10.2, so don't skip it. v0.10.0 to v0.10.2 crash at start when
+updated from v0.9.2 or earlier; v0.11.0 fixes that too. **Don't uninstall Caret or clear its data to
+get past the crash: that deletes its servers and Keys.**
 
-Only v0.1.0 and v0.1.1 can't be updated: uninstall those first.
+v0.1.0 and v0.1.1 can't be updated: uninstall those first.
 
 ## Building
 

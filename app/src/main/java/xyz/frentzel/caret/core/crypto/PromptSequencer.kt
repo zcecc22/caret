@@ -10,7 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Keeps biometric prompts from stepping on each other.
  *
  * A connect with a biometric-sealed key and "confirm each signature" shows two prompts back to back:
- * the vault's "Unlock vault to connect", then SignatureGate's "Sign in with ...?". A prompt started
+ * the vault's "Unlock vault to connect", then SignatureGate's "Authentication Request". A prompt started
  * while the previous one is still dismissing, which is exactly what a fast tap on the first prompt
  * produces, can come back at once with [BiometricPrompt.BIOMETRIC_ERROR_CANCELED], and the signature
  * was refused as if the user had declined. (This was first seen with androidx.biometric's reused

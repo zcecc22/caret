@@ -73,11 +73,7 @@ internal class SessionAgent(
             approval,
             owner,
             "agent $host",
-            SignPrompt(
-                "Sign with ${key.label}?",
-                "Requested by $host",
-                "Through Agent Forwarding, for ssh or git on that Host.",
-            ),
+            SignPrompt("Signature Request", "$host requests a Signature with ${key.label}"),
         )
     }
 

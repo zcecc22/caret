@@ -181,11 +181,17 @@ that holding opens.
 - Whether the keys line up with HeliBoard's, upright and sideways; the back gesture hiding the
   keyboard and a tap bringing it back.
 
+## Tier 32: after v0.14.0 (2026-12-24)
+
+### [x] T32.1 Shorter, more formal signing prompts
+"Signature Request", then which Host requests it with which Key (the user's call); a Key with an
+approval period still says how long the approval remains valid. Signing in matches: "Authentication
+Request", then which server requests it with which Key.
+
 ## Proposed commits
 
 Not yet committed:
-- `fix: a bug sweep, and faster wheel scrolling` (T30)
-- `feat(terminal): a Key Row that matches HeliBoard's keys` (T31)
+- `fix(ui): shorter, more formal signing prompts` (T32)
 
 Committed as:
 - `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)

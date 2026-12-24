@@ -22,6 +22,7 @@ class SignatureRefused(val reason: SignRefusal) : IOException("Signature refused
 data class SignPrompt(
     val title: String,
     val subtitle: String,
+    /** Only how long an approval lasts: the title and subtitle say the rest. */
     val description: String? = null,
 )
 
@@ -37,7 +38,7 @@ data class SignApproval(
     val windowMs: Long = 0,
 )
 
-internal class SignTarget(val owner: Any, val subtitle: String)
+internal class SignTarget(val owner: Any, val name: String)
 
 /**
  * The blocking bridge, as in [KeyboardInteractiveGate], between sshj/agent IO threads that need a
@@ -125,8 +126,8 @@ class SignatureGate internal constructor(
         if (approval.windowMs <= 0) return confirm(owner, prompt)
         val key = "${approval.identity}|$scope"
         approvals[key]?.let { until -> if (clock() < until) return null else approvals.remove(key, until) }
-        val note = "Won't ask again for this Host for ${periodText(approval.windowMs)}."
-        val refusal = confirm(owner, prompt.copy(description = listOfNotNull(prompt.description, note).joinToString(" ")))
+        val note = "Approval remains valid for this Host for ${periodText(approval.windowMs)}."
+        val refusal = confirm(owner, prompt.copy(description = note))
         if (refusal == null) approvals[key] = clock() + approval.windowMs
         return refusal
     }
@@ -154,7 +155,8 @@ internal fun SshSigner.gatedBy(approval: SignApproval?, target: SignTarget): Ssh
         this
     } else {
         gatedSigner(this) {
-            approval.gate.approve(approval, target.owner, "login ${target.subtitle}", SignPrompt("Sign in with ${approval.keyLabel}?", target.subtitle))
+            val prompt = SignPrompt("Authentication Request", "${target.name} requests Authentication with ${approval.keyLabel}")
+            approval.gate.approve(approval, target.owner, "login ${target.name}", prompt)
         }
     }
 

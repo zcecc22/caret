@@ -31,7 +31,7 @@ class ApprovalResetTest {
         val serving = launch(Dispatchers.Default) { gate.serve { p -> if (p.title != "probe") asked.incrementAndGet(); true } }
         while (gate.confirm(Any(), SignPrompt("probe", "")) != null) delay(5)
         val approval = SignApproval(gate, "laptop", identity = "1/0/300", windowMs = 300_000)
-        val prompt = SignPrompt("Sign in with laptop?", "a")
+        val prompt = SignPrompt("Authentication Request", "a")
         suspend fun sign() = async(Dispatchers.IO) { gate.approve(approval, Any(), "login a", prompt) }.await()
 
         sign(); sign()

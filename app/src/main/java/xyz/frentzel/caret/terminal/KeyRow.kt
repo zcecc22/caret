@@ -297,9 +297,11 @@ private val KeyIconSize = 18.dp
 private val IconSize = 20.dp
 
 /** How far the finger must drag from a held key for each step up in repeat speed. */
-private val RepeatSpeedStep = 24.dp
-private const val MAX_REPEAT_SPEEDUP = 8f
-private const val MIN_REPEAT_INTERVAL_MS = 8L
+private val RepeatSpeedStep = 48.dp
+
+/** Three times the usual 20 a second: a long line in under two seconds, and still possible to stop on a word. */
+private const val MAX_REPEAT_SPEEDUP = 3f
+private const val MIN_REPEAT_INTERVAL_MS = 16L
 
 /**
  * The wait between repeats of a held key: the system rate ([baseMs]) while the finger is on the

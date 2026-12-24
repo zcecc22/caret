@@ -122,12 +122,28 @@ tests, its exception in the invariant check and the `bell` channel removal are g
 - The Bell.
 - Scrolling in tmux and vim, and the Cursor in both.
 
+## Tier 29: touch in tmux (the user's phone, 2026-12-24)
+
+### [x] T29.1 Holding selects text in tmux
+With mouse tracking on, the gesture code had no long press and no pinch. Both work now, and dragging
+on after a hold extends the selection, with tracking or without.
+### [x] T29.2 Faster scrolling, slower arrow keys
+A wheel step per 3 rows of travel (was 5). A held arrow key dragged away repeats at most 3 times
+faster (was 8), over twice the distance.
+### [x] T29.3 Nerd Font symbols, and the three Fonts back
+Symbols Nerd Font Mono 3.5.1 is the fallback behind every Font, a picked File too. Fira Code, Source
+Code Pro and Roboto Mono are back (T28.2 removed them). `⏴⏵⏶⏷`, in no Android font, are drawn as
+`◂▸▴▾`.
+### Needs a device
+- Holding and dragging in tmux, the scroll speed, and a dragged arrow key.
+
 ## Proposed commits
 
 Not yet committed:
 - (nothing)
 
 Committed as:
+- `feat(terminal): select and pinch in tmux, Nerd Font symbols, and three Fonts back` (T29)
 - `refactor(db): remove the one-time conversion` (T28.5)
 - `feat(db): convert the database once to its final layout` (T28.4)
 - `fix(db): open files saved before v0.10.0` (T28.4)

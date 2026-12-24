@@ -2,6 +2,8 @@ package xyz.frentzel.caret.feature.session
 
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -132,17 +135,41 @@ class LiveSessionScrollTest {
     }
 
     @Test
-    fun `with mouse tracking, a wheel step is sent per 5 rows, as tmux scrolls`() {
+    fun `with mouse tracking, a wheel step is sent per 3 rows`() {
         val shell = session("\u001b[?1000h\u001b[?1006h")
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.INCONSOLATA, null)
         val metrics = context.resources
         val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * metrics.displayMetrics.density * metrics.configuration.fontScale
         val rowPx = TerminalRenderer(textSize.toInt(), typeface).fontLineSpacing
-        val distance = rowPx * 5 * 3.5f
+        val distance = rowPx * 3 * 5.5f
         drag(distance, slow = true)
         val steps = shell.count("\u001b[<64;")
         // The touch slop costs a little of the travel.
-        assertTrue("a drag of 17.5 rows sent $steps steps", steps in 2..3)
+        assertTrue("a drag of 16.5 rows sent $steps steps", steps in 4..5)
+    }
+
+    /** tmux turns mouse tracking on, and holding a finger down used to do nothing there. */
+    @Test
+    fun `with mouse tracking, holding selects and dragging on extends, without a word to the server`() {
+        val shell = session("\u001b[?1000h\u001b[?1006h\u001b[2J\u001b[Hready one two three\r\nfour five six")
+        val sent = shell.receivedText()
+        compose.onRoot().performTouchInput {
+            val typeface = resolveTerminalTypeface(context, TerminalFontFamily.INCONSOLATA, null)
+            val config = context.resources
+            val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * config.displayMetrics.density * config.configuration.fontScale
+            val cells = TerminalRenderer(textSize.toInt(), typeface).cells
+            val inset = TerminalSideInset.toPx()
+            fun cell(column: Int, row: Int) = Offset(inset + cells.left(column) + cells.width / 2, cells.top(row) + cells.height / 2f)
+            down(cell(7, 0)) // "one"
+            advanceEventTime(700)
+            moveTo(cell(2, 1), delayMillis = 40)
+            moveTo(cell(3, 1), delayMillis = 40) // the end of "four"
+            up()
+        }
+        compose.waitForIdle()
+        // The screen, and a window for each selection handle.
+        compose.onAllNodes(isRoot()).assertCountEquals(3)
+        assertEquals("the server was told", sent, shell.receivedText())
     }
 
     @Test

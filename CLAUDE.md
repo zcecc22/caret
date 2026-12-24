@@ -66,8 +66,13 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   where a good default will do, or bring back what was removed for this: Key Enrolment, Session
   logs, the Recent row, line height, Cursor style and blink, Scrollback lines, Wheel speed, the
   Clipboard and Bell switches, hiding the Key Row. Ask the user first.
+- Terminal Fonts: Inconsolata (default), JetBrains Mono, Fira Code, Source Code Pro, Roboto Mono or a
+  File, each with Nerd Fonts' symbols (`symbols_nerd_font.ttf`) as its fallback (the user's call,
+  2026-12-24). The renderer shrinks an icon evenly to its cell; Powerline's symbols fill theirs.
 - Fixed terminal behaviour: a blinking bar Cursor (a program may change its shape), 2,000 lines of
-  Scrollback, one wheel step per 5 rows (tmux's), a Bell that vibrates at most once a second.
+  Scrollback, one wheel step per 3 rows, with mouse tracking a tap clicks and a drag is the wheel,
+  while holding always selects on the phone and pinching always zooms, a held arrow key repeats at
+  most 3 times faster when dragged, a Bell that vibrates at most once a second.
 - The terminal engine is Termux's `terminal-emulator`, a dependency built by JitPack from termux-app
   at a pinned commit (`termux` in `gradle/libs.versions.toml`; the user's call, 2026-12-22: no
   vendored copy). JitPack may serve only `com.github.termux.termux-app` (the `includeGroup` filter

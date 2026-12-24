@@ -91,9 +91,11 @@ system keyboard, which the tests can't draw.
 - No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
   starts with a session pill that opens the open sessions, search and close. Hold
   an arrow to repeat, and drag away from it to repeat faster.
-- Scrolling made for tmux: flicks carry on, wheel steps match tmux's 5 lines, and arrow keys for
-  less, man and vim on the alternate screen.
-- Good defaults instead of settings: Inconsolata (or JetBrains Mono, or your own font file), a
+- Touch made for tmux: a drag scrolls and a flick carries on, a tap clicks, a pinch zooms, and holding
+  selects text on the phone, which follows your finger from there. In less, man and vim without
+  mouse support a drag sends arrow keys.
+- Good defaults instead of settings: Inconsolata (or JetBrains Mono, Fira Code, Source Code Pro,
+  Roboto Mono or your own font file), Nerd Font icons with any of them, a
   blinking bar cursor, 2,000 lines of scrollback. Settings shows how many columns and rows each font
   size gives on your phone.
 - Programs on the server, such as tmux, can copy to the clipboard (OSC 52): only from the session

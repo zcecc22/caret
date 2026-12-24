@@ -296,12 +296,14 @@ internal fun SessionTabBody(
         )
     }
 
-    // One wheel step per WHEEL_ROWS_PER_STEP rows of finger travel: tmux moves 5 lines a step, so at a
-    // step per row the text ran five times ahead of the finger.
+    // One wheel step per WHEEL_ROWS_PER_STEP rows of finger travel. At a step per row, tmux's text ran
+    // five times ahead of the finger.
     fun sendMouseWheel(offset: Offset, dy: Float) {
         val metrics = cells ?: return
         val (notches, remainder) = dragRows(view.scrollRemainderPx + dy, metrics.height * WHEEL_ROWS_PER_STEP)
         view.scrollRemainderPx = remainder
+        // The app redraws the rows under a selection, which would then mark other text.
+        if (notches != 0) view.selection.clear()
         repeat(abs(notches)) { sendMouse(wheelButton(notches), offset, pressed = true) }
     }
 
@@ -406,10 +408,22 @@ internal fun SessionTabBody(
                                 view.selection.selectWord(emulator, metrics, view.topRow, offset)
                             }
                         },
+                        onLongPressDrag = { offset ->
+                            val emulator = view.emulator
+                            val metrics = cells
+                            if (emulator != null && metrics != null) {
+                                view.selection.extendTo(emulator, metrics, view.topRow, offset)
+                            }
+                        },
                         isMouseReportingActive = { view.emulator?.isMouseTrackingActive() ?: false },
                         onMouseClick = { offset ->
-                            sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = true)
-                            sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = false)
+                            // A tap outside a selection dismisses it, and does nothing else.
+                            if (view.selection.selection != null) {
+                                view.selection.clear()
+                            } else {
+                                sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = true)
+                                sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = false)
+                            }
                         },
                         onMouseWheel = { offset, dy -> sendMouseWheel(offset, dy) },
                     ),
@@ -517,8 +531,8 @@ internal fun SessionTabBody(
     }
 }
 
-/** tmux scrolls 5 lines a wheel step in copy mode, so its text follows the finger. */
-private const val WHEEL_ROWS_PER_STEP = 5
+/** Programs move about 3 lines a step (vim) and tmux 5: the text keeps up with the finger, or runs a little ahead. */
+private const val WHEEL_ROWS_PER_STEP = 3
 private const val SEARCH_TYPING_PAUSE_MS = 200L
 private const val SEARCH_REFRESH_MS = 300L
 private const val SCREEN_TEXT_MS = 400L

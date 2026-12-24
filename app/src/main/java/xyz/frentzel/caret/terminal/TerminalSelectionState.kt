@@ -19,8 +19,12 @@ class TerminalSelectionState {
     private var startRemainderPx = Offset.Zero
     private var endRemainderPx = Offset.Zero
 
+    /** The word a long press took: [extendTo] never lets go of it. */
+    private var anchor: TerminalSelection? = null
+
     fun clear() {
         selection = null
+        anchor = null
     }
 
     fun selectWord(
@@ -34,6 +38,19 @@ class TerminalSelectionState {
         startRemainderPx = Offset.Zero
         endRemainderPx = Offset.Zero
         selection = wordSelectionAt(emulator, col, screenRow + topRow)
+        anchor = selection
+    }
+
+    /** From the long-pressed word to the cell under the finger, in either direction. */
+    fun extendTo(emulator: TerminalEmulator, cells: CellMetrics, topRow: Int, offset: Offset) {
+        val word = anchor ?: return
+        val row = cells.row(offset.y).coerceIn(0, emulator.mRows - 1) + topRow
+        val col = validColumn(emulator, row, cells.column(offset.x).coerceIn(0, emulator.mColumns - 1))
+        selection = when {
+            row < word.startRow || (row == word.startRow && col < word.startCol) -> word.copy(startCol = col, startRow = row)
+            row > word.endRow || (row == word.endRow && col > word.endCol) -> word.copy(endCol = col, endRow = row)
+            else -> word
+        }
     }
 
     fun selectAll(emulator: TerminalEmulator) {
@@ -48,12 +65,9 @@ class TerminalSelectionState {
     }
 
     fun shiftForScroll(scrolled: Int) {
-        selection = selection?.let {
-            it.copy(
-                startRow = it.startRow - scrolled,
-                endRow = it.endRow - scrolled
-            )
-        }
+        fun TerminalSelection.shifted() = copy(startRow = startRow - scrolled, endRow = endRow - scrolled)
+        selection = selection?.shifted()
+        anchor = anchor?.shifted()
     }
 
     fun selectedText(emulator: TerminalEmulator): String? {

@@ -82,9 +82,9 @@ left out.
 
 Bundled terminal fonts (module :app)
 ----------------------------------------
-Two monospace fonts are bundled under
+Five monospace fonts are bundled under
 `app/src/main/res/font/` as selectable terminal profile fonts (a user's own `.ttf`/`.otf`,
-picked via the system file picker, is never bundled - only these two are). Both are
+picked via the system file picker, is never bundled - only these five are). All five are
 served from the Google Fonts collection as variable fonts (a single file covering the family's
 full weight range, Inconsolata's also its widths; only the default/regular instance is used here), each under the SIL Open
 Font License, Version 1.1 - a different licence from this project's own GPLv3 (see `LICENSE`),
@@ -99,6 +99,31 @@ so its full text is reproduced per font rather than merely named:
     https://github.com/JetBrains/JetBrainsMono
     Source:  https://github.com/google/fonts/blob/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf
     Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-JetBrainsMono.txt
+
+  Fira Code        -> app/src/main/res/font/fira_code.ttf
+    https://github.com/tonsky/FiraCode
+    Source:  https://github.com/google/fonts/blob/main/ofl/firacode/FiraCode%5Bwght%5D.ttf
+    Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-FiraCode.txt
+
+  Source Code Pro  -> app/src/main/res/font/source_code_pro.ttf
+    https://github.com/adobe-fonts/source-code-pro
+    Source:  https://github.com/google/fonts/blob/main/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf
+    Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-SourceCodePro.txt
+
+  Roboto Mono      -> app/src/main/res/font/roboto_mono.ttf
+    https://github.com/googlefonts/robotomono
+    Source:  https://github.com/google/fonts/blob/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf
+    Licence: SIL Open Font License 1.1 - full text in licenses/fonts/OFL-RobotoMono.txt
+
+Behind all of them, for the icons they lack:
+
+  Symbols Nerd Font Mono 3.5.1 -> app/src/main/res/font/symbols_nerd_font.ttf
+    https://github.com/ryanoasis/nerd-fonts
+    Licence: MIT License. Its icon sets keep their own: Codicons and Font Awesome CC BY 4.0;
+    Material Design Icons Apache License 2.0; Weather Icons and Pomicons SIL Open Font License
+    1.1; Font Logos Unlicense; Devicons, Octicons, Seti UI, Font Awesome Extension, Powerline
+    Extra, Powerline Symbols and IEC Power Symbols MIT. Sources and texts in
+    licenses/fonts/SymbolsNerdFont.txt
 
 
 Colour palette (module :app)

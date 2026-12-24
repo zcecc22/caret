@@ -13,6 +13,8 @@
  *    `topRow == 0`: like every terminal emulator, there is no cursor to show in scrollback.
  *  - Invoked from a Compose `Canvas` via `drawContext.canvas.nativeCanvas` instead of a
  *    View's `onDraw(Canvas)`.
+ *  - Media triangles that no font has are drawn as the plain ones.
+ *  - A Nerd Font icon wider than its cell shrinks evenly, not only in width.
  */
 package xyz.frentzel.caret.terminal
 
@@ -65,6 +67,8 @@ class TerminalRenderer(textSize: Int, typeface: Typeface) {
             }
         }
 
+    private val lacksMediaTriangles = !textPaint.hasGlyph("\u23F5")
+
     /** [topRow] is the external buffer row (`<= 0`; 0 is the live screen) at the viewport's top. */
     fun render(emulator: TerminalEmulator, canvas: Canvas, topRow: Int = 0) {
         val reverseVideo = emulator.isReverseVideo
@@ -90,8 +94,8 @@ class TerminalRenderer(textSize: Int, typeface: Typeface) {
 
             val lineObject =
                 screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row + top))
-            val line = lineObject.mText
             val charsUsedInLine = lineObject.spaceUsed
+            val line = if (lacksMediaTriangles) withTriangles(lineObject.mText, charsUsedInLine) else lineObject.mText
 
             var lastRunStyle = 0L
             var lastRunInsideCursor = false
@@ -293,6 +297,12 @@ class TerminalRenderer(textSize: Int, typeface: Typeface) {
             textPaint.isStrikeThruText = strikeThrough
             textPaint.color = foreColor
 
+            if (savedMatrix && isIcon(Character.codePointAt(text, startCharIndex))) {
+                // Already narrowed to its cell: the same again in height keeps its proportions.
+                val middle = y - fontLineSpacingAndAscent - ICON_MIDDLE_EM * textPaint.textSize
+                canvas.scale(1f, (runWidthColumns / mes).coerceAtMost(1f), 0f, middle)
+            }
+
             // The text alignment is the default Paint.Align.LEFT.
             canvas.drawTextRun(
                 text,
@@ -310,6 +320,27 @@ class TerminalRenderer(textSize: Int, typeface: Typeface) {
         if (savedMatrix) canvas.restore()
     }
 }
+
+/** ⏴⏵⏶⏷, which Claude Code and others print and no Android font has, as ◂▸▴▾. The buffer itself is left alone. */
+internal fun withTriangles(line: CharArray, used: Int): CharArray {
+    if ((0 until used).none { line[it] in '\u23F4'..'\u23F7' }) return line
+    return CharArray(line.size) { i ->
+        when (line[i]) {
+            '\u23F4' -> '\u25C2'
+            '\u23F5' -> '\u25B8'
+            '\u23F6' -> '\u25B4'
+            '\u23F7' -> '\u25BE'
+            else -> line[i]
+        }
+    }
+}
+
+/** Where a Nerd Font icon's middle sits above the baseline: its box runs from 0.2 em below to 0.8 above. */
+private const val ICON_MIDDLE_EM = 0.3f
+
+/** The private use areas, where Nerd Fonts keep icons, less Powerline's symbols, which fill their cell. */
+internal fun isIcon(codePoint: Int): Boolean =
+    codePoint in 0xE000..0xE09F || codePoint in 0xE0D8..0xF8FF || codePoint in 0xF0000..0xFFFFD
 
 /** Whether a cell's style marks a tile of an image rather than text: see [TerminalRenderer]. */
 internal fun isImageCell(style: Long): Boolean = TextStyle.isTerminalBitmap(style)

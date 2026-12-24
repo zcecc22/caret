@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,13 +92,17 @@ internal fun TerminalProfileFields(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TerminalProfilePreview(profile = profile)
         val currentFamily = TerminalFontFamily.fromStored(profile.fontFamily)
+        val menuFonts = remember { mutableMapOf<TerminalFontFamily, FontFamily>() }
         SettingsPicker(
             title = "Font family",
             options = TerminalFontFamily.entries,
             selected = currentFamily,
             labelOf = { it.displayName },
             // Each name in its own Font, so the choice is made by seeing it.
-            fontOf = { family -> family.fontRes?.let { FontFamily(Font(it)) } },
+            fontOf = { family ->
+                if (family.fontRes == null) null
+                else menuFonts.getOrPut(family) { FontFamily(resolveTerminalTypeface(context, family, null)) }
+            },
             onSelect = { family ->
                 if (family == TerminalFontFamily.CUSTOM) {
                     pickCustomFont.launch(arrayOf("*/*"))

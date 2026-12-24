@@ -29,6 +29,7 @@ class TerminalGesturesTouchTest {
     private var dragged = 0f
     private var wheeled = 0f
     private var starts = 0
+    private val events = mutableListOf<String>()
     private var mouse = false
 
     private fun show() = compose.setContent {
@@ -36,8 +37,10 @@ class TerminalGesturesTouchTest {
             Modifier.fillMaxSize().testTag("t").terminalGestures(
                 onDrag = { dragged += it },
                 onScrollStart = { starts++ },
-                onPinch = {}, onTap = {}, onLongPress = {},
+                onPinch = { events += "pinch" }, onTap = { events += "tap" },
+                onLongPress = { events += "hold" }, onLongPressDrag = { events += "extend" },
                 isMouseReportingActive = { mouse },
+                onMouseClick = { events += "click" },
                 onMouseWheel = { _, dy -> wheeled += dy },
             ),
         )
@@ -77,6 +80,44 @@ class TerminalGesturesTouchTest {
         swipe(300f, steps = 6, stepMillis = 8, holdAtEnd = false)
         compose.waitForIdle()
         assertTrue("wheel travel $wheeled", wheeled > 600f)
+    }
+
+    private fun touch(block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit): List<String> {
+        events.clear()
+        compose.onNodeWithTag("t").performTouchInput(block)
+        compose.waitForIdle()
+        return events.distinct()
+    }
+
+    @Test
+    fun `holding selects and moving on extends, with mouse tracking or without`() {
+        show()
+        for (tracking in listOf(false, true)) {
+            mouse = tracking
+            assertEquals(listOf("hold"), touch { down(center); advanceEventTime(700); up() })
+            assertEquals(
+                listOf("hold", "extend"),
+                touch { down(center); advanceEventTime(700); repeat(4) { moveBy(Offset(0f, 20f)) }; up() },
+            )
+        }
+        assertEquals("a hold must not scroll", 0f, dragged + wheeled, 0f)
+    }
+
+    @Test
+    fun `a tap is a click only with mouse tracking, and a pinch always zooms`() {
+        show()
+        for (tracking in listOf(false, true)) {
+            mouse = tracking
+            assertEquals(listOf(if (tracking) "click" else "tap"), touch { down(center); advanceEventTime(50); up() })
+            assertEquals(
+                listOf("pinch"),
+                touch {
+                    down(0, center); down(1, center + Offset(100f, 0f))
+                    repeat(3) { moveBy(1, Offset(30f, 0f)) }
+                    up(1); up(0)
+                },
+            )
+        }
     }
 
     @Test

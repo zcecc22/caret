@@ -12,12 +12,12 @@ class TerminalProfilePreferencesTest {
     @get:Rule
     val dir = TemporaryFolder()
 
-    /** Before v0.11.0 there were more settings and three more Fonts: what they stored is ignored. */
+    /** Before v0.11.0 there were more settings: what they stored is ignored, and so is an unknown Font. */
     @Test
     fun `settings from before they were removed are ignored`() {
         val context = FakeContext(dir.root)
         sharedPrefs(context).edit {
-            putString("terminal_font_family", "FIRA_CODE")
+            putString("terminal_font_family", "A_REMOVED_FONT")
             putFloat("terminal_font_size_sp", 18f)
             putFloat("terminal_line_height", 1.5f)
             putString("terminal_cursor_style", "UNDERLINE")

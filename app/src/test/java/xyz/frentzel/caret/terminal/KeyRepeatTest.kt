@@ -17,9 +17,10 @@ class KeyRepeatTest {
     }
 
     @Test
-    fun `the speed-up is capped and never faster than 8 ms`() {
-        assertEquals(8L, repeatIntervalMs(dragPx = 10_000f, stepPx = 60f, baseMs = 50L))
-        assertEquals(8L, repeatIntervalMs(dragPx = 10_000f, stepPx = 60f, baseMs = 20L))
+    fun `the speed-up stops at three times, and never goes under 16 ms`() {
+        assertEquals(16L, repeatIntervalMs(dragPx = 10_000f, stepPx = 60f, baseMs = 50L))
+        assertEquals(33L, repeatIntervalMs(dragPx = 10_000f, stepPx = 60f, baseMs = 100L))
+        assertEquals(16L, repeatIntervalMs(dragPx = 10_000f, stepPx = 60f, baseMs = 20L))
     }
 
     @Test

@@ -4,10 +4,11 @@ import android.content.ClipData
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,11 +45,11 @@ import kotlinx.coroutines.launch
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.terminal.KeyCap
 import xyz.frentzel.caret.ui.design.AgentMarker
 import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.GroupedSection
 import xyz.frentzel.caret.ui.design.HostBadge
-import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.ui.design.PillShape
 import xyz.frentzel.caret.ui.design.StatusColors
 import xyz.frentzel.caret.ui.design.StatusSquare
@@ -55,7 +57,7 @@ import xyz.frentzel.caret.ui.design.initials
 import xyz.frentzel.caret.ui.design.rememberUptimeText
 import xyz.frentzel.caret.ui.design.statusWord
 
-/** One open session as the pill and the sheet show it. Not SessionSummary: that owns a connection. */
+/** One open session as the session key and the sheet show it. Not SessionSummary: that owns a connection. */
 data class SessionItem(
     val id: Long,
     val name: String,
@@ -68,43 +70,34 @@ data class SessionItem(
 )
 
 /**
- * The terminal's only session control, at the left end of the key row (or floating, with a hardware
- * keyboard): the selected session's status and initials, and how many are open. Tapping it opens
- * [SessionSheet]. It replaced a top bar of tabs that cost three terminal lines.
+ * The terminal's only session control, the first key of the key row: the selected session's initials
+ * as its letter, and its status in the corner where a keyboard prints a key's second character.
+ * Tapping it opens [SessionSheet]. It replaced a top bar of tabs that cost three terminal lines.
  */
 @Composable
-fun SessionPill(current: SessionItem, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SessionKey(current: SessionItem, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val word = statusWord(current.status)
-    Surface(
-        onClick = onClick,
-        modifier = modifier.semantics(mergeDescendants = true) {
-            contentDescription = buildString {
-                append(current.name).append(", ").append(word.lowercase())
-                if (count > 1) append(", ").append(count).append(" Sessions")
-            }
-            role = Role.Button
-            onClick(label = "open Sessions") { onClick(); true }
-        },
-        shape = PillShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    val interactionSource = remember { MutableInteractionSource() }
+    KeyCap(
+        interactionSource = interactionSource,
+        modifier = modifier
+            .clickable(interactionSource, indication = null, onClickLabel = "open Sessions", role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = buildString {
+                    append(current.name).append(", ").append(word.lowercase())
+                    if (count > 1) append(", ").append(count).append(" Sessions")
+                }
+            },
     ) {
-        Row(
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StatusSquare(current.status)
-            Text(
-                initials(current.name),
-                style = MaterialTheme.typography.labelLarge,
-                color = current.accent ?: MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-            if (count > 1) {
-                MachineText(count.toString(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
-            }
-        }
+        Text(
+            initials(current.name),
+            style = MaterialTheme.typography.titleMedium,
+            color = current.accent ?: MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        StatusSquare(current.status, Modifier.align(Alignment.TopEnd).padding(5.dp))
     }
 }
 

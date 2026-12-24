@@ -1,7 +1,10 @@
 package xyz.frentzel.caret.feature.session
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isRoot
@@ -82,13 +85,26 @@ class LiveSessionScrollTest {
         trust.close()
     }
 
+    private var keyboardShown = 0
+    private val keyboard = object : SoftwareKeyboardController {
+        override fun show() {
+            keyboardShown++
+        }
+
+        override fun hide() = Unit
+    }
+
     /** One connected session on screen whose shell has switched to [modes] (escape sequences). */
     private fun session(modes: String, scrolled: Boolean = false): TestShell {
         server.passwords["alice"] = "hunter2"
         val id = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"), hostId = 1))
         val host = HostEntity(id = 1, label = "Production", hostname = "127.0.0.1", port = 22, username = "alice", credentialId = 1, createdAt = 0)
         compose.setContent {
-            CaretTheme { SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = listOf(host), initialSessionId = id) }
+            CaretTheme {
+                CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+                    SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = listOf(host), initialSessionId = id)
+                }
+            }
         }
         waitFor(message = "never connected") { manager.summaries.value.first { it.id == id }.status == SessionStatus.CONNECTED }
         val shell = server.awaitShell(0)
@@ -287,6 +303,30 @@ class LiveSessionScrollTest {
         compose.onNodeWithContentDescription("Scrolled back $lines lines", substring = true).assertExists()
         screen().performTouchInput { down(center); advanceEventTime(700); up() }
         compose.waitForIdle()
+    }
+
+    private fun tap(column: Int, row: Int): Int {
+        val before = keyboardShown
+        screen().performTouchInput { down(cell(column, row)); advanceEventTime(30); up() }
+        compose.waitForIdle()
+        return keyboardShown - before
+    }
+
+    /** There is no keyboard button: a tap is the way back once the keyboard is dismissed. */
+    @Test
+    fun `a tap brings the keyboard back, but not one on a link or one that ends a selection`() {
+        session("\u001b[2J\u001b[Hready one two\r\nhttps://example.com/")
+        assertEquals(1, tap(7, 5))
+        hold(7, 0)
+        assertEquals("dismissing a selection", 0, tap(7, 5))
+        assertEquals("a link", 0, tap(10, 1))
+    }
+
+    @Test
+    fun `with mouse tracking a tap clicks and brings the keyboard back`() {
+        val shell = session("\u001b[?1000h\u001b[?1006h")
+        assertEquals(1, tap(7, 5))
+        assertEquals(1, shell.count("\u001b[<0;8;6M"))
     }
 
     @Test

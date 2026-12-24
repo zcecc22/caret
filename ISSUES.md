@@ -168,10 +168,24 @@ Found by reading the whole app; each has a test that failed before its fix.
 - The scroll speed in tmux; whether the selection handles still jitter; dragging in `less` after
   Wi-Fi to cellular.
 
+## Tier 31: a Key Row that matches HeliBoard (2026-12-24)
+
+### [x] T31.1 Ten keys above Q to P
+HeliBoard v4.2's rounded theme at its defaults, from its own formulas (`KeyRowMetrics`): about 37 by
+52dp on a 412dp phone. The session pill is a regular key, its status a small square in the corner.
+Tablets lay letters out differently and don't line up.
+### [x] T31.2 No Paste key and no keyboard button
+A tap on the terminal brings a dismissed keyboard back, with mouse tracking too; Paste is in the menu
+that holding opens.
+### Needs a device
+- Whether the keys line up with HeliBoard's, upright and sideways; the back gesture hiding the
+  keyboard and a tap bringing it back.
+
 ## Proposed commits
 
 Not yet committed:
 - `fix: a bug sweep, and faster wheel scrolling` (T30)
+- `feat(terminal): a Key Row that matches HeliBoard's keys` (T31)
 
 Committed as:
 - `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)

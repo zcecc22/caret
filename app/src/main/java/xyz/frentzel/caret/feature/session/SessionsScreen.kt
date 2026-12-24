@@ -119,8 +119,8 @@ fun SessionsScreen(
         }
         val currentItem = items.first { it.id == selectedId }
         var sheetOpen by rememberSaveable { mutableStateOf(false) }
-        val pill: @Composable () -> Unit = {
-            SessionPill(current = currentItem, count = items.size, onClick = { sheetOpen = true })
+        val sessionKey: @Composable () -> Unit = {
+            SessionKey(current = currentItem, count = items.size, onClick = { sheetOpen = true })
         }
         if (sheetOpen) {
             SessionSheet(
@@ -142,7 +142,7 @@ fun SessionsScreen(
                     sessionId = selectedId,
                     sessionManager = sessionManager,
                     view = terminalView,
-                    pill = pill,
+                    sessionKey = sessionKey,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -152,7 +152,7 @@ fun SessionsScreen(
                     trace = current.trace,
                     onRetry = { sessionManager.reconnectNow(current.id) },
                     onClose = { sessionManager.closeSession(current.id) },
-                    // Above the key row, so the pill and keyboard stay reachable.
+                    // Above the key row, so the session key stays reachable.
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
             }

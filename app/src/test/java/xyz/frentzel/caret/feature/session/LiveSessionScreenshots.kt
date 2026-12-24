@@ -184,13 +184,13 @@ class LiveSessionScreenshots {
         }
     }
 
-    /** Opens the session sheet from the pill in the key row. */
+    /** Opens the session sheet from the first key of the key row. */
     private fun openSheet() {
         compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()
         compose.waitForIdle()
     }
 
-    /** Opens scrollback search the way a user does: pill, then Search. */
+    /** Opens scrollback search the way a user does: session key, then Search. */
     private fun openSearch() {
         openSheet()
         compose.onNodeWithText("Search").performClick()

@@ -47,7 +47,7 @@ class SessionSheetTest {
         started = true
         compose.setContent {
             CaretTheme {
-                SessionPill(current = sessions[0], count = sessions.size, onClick = { open = true })
+                SessionKey(current = sessions[0], count = sessions.size, onClick = { open = true })
                 if (open) {
                     SessionSheet(
                         sessions = sessions, selectedId = 1,
@@ -61,7 +61,7 @@ class SessionSheetTest {
     }
 
     @Test
-    fun `the pill says which session, its state and how many are open`() {
+    fun `the session key says which session, its state and how many are open`() {
         sheet()
         compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()
     }

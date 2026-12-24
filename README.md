@@ -25,7 +25,7 @@ included. Caret is developed with the help of an AI coding assistant.
 ## Screenshots
 
 <p>
-  <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, edge to edge, with the session pill and key row below">
+  <img src="docs/screenshots/terminal-session.png" width="200" alt="A live SSH session: the terminal in Selenized colours, edge to edge, with the key row below">
   <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: open sessions with a live preview of each screen, and servers as tiles">
   <img src="docs/screenshots/host-editor.png" width="200" alt="The server editor for a new server">
   <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
@@ -43,7 +43,7 @@ system keyboard, which the tests can't draw.
 <table>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-host-menu.png" width="240" alt="A server’s menu (long-press)"><br><sub>A server’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-session-menu.png" width="240" alt="An open Session’s menu (long-press)"><br><sub>An open Session’s menu (long-press)</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-host.png" width="240" alt="Deleting a server"><br><sub>Deleting a server</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live Session"><br><sub>A live Session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the pill in the key row"><br><sub>Sessions, from the pill in the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live Session"><br><sub>A live Session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the first key of the key row"><br><sub>Sessions, from the first key of the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td></tr>
@@ -88,9 +88,10 @@ system keyboard, which the tests can't draw.
   survives drops, run tmux or screen, by hand or from your shell profile.
 - One home screen: open sessions as live previews, and servers as tiles, always
   alphabetical. Keys and Settings (one page) are a tap away; there is no tab bar.
-- No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
-  starts with a session pill that opens the open sessions, search and close. Hold
-  an arrow to repeat, and drag away from it to repeat faster.
+- No top bar in the terminal: a single key row (`⎋ ⇥ ⇤ ^ ⌥` and arrows), each key above a letter
+  of a HeliBoard keyboard and the same size. Its first key opens the open sessions, search and close.
+  A tap brings the keyboard back; hold the terminal to paste. Hold an arrow to repeat, and drag
+  away from it to repeat faster.
 - Touch made for tmux: a drag scrolls and a flick carries on, a tap clicks, a pinch zooms, and holding
   selects text on the phone, which follows your finger from there. In less, man and vim without
   mouse support a drag sends arrow keys.

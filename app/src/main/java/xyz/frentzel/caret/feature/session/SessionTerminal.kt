@@ -5,13 +5,10 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -91,17 +88,15 @@ import xyz.frentzel.caret.ui.design.MachineText
  * One session's terminal and key row. Reads live state from [sessionManager], and keeps what the user
  * did to the view in [view], which outlives this composable.
  */
-// WindowInsets.isImeVisible is @ExperimentalLayoutApi - the key bar's keyboard button needs to know
-// whether the IME is up to decide between showing and hiding it, and there is no stable equivalent.
 // FlowPreview: sample and debounce.
-@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 @Composable
 internal fun SessionTabBody(
     sessionId: Long,
     sessionManager: SessionManager,
     view: TerminalViewState,
     modifier: Modifier = Modifier,
-    pill: @Composable () -> Unit = {},
+    sessionKey: @Composable () -> Unit = {},
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     val summary = summaries.firstOrNull { it.id == sessionId } ?: return
@@ -110,13 +105,15 @@ internal fun SessionTabBody(
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
 
-    // The keyboard button's two halves live here, not in KeyRow, because this is what owns the
-    // focus: TerminalInputCapture's shim is the only focusable thing on the screen, and an IME with
-    // nothing focused has nowhere to send what it types. Showing the keyboard is focus then show,
-    // in that order - requestFocus() on an already-focused field is a no-op, which is why the
-    // button cannot be that call alone.
     val keyboardController = LocalSoftwareKeyboardController.current
-    val imeVisible = WindowInsets.isImeVisible
+
+    // A tap on the terminal is the way back to a dismissed keyboard. Focus then show, in that order:
+    // TerminalInputCapture's shim stays focused for the whole session, so requestFocus() alone does
+    // nothing once the keyboard has been dismissed, and an IME with nothing focused has nowhere to type.
+    fun showKeyboard() {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
 
     // The Font touches only this composable's renderer, so it applies live with no reconnect.
     val profile by rememberPrefState { TerminalProfilePreferences.get(it) }
@@ -346,7 +343,7 @@ internal fun SessionTabBody(
         if (link != null) {
             detectedLink = link
         } else {
-            focusRequester.requestFocus()
+            showKeyboard()
         }
     }
 
@@ -360,15 +357,6 @@ internal fun SessionTabBody(
         val uri = link.openableUri()?.toUri() ?: return
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-        }
-    }
-
-    val toggleKeyboard: () -> Unit = {
-        if (imeVisible) {
-            keyboardController?.hide()
-        } else {
-            focusRequester.requestFocus()
-            keyboardController?.show()
         }
     }
 
@@ -437,6 +425,7 @@ internal fun SessionTabBody(
                             } else {
                                 sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = true)
                                 sendMouse(TerminalEmulator.MOUSE_LEFT_BUTTON, offset, pressed = false)
+                                showKeyboard()
                             }
                         },
                         onMouseWheel = { offset, dy -> sendMouseWheel(offset, dy) },
@@ -516,11 +505,8 @@ internal fun SessionTabBody(
             onCtrlToggle = { view.ctrlLatched = !view.ctrlLatched },
             onAltToggle = { view.altLatched = !view.altLatched },
             onSpecialKey = { keyCode, extraModifiers -> sendSpecialKey(keyCode, extraModifiers) },
-            onPaste = { paste() },
-            keyboardVisible = imeVisible,
-            onKeyboardToggle = toggleKeyboard,
             modifier = Modifier.imePadding(),
-            leading = pill,
+            sessionKey = sessionKey,
             // Connecting, failed or ended: nothing would receive the keys.
             keysEnabled = summary.status == SessionStatus.CONNECTED,
         )

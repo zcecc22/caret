@@ -52,7 +52,7 @@ import androidx.core.net.toUri
 import kotlin.math.roundToInt
 import xyz.frentzel.caret.terminal.CURSOR_BLINK_MS
 import xyz.frentzel.caret.terminal.FONT_SIZE_SP_RANGE
-import xyz.frentzel.caret.terminal.KeyRowHeight
+import xyz.frentzel.caret.terminal.KeyRowMetrics
 import xyz.frentzel.caret.terminal.TerminalFontFamily
 import xyz.frentzel.caret.terminal.TerminalGrid
 import xyz.frentzel.caret.terminal.TerminalProfile
@@ -250,7 +250,8 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     val window = LocalWindowInfo.current.containerSize
     val statusBar = WindowInsets.statusBars.getTop(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
-    val keyRow = with(density) { KeyRowHeight.roundToPx() }
+    fun keyRow(width: Int, height: Int) =
+        with(density) { KeyRowMetrics.of(width.toDp(), height.toDp()).rowHeight.roundToPx() }
     val sides = with(density) { (TerminalSideInset * 2).roundToPx() }
     val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, density) {
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.fromStored(profile.fontFamily), profile.customFontUri)
@@ -259,8 +260,8 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     if (window.width == 0 || window.height == 0) return
     val short = minOf(window.width, window.height)
     val long = maxOf(window.width, window.height)
-    val upright = renderer.cells.grid(short - sides, long - statusBar - navigationBar - keyRow)
-    val sideways = renderer.cells.grid(long - sides, short - statusBar - keyRow)
+    val upright = renderer.cells.grid(short - sides, long - statusBar - navigationBar - keyRow(short, long))
+    val sideways = renderer.cells.grid(long - sides, short - statusBar - keyRow(long, short))
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = "On this phone: ${upright.columns} columns by ${upright.rows} rows upright, " +

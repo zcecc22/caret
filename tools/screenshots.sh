@@ -18,7 +18,7 @@ home-host-menu|A server’s menu (long-press)
 home-session-menu|An open Session’s menu (long-press)
 dialog-delete-host|Deleting a server
 terminal-session|A live Session
-terminal-session-sheet|Sessions, from the pill in the key row
+terminal-session-sheet|Sessions, from the first key of the key row
 terminal-search|Scrollback search
 terminal-scrolled-back|Scrolled back
 terminal-failed|A connection that failed

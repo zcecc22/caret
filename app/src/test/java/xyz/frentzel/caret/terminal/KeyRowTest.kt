@@ -10,13 +10,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import xyz.frentzel.caret.feature.session.SessionItem
-import xyz.frentzel.caret.feature.session.SessionPill
+import xyz.frentzel.caret.feature.session.SessionKey
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.ui.design.CaretTheme
@@ -47,10 +47,8 @@ class KeyRowTest {
                 keysEnabled = keysEnabled,
                 ctrlLatched = false, altLatched = false,
                 onCtrlToggle = { pressed += "ctrl" }, onAltToggle = { pressed += "alt" },
-                onSpecialKey = { code, mods -> pressed += "$code/$mods" }, onPaste = { pressed += "paste" },
-                keyboardVisible = false, onKeyboardToggle = {},
-                // The real pill, with two sessions open: the widest it gets for a two-letter name.
-                leading = { SessionPill(SessionItem(1, "Production", SessionStatus.CONNECTED), count = 2, onClick = {}) },
+                onSpecialKey = { code, mods -> pressed += "$code/$mods" },
+                sessionKey = { SessionKey(SessionItem(1, "Production", SessionStatus.CONNECTED), count = 2, onClick = {}) },
             )
         }
     }
@@ -73,17 +71,40 @@ class KeyRowTest {
         assertEquals(1, pressed.size)
     }
 
-    @Test
-    fun everyKeyFitsAPhoneWithoutScrolling() {
+    /** Ten columns, each centred over a letter of the keyboard's top row. */
+    private fun assertTenColumns(window: Dp, rowHeight: Float) {
         row()
-        // Every cap ends before the keyboard button starts: past that, the strip scrolls and the
-        // last cap is clipped flat against the divider.
-        val toggleLeft = compose.onNodeWithContentDescription("Show the keyboard").getBoundsInRoot().left
-        RowKey.entries.forEach { key ->
-            val node = compose.onNodeWithContentDescription(key.description).assertIsDisplayed()
-            // Unclipped: a clipped cap's bounds stop at the strip's edge, which hid this.
-            assertTrue("${key.name} is cut off", node.getUnclippedBoundsInRoot().right <= toggleLeft)
+        val names = listOf("Production, live, 2 Sessions") + RowKey.entries.map { it.description }
+        assertEquals(10, names.size)
+        names.forEachIndexed { column, name ->
+            val bounds = compose.onNodeWithContentDescription(name).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("$name is off its letter", (window * (column + 0.5f) / 10).value, ((bounds.left + bounds.right) / 2).value, 1f)
+            assertEquals("$name's width", window.value / 10, (bounds.right - bounds.left).value, 1f)
+            assertEquals("$name's height", rowHeight, (bounds.bottom - bounds.top).value, 1f)
         }
+    }
+
+    @Test
+    fun theKeysSitAboveTheLetters() = assertTenColumns(412.dp, rowHeight = 61.4f)
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun theKeysSitAboveTheLettersOnANarrowPhone() = assertTenColumns(360.dp, rowHeight = 53.7f)
+
+    @Test
+    @Config(qualifiers = "w915dp-h412dp-land-xxhdpi")
+    fun theKeysSitAboveTheLettersSideways() = assertTenColumns(915.dp, rowHeight = 47.3f)
+
+    /** Worked out by hand from HeliBoard v4.2's `config.xml` and `KeyboardParams`. */
+    @Test
+    fun theSizesAreHeliBoards() {
+        val upright = KeyRowMetrics.of(412.dp, 915.dp)
+        assertEquals(52.4f, upright.keyHeight.value, 0.2f)
+        assertEquals(4.5f, upright.horizontalGap.value, 0.1f)
+        assertEquals(9.0f, upright.verticalGap.value, 0.1f)
+        val sideways = KeyRowMetrics.of(915.dp, 412.dp)
+        assertEquals(38.3f, sideways.keyHeight.value, 0.2f)
+        assertEquals(8.4f, sideways.horizontalGap.value, 0.1f)
     }
 
     @Test
@@ -130,7 +151,6 @@ class KeyRowTest {
                 is RowKeyAction.Special -> "${a.keyCode}/${a.extraModifiers}"
                 RowKeyAction.CtrlLatch -> "ctrl"
                 RowKeyAction.AltLatch -> "alt"
-                RowKeyAction.Paste -> "paste"
             }
         }
         assertEquals(expected, pressed)
@@ -151,8 +171,7 @@ class KeyRowTest {
                     KeyRow(
                         ctrlLatched = ctrl, altLatched = false,
                         onCtrlToggle = { ctrl = !ctrl }, onAltToggle = {},
-                        onSpecialKey = { _, _ -> }, onPaste = {},
-                        keyboardVisible = false, onKeyboardToggle = {},
+                        onSpecialKey = { _, _ -> },
                     )
                 }
             }

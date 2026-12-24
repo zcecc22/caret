@@ -19,10 +19,8 @@ contributors, cut down to an SSH client and rebuilt around it: no scripts, widge
 SFTP, no port forwarding, no themes. One palette, one key row, one terminal profile, and security
 keys, certificates and agent forwarding done properly.
 
-> [!NOTE]
-> Caret is at version 0.x and its releases are prereleases. It is developed with the help of an AI
-> coding assistant and checked by the build, lint and a suite of end-to-end tests against real SSH
-> servers, but parts of it have not yet been tried on a phone (listed below).
+Every change is checked by the build, lint and end-to-end tests against real SSH servers, OpenSSH
+included. Caret is developed with the help of an AI coding assistant.
 
 ## Screenshots
 
@@ -68,7 +66,8 @@ system keyboard, which the tests can't draw.
   included.
 - FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
-  PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent too, a touch per signature.
+  PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent
+  too, a touch per signature.
 - Credentials encrypted with the Android Keystore, with optional biometric unlock, and optional
   biometric confirmation of a key's signatures: every time, or once per host for a period you
   pick (1 minute to 1 hour), which also ends when the screen turns off.
@@ -86,8 +85,8 @@ system keyboard, which the tests can't draw.
   or the host key changes. A connection that silently died (a NAT timeout, Wi-Fi to cellular) is
   noticed within a minute by keepalives that expect an answer, and at once when the phone's
   network changes. A failed connection shows which step failed: reaching the server, the secure
-  channel, the host key, signing in, or the shell. Caret opens a plain login shell: for a session that survives drops, run
-  tmux or screen yourself, from your shell profile or `RemoteCommand` in `~/.ssh/config`.
+  channel, the host key, signing in, or the shell. Caret opens a plain login shell: for a session that
+  survives drops, run tmux or screen, by hand or from your shell profile.
 - One home screen: open sessions as live previews, and servers as tiles, always
   alphabetical. Keys and Settings (one page) are a tap away; there is no tab bar.
 - No top bar in the terminal: a single key row of icons (`⎋ ⇥ ⇤ ^ ⌥`, paste, arrows and a keyboard toggle)
@@ -102,9 +101,9 @@ system keyboard, which the tests can't draw.
 - 256-colour and truecolour output, wide characters, alternate screen.
 - No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
 
-Keyboard-interactive auth passes the tests against the in-JVM server but has not yet been tried
-against OpenSSH with PAM on a phone. Security keys pass the tests against both servers with a
-software authenticator standing in for the key, but have not yet been tried with a real YubiKey.
+Two things are covered by the tests but still to be confirmed on real hardware: security keys (the
+tests use a software authenticator, not a YubiKey) and keyboard-interactive login against OpenSSH
+with PAM.
 
 ### Security keys
 
@@ -117,9 +116,9 @@ ssh-keygen -t ed25519-sk -O resident -O verify-required      # stored on the key
 
 Then get it into Caret, either way:
 
-- **Import the key file**: Keys → Add → Import a key, and pick `id_ed25519_sk`. The file holds only
+- **Import the key file**: Keys → Add → Import a Key, and pick `id_ed25519_sk`. The file holds only
   the key handle; the private key stays on the YubiKey.
-- **Load it from the YubiKey** (resident keys only): Keys → Add → Load from security key, enter the
+- **Load it from the YubiKey** (resident keys only): Keys → Add → Load from Security Key, enter the
   YubiKey's FIDO2 PIN, and pick the keys to save. This needs a key with FIDO 2.1 credential
   management, such as a YubiKey 5 with firmware 5.2 or later.
 
@@ -130,26 +129,26 @@ the agent, the key asks for a touch on each signature, and the prompt names the 
 
 ## Install
 
-Signed APKs are published on [GitHub Releases](https://github.com/zcecc22/caret/releases). While
-the version starts with `0.`, each release is marked as a prerelease.
-Requires Android 12 (API 31) or later.
-
-Two updates need Caret uninstalled first, which **deletes its saved servers and Keys**, because the
-database layout changed and Caret 0.x does not convert old ones:
-
-- from v0.1.0 or v0.1.1 to anything later;
-- from v0.2.0 to v0.9.2, to v0.10.0 or later. Updated in place, Caret crashes when it loads the
-  server list; uninstalling, or clearing the app's data, fixes it.
-
-Keep a copy of any imported private key elsewhere first. A key generated in Caret, or kept in secure
-hardware, can't be taken out: enrol a new one afterwards.
+Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases), for Android 12
+(API 31) or later.
 
 - To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
-  `https://github.com/zcecc22/caret` and allow prereleases.
+  `https://github.com/zcecc22/caret` and turn on "Include prereleases": 0.x versions are marked as
+  such on GitHub.
 - Each release page lists the signing certificate's SHA-256. Check it with
   [AppVerifier](https://github.com/soupslurpr/AppVerifier) or
   `apksigner verify --print-certs caret-X.Y.Z.apk`. The certificate never changes between
   releases, and each APK ships with a `.sha256` file.
+
+### Updating from v0.9.2 or earlier
+
+The database layout changed in v0.2.0 and again in v0.10.0, and older data is not converted. To
+update from a version before v0.10.0, uninstall Caret first. **This deletes its saved servers and
+Keys.** Updated in place, it crashes when it loads the server list, until you uninstall it or clear
+its data.
+
+Keep a copy of any imported private key elsewhere first. A key generated in Caret can't be taken
+out: enrol a new one afterwards.
 
 ## Building
 

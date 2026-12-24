@@ -86,13 +86,14 @@ fun AddEditHostScreen(
         onDone()
     }
 
+    LaunchedEffect(form.saved) { if (form.saved) done() }
+
     fun save() {
         if (form.saving) return
         form.saving = true
         scope.launch {
             try {
                 form.save(existing, hostDao, credentialDao, credentialVault, activity)
-                done()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

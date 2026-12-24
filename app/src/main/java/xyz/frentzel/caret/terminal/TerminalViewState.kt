@@ -55,6 +55,9 @@ class TerminalViewState {
         selection.clear()
     }
 
+    /** The engine is about to wrap its lines again, which moves the text away from under a selection. */
+    fun gridChanges() = selection.clear()
+
     /** Positive [rows] shows older lines. */
     fun scrollBy(rows: Int) {
         topRow = (topRow - rows).coerceIn(-scrollback, 0)

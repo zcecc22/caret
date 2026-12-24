@@ -139,10 +139,39 @@ Code Pro and Roboto Mono are back (T28.2 removed them). `⏴⏵⏶⏷`, in no An
 ### Needs a device
 - Holding and dragging in tmux, the scroll speed, and a dragged arrow key.
 
+## Tier 30: a bug sweep, and faster wheel scrolling (2026-12-24)
+
+Found by reading the whole app; each has a test that failed before its fix.
+
+### [x] T30.1 A wheel step per 2 rows (was 3)
+### [x] T30.2 Connections
+- After a reconnect, a drag in less, man or vim still wrote to the old connection.
+- Closing a Session ends a Jump Host's open question, and the question names the Jump Host.
+- Reconnect delays keep growing until a connection has lasted 30 s: a server that ended every login
+  was dialled every 2 s for good.
+- A Session Android won't start from the background leaves no dead tab, and the error says so.
+- Cancelling a Session that waits behind another Security Key prompt works at once.
+### [x] T30.3 Touch and selection
+- A selection is dropped when the grid changes or a drag redraws a full-screen program; a tap with
+  text selected only dismisses it, on a link too.
+- A touch Android takes away is no tap, flick or arrow key press.
+- A drag no longer spends a latched Ctrl or Alt.
+- Selection handles follow the new cells after a zoom, and the finger while their window moves.
+- A wider grid while scrolled back keeps the view inside the shorter Scrollback.
+### [x] T30.4 Screens
+- A typed OVERRIDE counts for one changed Host Key only.
+- A rotation during a save closes the form instead of offering to add the server twice.
+- An emoji in a server's name is not cut in half in its badge.
+### Checked, not a bug
+- `clear` while scrolled back: the view already returns to the live screen.
+### Needs a device
+- The scroll speed in tmux; whether the selection handles still jitter; dragging in `less` after
+  Wi-Fi to cellular.
+
 ## Proposed commits
 
 Not yet committed:
-- (nothing)
+- `fix: a bug sweep, and faster wheel scrolling` (T30)
 
 Committed as:
 - `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)

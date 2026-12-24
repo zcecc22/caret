@@ -26,12 +26,14 @@ import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.SshBackend
 
 /** The known_hosts file every Session trusts. */
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
 private const val RECONNECT_INITIAL_DELAY_MS = 2_000L
 private const val RECONNECT_MAX_DELAY_MS = 30_000L
+private const val STABLE_AFTER_MS = 30_000L
 
 // How long a network change waits for a server's answer before calling the connection dead.
 private const val PROBE_TIMEOUT_MS = 5_000L
@@ -123,6 +125,10 @@ class SessionManager(
     @VisibleForTesting
     internal var reconnectInitialDelayMs: Long = RECONNECT_INITIAL_DELAY_MS
 
+    /** How long a connection must last for a drop to be retried at once again; a test seam. */
+    @VisibleForTesting
+    internal var stableAfterMs: Long = STABLE_AFTER_MS
+
     private val _summaries = MutableStateFlow<List<SessionSummary>>(emptyList())
     val summaries: StateFlow<List<SessionSummary>> = _summaries
 
@@ -168,6 +174,9 @@ class SessionManager(
         // again, or count towards the server banning this address.
         @Volatile var retryPointless: Boolean = false,
         @Volatile var backoffJob: Job? = null,
+        // The wait before the next reconnect. Grows across drops too, until a connection has lasted
+        // [stableAfterMs]: a server that ends every login at once must not be dialled without pause.
+        @Volatile var retryDelayMs: Long,
         // True only while reconnectWithBackoff sleeps between attempts: a network change may cut
         // that sleep short, but never an attempt already dialling.
         @Volatile var waitingToRetry: Boolean = false,
@@ -196,12 +205,19 @@ class SessionManager(
             "${spec.username}@${spec.hostname}:${spec.port}",
             agentKeys.toList(),
             connection,
-            SessionStatus.CONNECTING
+            SessionStatus.CONNECTING,
+            retryDelayMs = reconnectInitialDelayMs,
         )
         publish()
         // The entry above is visible before this starts the service, so if SessionService's
         // onCreate races ahead of openSession's caller, it still observes a non-empty list.
-        ContextCompat.startForegroundService(context, Intent(context, SessionService::class.java))
+        try {
+            ContextCompat.startForegroundService(context, Intent(context, SessionService::class.java))
+        } catch (e: IllegalStateException) {
+            // Android refuses once the app is off the screen. Nothing would keep the session alive.
+            closeSession(id)
+            throw IllegalStateException("Android didn't let Caret start a Session from the background. Open Caret and connect again.", e)
+        }
         lastKnownSize?.let { size ->
             beginConnectIfNeeded(
                 id,
@@ -246,6 +262,7 @@ class SessionManager(
             entry.status = SessionStatus.CONNECTING
         }
         publish()
+        entry.retryDelayMs = reconnectInitialDelayMs
         entry.backoffJob?.cancel()
         replaceConnection(entry)
         if (discardIfClosed(entry)) return
@@ -287,13 +304,19 @@ class SessionManager(
         hostVerificationGate.cancelSession(id)
         signApprovalsOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
         securityKeysOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
-        (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
-            keyboardInteractiveGate.cancel(
-                it.prompter
-            )
-        }
+        entry.cancelQuestions()
         publish()
     }
+
+    /** The keyboard-interactive prompters of this session's logins, Jump Hosts included, and who asks. */
+    private fun Entry.prompters(): List<Pair<Prompter, String>> = buildList {
+        (spec.authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to label) }
+        for (hop in spec.proxyHops) {
+            (hop.authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to "${hop.username}@${hop.hostname}:${hop.port}") }
+        }
+    }
+
+    private fun Entry.cancelQuestions() = prompters().forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
 
     /** The persistent notification's "disconnect all" action, and used when the user explicitly wants a clean slate. */
     fun disconnectAll() {
@@ -354,12 +377,7 @@ class SessionManager(
         )
         // Re-labelled on every attempt (including reconnects), since cancel() below clears it - see
         // KeyboardInteractiveGate.label's doc.
-        (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
-            keyboardInteractiveGate.label(
-                it.prompter,
-                entry.label
-            )
-        }
+        entry.prompters().forEach { (prompter, asking) -> keyboardInteractiveGate.label(prompter, asking) }
         // Read fresh on every attempt, so a Settings edit made while disconnected applies on reconnect.
         val profile = TerminalProfilePreferences.get(context)
         try {
@@ -418,11 +436,7 @@ class SessionManager(
             knownHosts.cancel()
             // Same reasoning, for the keyboard-interactive prompt dialog: see
             // KeyboardInteractiveGate's class doc.
-            (entry.spec.authMethod as? AuthMethod.KeyboardInteractive)?.let {
-                keyboardInteractiveGate.cancel(
-                    it.prompter
-                )
-            }
+            entry.cancelQuestions()
         }
         publish()
     }
@@ -433,6 +447,10 @@ class SessionManager(
         // Not connected any more, so there is no uptime to show: see SessionSummary
         // .connectedAtElapsedRealtime. attemptConnect() clears this too, but a drop that never gets
         // as far as a retry (a clean exit) has no attemptConnect() coming.
+        val connectedAt = entry.connectedAtElapsedRealtime
+        if (connectedAt != null && SystemClock.elapsedRealtime() - connectedAt >= stableAfterMs) {
+            entry.retryDelayMs = reconnectInitialDelayMs
+        }
         entry.connectedAtElapsedRealtime = null
         if (clean) {
             entry.status = SessionStatus.DISCONNECTED
@@ -481,6 +499,7 @@ class SessionManager(
                 }
                 SessionStatus.RECONNECTING -> if (entry.waitingToRetry) {
                     entry.backoffJob?.cancel()
+                    entry.retryDelayMs = reconnectInitialDelayMs
                     entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry, firstDelayMs = 0) }
                 }
                 else -> {}
@@ -493,8 +512,7 @@ class SessionManager(
      * intervened. With no network at all it doesn't dial: [onNetworkChanged] cuts the wait short when
      * one appears, and looking again now and then covers a phone that didn't say.
      */
-    private suspend fun reconnectWithBackoff(entry: Entry, firstDelayMs: Long = reconnectInitialDelayMs) {
-        var delayMs = reconnectInitialDelayMs
+    private suspend fun reconnectWithBackoff(entry: Entry, firstDelayMs: Long = entry.retryDelayMs) {
         var wait = firstDelayMs
         while (true) {
             entry.waitingToRetry = true
@@ -502,20 +520,20 @@ class SessionManager(
                 delay(wait)
                 while (!networkMonitor.isOnline()) {
                     delay(RECONNECT_MAX_DELAY_MS)
-                    delayMs = reconnectInitialDelayMs
+                    entry.retryDelayMs = reconnectInitialDelayMs
                 }
             } finally {
                 entry.waitingToRetry = false
             }
             if (entries[entry.id] !== entry) return // closed, or replaced by a manual reconnect
             if (entry.status != SessionStatus.RECONNECTING) return
+            entry.retryDelayMs = (entry.retryDelayMs * 2).coerceAtMost(RECONNECT_MAX_DELAY_MS)
             replaceConnection(entry)
             if (discardIfClosed(entry)) return
             attemptConnect(entry, retry = true)
             // Connected, failed for good, or connected and already ended by an `exit`.
             if (entry.status != SessionStatus.RECONNECTING) return
-            delayMs = (delayMs * 2).coerceAtMost(RECONNECT_MAX_DELAY_MS)
-            wait = delayMs
+            wait = entry.retryDelayMs
         }
     }
 

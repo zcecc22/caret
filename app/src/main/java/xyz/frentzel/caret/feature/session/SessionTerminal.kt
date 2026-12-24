@@ -228,10 +228,13 @@ internal fun SessionTabBody(
 
     LaunchedEffect(connection) {
         snapshotFlow { latestSize }.filterNotNull().debounce(150).collect { size ->
+            view.emulator?.let { if (it.mColumns != size.cols || it.mRows != size.rows) view.gridChanges() }
             connection.resize(size.cols, size.rows, size.cellWidthPx, size.cellHeightPx)
             // The screen kept from before a drop has no connection left to resize it.
             view.emulator?.takeIf { it !== connection.emulatorOrNull && size.cols >= 2 && size.rows >= 2 }
                 ?.resize(size.cols, size.rows, size.cellWidthPx, size.cellHeightPx)
+            // Wider lines wrap less: the Scrollback may now be shorter than the view was scrolled back.
+            view.scrollBy(0)
             sessionManager.updateSize(sessionId, size.cols, size.rows, size.cellWidthPx, size.cellHeightPx)
         }
     }
@@ -269,18 +272,23 @@ internal fun SessionTabBody(
         send(applyLatchedModifiers(text, ctrl = ctrl, alt = alt).replace('\n', '\r'))
     }
 
-    fun sendSpecialKey(keyCode: Int, extraModifiers: Int = 0) {
+    /** The engine's bytes for a key, in the cursor and keypad modes the program chose. */
+    fun sendKey(keyCode: Int, modifiers: Int) {
         val emulator = connection.emulatorOrNull
+        KeyHandler.getCode(
+            keyCode,
+            modifiers,
+            emulator?.isCursorKeysApplicationMode ?: false,
+            emulator?.isKeypadApplicationMode ?: false,
+        )?.let { send(it) }
+    }
+
+    fun sendSpecialKey(keyCode: Int, extraModifiers: Int = 0) {
         val keyMode = extraModifiers or
             (if (view.ctrlLatched) KeyHandler.KEYMOD_CTRL else 0) or (if (view.altLatched) KeyHandler.KEYMOD_ALT else 0)
         view.ctrlLatched = false
         view.altLatched = false
-        KeyHandler.getCode(
-            keyCode,
-            keyMode,
-            emulator?.isCursorKeysApplicationMode ?: false,
-            emulator?.isKeypadApplicationMode ?: false,
-        )?.let(::send)
+        sendKey(keyCode, keyMode)
     }
 
     // TerminalEmulator.sendMouseEvent picks SGR 1006 vs. legacy X10 internally from DECSET state;
@@ -314,14 +322,21 @@ internal fun SessionTabBody(
         if (view.emulator?.isAlternateBufferActive == true) {
             // The alternate screen (less, man, vim, tmux without mouse) has no scrollback to show:
             // send ↑ or ↓ a row at a time instead, as other terminals do, in the app's own
-            // cursor-key mode.
-            repeat(abs(rows)) { sendSpecialKey(arrowFor(rows)) }
+            // cursor-key mode. A latched Ctrl or Alt waits for a key the user presses, and the app
+            // redraws the rows under a selection.
+            if (rows != 0) view.selection.clear()
+            repeat(abs(rows)) { sendKey(arrowFor(rows), modifiers = 0) }
         } else {
             view.scrollBy(rows)
         }
     }
 
     fun onTap(offset: Offset) {
+        // A tap outside a selection dismisses it, and does nothing else.
+        if (view.selection.selection != null) {
+            view.selection.clear()
+            return
+        }
         val emulator = view.emulator
         val metrics = cells
         val link = if (emulator != null && metrics != null) {
@@ -332,7 +347,6 @@ internal fun SessionTabBody(
             detectedLink = link
         } else {
             focusRequester.requestFocus()
-            view.selection.clear() // tapping outside a selection dismisses it, same as Android's own text selection
         }
     }
 
@@ -531,8 +545,8 @@ internal fun SessionTabBody(
     }
 }
 
-/** Programs move about 3 lines a step (vim) and tmux 5: the text keeps up with the finger, or runs a little ahead. */
-private const val WHEEL_ROWS_PER_STEP = 3
+/** Programs move about 3 lines a step (vim) and tmux 5: the text runs 1.5 to 2.5 times ahead of the finger. */
+private const val WHEEL_ROWS_PER_STEP = 2
 private const val SEARCH_TYPING_PAUSE_MS = 200L
 private const val SEARCH_REFRESH_MS = 300L
 private const val SCREEN_TEXT_MS = 400L

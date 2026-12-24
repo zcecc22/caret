@@ -1,6 +1,9 @@
 package xyz.frentzel.caret.ssh
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import java.io.File
 import java.security.KeyPairGenerator
 import java.util.concurrent.CopyOnWriteArrayList
@@ -14,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.frentzel.caret.core.net.NetworkMonitor
@@ -457,6 +461,24 @@ class SessionManagerTest {
 
         assertEquals(2, connections.size)
         assertEquals(SessionStatus.CONNECTING, summaryOf(manager, id).status)
+    }
+
+    /** Android refuses a foreground service to an app that has just left the screen. */
+    @Test
+    fun openSession_leavesNoTabWhenTheServiceCannotStart() {
+        val dir = createTempDir()
+        val context = object : ContextWrapper(FakeContext(dir)) {
+            override fun startForegroundService(service: Intent): ComponentName? = throw IllegalStateException("not allowed")
+
+            // What ContextCompat calls on the JVM, where SDK_INT is 0.
+            override fun startService(service: Intent): ComponentName? = throw IllegalStateException("not allowed")
+        }
+        val manager = SessionManager(context, HostVerificationGate(), KeyboardInteractiveGate(), NoopSessionAlerts(context), testBackend)
+        val fake = FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), context)
+        manager.connectionFactory = { fake }
+        assertThrows(IllegalStateException::class.java) { manager.openSession(spec()) }
+        assertTrue("a dead tab was left", manager.summaries.value.isEmpty())
+        assertFalse(fake.connectStarted)
     }
 
     /**

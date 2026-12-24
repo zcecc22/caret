@@ -121,6 +121,19 @@ class TerminalGesturesTouchTest {
     }
 
     @Test
+    fun `a touch Android takes away is neither a tap, a click nor a flick`() {
+        show()
+        for (tracking in listOf(false, true)) {
+            mouse = tracking
+            assertEquals(emptyList<String>(), touch { down(center); advanceEventTime(50); cancel() })
+        }
+        dragged = 0f
+        mouse = false
+        touch { down(Offset(centerX, height * 0.2f)); repeat(6) { moveBy(Offset(0f, 50f), delayMillis = 8) }; cancel() }
+        assertTrue("a cancelled drag flew on to $dragged", dragged <= 301f)
+    }
+
+    @Test
     fun `a finger landing stops a fling, and every touch starts the scroll afresh`() {
         show()
         compose.mainClock.autoAdvance = false

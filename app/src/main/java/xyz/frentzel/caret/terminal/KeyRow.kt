@@ -192,6 +192,7 @@ private fun KeyCell(
                     interactionSource.tryEmit(pressed)
                     var dragPx = 0f
                     var repeated = false
+                    var lifted = false
                     val repeater = scope.launch {
                         delay(ViewConfiguration.getKeyRepeatTimeout().toLong())
                         while (isActive) {
@@ -203,15 +204,20 @@ private fun KeyCell(
                     try {
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            // Android taking the touch away (a system gesture) is a lift already consumed.
+                            if (!change.pressed) {
+                                lifted = !change.isConsumed
+                                change.consume()
+                                break
+                            }
                             change.consume()
                             dragPx = distanceOutside(change.position, size.width.toFloat(), size.height.toFloat())
-                            if (!change.pressed) break
                         }
                     } finally {
                         repeater.cancel()
                         interactionSource.tryEmit(PressInteraction.Release(pressed))
                     }
-                    if (!repeated) tap()
+                    if (lifted && !repeated) tap()
                 }
             }
             .semantics {

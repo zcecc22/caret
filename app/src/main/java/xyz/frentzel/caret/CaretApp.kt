@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.ui.HostVerificationDialog

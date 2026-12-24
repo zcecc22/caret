@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -47,6 +50,7 @@ private enum class GestureMode { UNDECIDED, DRAG, PINCH, LONG_PRESS }
  * moves, it took a quick swipe for its own, and the terminal saw no movement: a flick that did
  * nothing (`LiveSessionScrollTest`).
  */
+@Composable
 fun Modifier.terminalGestures(
     onDrag: (dy: Float) -> Unit,
     /** Each new touch, before anything else: a scroll starts from a whole row, not last swipe's leftover. */
@@ -59,8 +63,19 @@ fun Modifier.terminalGestures(
     isMouseReportingActive: () -> Boolean = { false },
     onMouseClick: (Offset) -> Unit = {},
     onMouseWheel: (Offset, dy: Float) -> Unit = { _, _ -> },
-): Modifier =
-    pointerInput(Unit) {
+): Modifier {
+    // The handler below starts with the first touch and lives as long as the screen: read directly,
+    // these would stay the ones of that moment, writing to a connection since replaced.
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnScrollStart by rememberUpdatedState(onScrollStart)
+    val currentOnPinch by rememberUpdatedState(onPinch)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnLongPressDrag by rememberUpdatedState(onLongPressDrag)
+    val currentIsMouseReportingActive by rememberUpdatedState(isMouseReportingActive)
+    val currentOnMouseClick by rememberUpdatedState(onMouseClick)
+    val currentOnMouseWheel by rememberUpdatedState(onMouseWheel)
+    return pointerInput(Unit) {
         val minFlingVelocity = MIN_FLING_VELOCITY_DP_PER_S * density
         val maxFlingVelocity = MAX_FLING_VELOCITY_DP_PER_S * density
         coroutineScope {
@@ -84,7 +99,7 @@ fun Modifier.terminalGestures(
             down.consume()
             // A finger on the screen stops a fling, as it does in any list.
             fling?.cancel()
-            onScrollStart()
+            currentOnScrollStart()
             val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
             val pointer1 = down.id
             var pointer2: PointerId? = null
@@ -98,9 +113,9 @@ fun Modifier.terminalGestures(
             // not a button drag: tmux, less and vim all scroll on wheel events, and a drag means
             // "scroll" everywhere else on a phone. Holding still selects on the phone and pinching
             // still zooms, whatever the app does with its mouse. Checked once, at the down.
-            val mouse = isMouseReportingActive()
+            val mouse = currentIsMouseReportingActive()
             fun scrollFrom(position: Offset): (Float) -> Unit =
-                if (mouse) { dy -> onMouseWheel(position, dy) } else onDrag
+                { dy -> if (mouse) currentOnMouseWheel(position, dy) else currentOnDrag(dy) }
 
             while (mode == GestureMode.UNDECIDED) {
                 val remaining = LONG_PRESS_TIMEOUT_MS - (now - down.uptimeMillis)
@@ -109,7 +124,7 @@ fun Modifier.terminalGestures(
                     else withTimeoutOrNull(remaining) { awaitPointerEvent(PointerEventPass.Initial) }
                 if (event == null) {
                     mode = GestureMode.LONG_PRESS
-                    onLongPress(down.position)
+                    currentOnLongPress(down.position)
                     break
                 }
                 now = event.changes.first().uptimeMillis
@@ -129,7 +144,9 @@ fun Modifier.terminalGestures(
                 val change1 = event.changes.firstOrNull { it.id == pointer1 } ?: break
                 velocity.addPosition(change1.uptimeMillis, change1.position)
                 if (!change1.pressed) {
-                    if (mouse) onMouseClick(change1.position) else onTap(change1.position)
+                    // Android took the touch away (a system gesture): Compose reports a lift already consumed.
+                    if (change1.isConsumed) return@awaitEachGesture
+                    if (mouse) currentOnMouseClick(change1.position) else currentOnTap(change1.position)
                     return@awaitEachGesture
                 }
                 if (change1.positionChange() != Offset.Zero) {
@@ -150,7 +167,7 @@ fun Modifier.terminalGestures(
                         val p2 = event.changes.firstOrNull { it.id == pointer2 }
                         if (p1 == null || p2 == null || !p1.pressed || !p2.pressed) return@awaitEachGesture
                         val distance = distanceBetween(p1.position, p2.position).coerceAtLeast(1f)
-                        if (pinchStartDistance > 0f) onPinch(distance / pinchStartDistance)
+                        if (pinchStartDistance > 0f) currentOnPinch(distance / pinchStartDistance)
                         pinchStartDistance = distance
                         p1.consume()
                         p2.consume()
@@ -161,7 +178,7 @@ fun Modifier.terminalGestures(
                             ?: return@awaitEachGesture
                         velocity.addPosition(change1.uptimeMillis, change1.position)
                         if (!change1.pressed) {
-                            flingFrom(velocity.calculateVelocity(), scrollFrom(change1.position))
+                            if (!change1.isConsumed) flingFrom(velocity.calculateVelocity(), scrollFrom(change1.position))
                             return@awaitEachGesture
                         }
                         if (change1.positionChange() != Offset.Zero) {
@@ -176,7 +193,7 @@ fun Modifier.terminalGestures(
                         event.changes.forEach { it.consume() }
                         val held = event.changes.firstOrNull { it.id == pointer1 } ?: continue
                         extending = extending || distanceBetween(down.position, held.position) > TOUCH_SLOP_PX
-                        if (extending) onLongPressDrag(held.position)
+                        if (extending) currentOnLongPressDrag(held.position)
                     }
 
                     GestureMode.UNDECIDED -> return@awaitEachGesture // unreachable: the loop above always exits with a decided mode
@@ -185,6 +202,7 @@ fun Modifier.terminalGestures(
         }
         }
     }
+}
 
 /** Below this a lifted finger just stops; above the max a flick is capped (both per second). */
 private const val MIN_FLING_VELOCITY_DP_PER_S = 400f

@@ -2,11 +2,14 @@ package xyz.frentzel.caret.feature.session
 
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +34,7 @@ import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.terminal.DEFAULT_TERMINAL_PROFILE
+import xyz.frentzel.caret.terminal.RowKey
 import xyz.frentzel.caret.terminal.DEFAULT_TERMINAL_TEXT_SIZE_SP
 import xyz.frentzel.caret.terminal.TerminalFontFamily
 import xyz.frentzel.caret.terminal.TerminalRenderer
@@ -103,7 +107,7 @@ class LiveSessionScrollTest {
      * still, so nothing flings; fast lets go mid-move.
      */
     private fun drag(distance: Float, slow: Boolean, steps: Int = 20) {
-        compose.onRoot().performTouchInput {
+        screen().performTouchInput {
             val start = Offset(centerX, height * 0.2f)
             down(start)
             repeat(steps) { moveBy(Offset(0f, distance / steps), delayMillis = if (slow) 40 else 8) }
@@ -135,17 +139,17 @@ class LiveSessionScrollTest {
     }
 
     @Test
-    fun `with mouse tracking, a wheel step is sent per 3 rows`() {
+    fun `with mouse tracking, a wheel step is sent per 2 rows`() {
         val shell = session("\u001b[?1000h\u001b[?1006h")
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.INCONSOLATA, null)
         val metrics = context.resources
         val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * metrics.displayMetrics.density * metrics.configuration.fontScale
         val rowPx = TerminalRenderer(textSize.toInt(), typeface).fontLineSpacing
-        val distance = rowPx * 3 * 5.5f
+        val distance = rowPx * 2 * 5.5f
         drag(distance, slow = true)
         val steps = shell.count("\u001b[<64;")
         // The touch slop costs a little of the travel.
-        assertTrue("a drag of 16.5 rows sent $steps steps", steps in 4..5)
+        assertTrue("a drag of 11 rows sent $steps steps", steps in 4..5)
     }
 
     /** tmux turns mouse tracking on, and holding a finger down used to do nothing there. */
@@ -170,6 +174,119 @@ class LiveSessionScrollTest {
         // The screen, and a window for each selection handle.
         compose.onAllNodes(isRoot()).assertCountEquals(3)
         assertEquals("the server was told", sent, shell.receivedText())
+    }
+
+    /** The middle of a cell, in the terminal's default Font and size. */
+    private fun TouchInjectionScope.cell(column: Int, row: Int): Offset {
+        val config = context.resources
+        val textSize = DEFAULT_TERMINAL_TEXT_SIZE_SP.value * config.displayMetrics.density * config.configuration.fontScale
+        val cells = TerminalRenderer(textSize.toInt(), resolveTerminalTypeface(context, TerminalFontFamily.INCONSOLATA, null)).cells
+        return Offset(TerminalSideInset.toPx() + cells.left(column) + cells.width / 2, cells.top(row) + cells.height / 2f)
+    }
+
+    private fun hold(column: Int, row: Int) {
+        screen().performTouchInput { down(cell(column, row)); advanceEventTime(700); up() }
+        compose.waitForIdle()
+        assertSelected(true)
+    }
+
+    /** The app's own window: a selection's handles are windows of their own. */
+    private fun screen() = compose.onAllNodes(isRoot())[0]
+
+    /** With a selection, the screen and a window for each handle. */
+    private fun assertSelected(selected: Boolean) = compose.onAllNodes(isRoot()).assertCountEquals(if (selected) 3 else 1)
+
+    @Test
+    fun `after a reconnect a drag reaches the new connection`() {
+        manager.reconnectInitialDelayMs = 20
+        // Touched before the drop too: the gesture code starts with the first touch, and kept what it saw then.
+        val before = session("\u001b[?1049h")
+        drag(600f, slow = true)
+        assertTrue(before.count("\u001b[A") >= 3)
+        server.dropAllSessions()
+        val shell = server.awaitShell(1)
+        waitFor(message = "never reconnected") { manager.summaries.value.first().status == SessionStatus.CONNECTED }
+        shell.send("\u001b[?1049h")
+        val emulator = manager.summaries.value.first().connection.emulator
+        waitFor(message = "no alternate screen") { runBlocking(Dispatchers.Main) { emulator.isAlternateBufferActive } }
+        compose.waitForIdle()
+        drag(600f, slow = true)
+        val up = shell.count("\u001b[A")
+        assertTrue("the new shell got $up arrows", up >= 3)
+    }
+
+    @Test
+    fun `a drag on the alternate screen leaves a latched modifier for the next key`() {
+        val shell = session("\u001b[?1049h")
+        compose.onNodeWithContentDescription(RowKey.CTRL.description).performClick()
+        drag(600f, slow = true)
+        assertEquals("Ctrl went with the scroll", 0, shell.count("\u001b[1;5A"))
+        compose.onNodeWithContentDescription("Terminal, ", substring = true).performTextInput("c")
+        waitFor(message = "Ctrl was spent by the scroll") { shell.receivedText().contains("\u0003") }
+    }
+
+    @Test
+    fun `a drag on the alternate screen drops the selection the app draws over`() {
+        session("\u001b[?1049h\u001b[Hready one two")
+        hold(7, 0)
+        drag(600f, slow = true)
+        assertSelected(false)
+    }
+
+    @Test
+    fun `a selection goes when the grid changes, as its rows then hold other text`() {
+        session("\u001b[2J\u001b[Hready one two")
+        hold(7, 0)
+        TerminalProfilePreferences.set(context, DEFAULT_TERMINAL_PROFILE.copy(fontSizeSp = DEFAULT_TERMINAL_PROFILE.fontSizeSp * 1.5f))
+        compose.mainClock.advanceTimeBy(1_000)
+        waitFor(message = "the grid never changed") { server.shells[0].sizes.size > 1 }
+        compose.waitForIdle()
+        assertSelected(false)
+    }
+
+    @Test
+    fun `with text selected, tapping a link only dismisses the selection`() {
+        session("\u001b[2J\u001b[Hready one two\r\nhttps://example.com/")
+        hold(7, 0)
+        screen().performTouchInput { down(cell(10, 1)); advanceEventTime(30); up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Open in browser or copy?").assertDoesNotExist()
+        assertSelected(false)
+        screen().performTouchInput { down(cell(10, 1)); advanceEventTime(30); up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Open in browser or copy?").assertExists()
+    }
+
+    /** `clear` empties the Scrollback; a view still scrolled into it pointed at rows that are gone. */
+    @Test
+    fun `clearing the Scrollback while scrolled back returns to the live screen`() {
+        val shell = session((1..200).joinToString("") { "line $it\r\n" }, scrolled = true)
+        drag(600f, slow = true)
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertExists()
+        val emulator = manager.summaries.value.first().connection.emulator
+        shell.send("\u001b[H\u001b[2J\u001b[3J")
+        waitFor(message = "never cleared") { runBlocking(Dispatchers.Main) { emulator.screen.activeTranscriptRows == 0 } }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertDoesNotExist()
+        screen().performTouchInput { down(center); advanceEventTime(30); up() }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Jump to bottom", substring = true).assertDoesNotExist()
+    }
+
+    /** Wider lines wrap less, so the Scrollback gets shorter: the view may not stay above its top. */
+    @Test
+    fun `a wider grid while scrolled to the top leaves the view inside the Scrollback`() {
+        session((1..100).joinToString("") { "$it ${"x".repeat(150)}\r\n" }, scrolled = true)
+        repeat(6) { drag(1_500f, slow = false, steps = 5) }
+        TerminalProfilePreferences.set(context, DEFAULT_TERMINAL_PROFILE.copy(fontSizeSp = DEFAULT_TERMINAL_PROFILE.fontSizeSp / 2))
+        compose.mainClock.advanceTimeBy(1_000)
+        waitFor(message = "the grid never changed") { server.shells[0].sizes.size > 1 }
+        compose.waitForIdle()
+        val emulator = manager.summaries.value.first().connection.emulator
+        val lines = runBlocking(Dispatchers.Main) { emulator.screen.activeTranscriptRows }
+        compose.onNodeWithContentDescription("Scrolled back $lines lines", substring = true).assertExists()
+        screen().performTouchInput { down(center); advanceEventTime(700); up() }
+        compose.waitForIdle()
     }
 
     @Test

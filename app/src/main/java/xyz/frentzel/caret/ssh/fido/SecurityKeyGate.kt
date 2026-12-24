@@ -1,7 +1,9 @@
 package xyz.frentzel.caret.ssh.fido
 
 import java.io.IOException
-import java.util.concurrent.Semaphore
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -82,7 +84,28 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
     @Volatile private var current: Operation? = null
 
     internal val isServed: Boolean get() = source != null
-    private val oneAtATime = Semaphore(1)
+
+    private val turnLock = ReentrantLock()
+    private val turnChanged = turnLock.newCondition()
+    private val waiting = CopyOnWriteArrayList<Operation>()
+
+    /** Blocks until no other operation runs, then makes [operation] the current one. False if it was cancelled first. */
+    private fun awaitTurn(operation: Operation): Boolean = turnLock.withLock {
+        waiting += operation
+        try {
+            while (current != null && !operation.cancelled.isCompleted) turnChanged.await()
+            if (operation.cancelled.isCompleted) return false
+            current = operation
+            true
+        } finally {
+            waiting -= operation
+        }
+    }
+
+    private fun endTurn() = turnLock.withLock {
+        current = null
+        turnChanged.signalAll()
+    }
 
     /** Runs while a screen can show [prompt] and look for keys through [source]. */
     suspend fun serve(source: AuthenticatorSource) {
@@ -106,14 +129,13 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
      */
     fun <T> withAuthenticator(owner: Any, label: String, pinFirst: Boolean = false, block: (Authenticator, CharArray?) -> T): T {
         if (source == null) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
+        val operation = Operation(owner)
         try {
-            oneAtATime.acquire()
+            if (!awaitTurn(operation)) throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
         }
-        val operation = Operation(owner)
-        current = operation
         var pin: CharArray? = null
         try {
             if (pinFirst) {
@@ -139,9 +161,8 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
             }
         } finally {
             pin?.fill('\u0000')
-            current = null
             _prompt.value = null
-            oneAtATime.release()
+            endTurn()
         }
     }
 
@@ -207,8 +228,12 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         current?.cancel()
     }
 
-    /** Releases an operation started for [owner], so closing a session strands no thread. */
+    /** Releases the operations started for [owner], waiting their turn or running, so closing a session strands no thread. */
     fun cancel(owner: Any) {
+        turnLock.withLock {
+            waiting.filter { it.owner === owner }.forEach { it.cancel() }
+            turnChanged.signalAll()
+        }
         current?.takeIf { it.owner === owner }?.cancel()
     }
 }

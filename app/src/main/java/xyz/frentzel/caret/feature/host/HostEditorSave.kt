@@ -50,7 +50,12 @@ internal suspend fun HostEditorState.save(
         allowLegacyAlgorithms = allowLegacyAlgorithms,
     )
     try {
-        if (existing == null) hostDao.insert(host) else hostDao.update(host)
+        // Not interrupted by a rotation: a write that happened but was reported as cancelled would
+        // leave the form open, and saving again would add the server twice.
+        withContext(NonCancellable) {
+            if (existing == null) hostDao.insert(host) else hostDao.update(host)
+            saved = true
+        }
     } catch (e: Exception) {
         // The secret just sealed belongs to nothing, and no screen would list it.
         if (plan.credential == CredentialChoice.SealNew) {
@@ -59,7 +64,8 @@ internal suspend fun HostEditorState.save(
         throw e
     }
     if (existing != null && existing.credentialId != credentialId) {
-        deleteCredentialIfOrphaned(existing.credentialId, existing.id, hostDao, credentialDao)
+        // Nothing lists a replaced Password, so a rotation must not leave it behind.
+        withContext(NonCancellable) { deleteCredentialIfOrphaned(existing.credentialId, existing.id, hostDao, credentialDao) }
     }
 }
 

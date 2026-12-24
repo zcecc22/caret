@@ -31,10 +31,14 @@ internal class ServerConnector(
             // No prompt: turning Agent Forwarding on and picking the Keys in the server's settings
             // is the consent. The session shows AGENT while they are offered, and each Signature
             // still asks where the Key wants it.
-            val offered = offeredAgentKeys(host, host.agentKeyIds, container.credentialDao::getById)
+            var title = "Couldn't connect"
             try {
+                val offered = offeredAgentKeys(host, host.agentKeyIds, container.credentialDao::getById)
+                title = "Couldn't unlock Credential"
                 val spec = resolveConnectionSpec(host, container.hostDao, container.credentialVault, activity)
-                val id = container.sessionManager.openSession(spec, unlock(offered))
+                val agentKeys = unlock(offered)
+                title = "Couldn't connect"
+                val id = container.sessionManager.openSession(spec, agentKeys)
                 onOpened(id)
                 if (offered.isEmpty() && host.agentForwarding) {
                     // Forwarding is on but nothing can be offered: say so, or the switch reads as working.
@@ -46,7 +50,7 @@ internal class ServerConnector(
             } catch (e: Exception) {
                 // A cancelled biometric prompt is the user changing their mind; only a genuine
                 // failure (lockout, no credential) gets surfaced.
-                if (!e.isBiometricCancellation()) onError("Couldn't unlock Credential", unlockFailureMessage(e))
+                if (!e.isBiometricCancellation()) onError(title, unlockFailureMessage(e))
             }
         }
     }

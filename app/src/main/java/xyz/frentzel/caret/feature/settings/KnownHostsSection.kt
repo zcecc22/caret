@@ -141,5 +141,3 @@ private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
         }
     }
 }
-
-private const val FILTER_FROM = 6

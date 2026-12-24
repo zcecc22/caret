@@ -14,6 +14,8 @@ import org.junit.runners.Parameterized
 import xyz.frentzel.caret.testing.EachBackend
 import xyz.frentzel.caret.testing.FakeContext
 import xyz.frentzel.caret.testing.HostKeyAnswerer
+import xyz.frentzel.caret.testing.KiPrompt
+import xyz.frentzel.caret.testing.KiRound
 import xyz.frentzel.caret.testing.MainDispatcherRule
 import xyz.frentzel.caret.testing.NoopSessionAlerts
 import xyz.frentzel.caret.testing.TestSshServer
@@ -31,12 +33,16 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
     @get:Rule
     val dir = TemporaryFolder()
 
+    @get:Rule
+    val jump = TestSshServer()
+
     private val gate = HostVerificationGate()
+    private val questions = KeyboardInteractiveGate()
     private var acceptChangedKeys = true
     private val trust = HostKeyAnswerer(gate) { !it.isMismatch || acceptChangedKeys }
     private val manager by lazy {
         val context = FakeContext(dir.root)
-        SessionManager(context, gate, KeyboardInteractiveGate(), NoopSessionAlerts(context), backend)
+        SessionManager(context, gate, questions, NoopSessionAlerts(context), backend)
             .apply { reconnectInitialDelayMs = 20 }
     }
 
@@ -111,6 +117,41 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
         server.awaitShell()
         server.dropAllSessions()
         waitFor(message = "never reconnected") { server.shells.size == 2 && status(id) == SessionStatus.CONNECTED }
+    }
+
+    private fun dropAndTimeTheReconnect(): Long {
+        val shells = server.shells.size
+        val dropped = System.nanoTime()
+        server.dropAllSessions()
+        waitFor(message = "never reconnected") {
+            server.shells.size > shells && manager.summaries.value.single().status == SessionStatus.CONNECTED
+        }
+        return (System.nanoTime() - dropped) / 1_000_000
+    }
+
+    /** Each drop used to start the backoff over: a server that ends every login was dialled every 2 s for good. */
+    @Test
+    fun `connections that drop at once are retried ever more slowly`() {
+        val id = open()
+        awaitStatus(id, SessionStatus.CONNECTED)
+        server.awaitShell()
+        repeat(5) { dropAndTimeTheReconnect() }
+        val sixth = dropAndTimeTheReconnect()
+        assertTrue("dialled again after $sixth ms", sixth >= 20L shl 5)
+    }
+
+    @Test
+    fun `a Jump Host's question says who asks, and closing the session ends it`() {
+        jump.keyboardInteractive = listOf(KiRound(listOf(KiPrompt("Verification code: ", false, "123456"))))
+        val hop = ProxyHop("127.0.0.1", jump.port, "bob", AuthMethod.KeyboardInteractive(questions.newPrompter()))
+        val spec = ConnectionSpec("127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"), hostId = null, proxyHops = listOf(hop))
+        val id = manager.openSession(spec)
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitFor(message = "never asked") { questions.pending.value.isNotEmpty() }
+        assertEquals("bob@127.0.0.1:${jump.port}", questions.pending.value.values.single().sessionLabel)
+        manager.closeSession(id)
+        waitFor(message = "the question outlived its session") { questions.pending.value.isEmpty() }
+        waitFor(message = "the Jump Host login was left open") { jump.openSessions == 0 }
     }
 
     /** The last screen used to be cleared at the first retry, just when the user wants to read it. */

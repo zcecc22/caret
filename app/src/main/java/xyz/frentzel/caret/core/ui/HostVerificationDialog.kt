@@ -81,7 +81,8 @@ private fun TofuDialog(request: HostVerificationRequest, modifier: Modifier = Mo
  */
 @Composable
 private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier = Modifier) {
-    var confirmText by remember { mutableStateOf("") }
+    // Per request: the word typed for one server must never unlock the next one's dialog.
+    var confirmText by remember(request) { mutableStateOf("") }
 
     AlertDialog(
         modifier = modifier,

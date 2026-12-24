@@ -13,4 +13,12 @@ class HostBadgeInitialsTest {
         assertEquals("?", initials("   "))
         assertEquals("ÜB", initials("über box"))
     }
+
+    @Test
+    fun `an emoji is one character, never half of one`() {
+        assertEquals("🚀", initials("🚀"))
+        assertEquals("🚀🌕", initials("🚀 🌕"))
+        assertEquals("A🚀", initials("a🚀"))
+        assertEquals("RO", initials("🚀 Rocket"))
+    }
 }

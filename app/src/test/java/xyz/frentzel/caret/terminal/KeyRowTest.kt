@@ -64,6 +64,16 @@ class KeyRowTest {
     }
 
     @Test
+    fun aTouchAndroidTakesAwayPressesNoArrow() {
+        row()
+        compose.onNodeWithContentDescription(RowKey.LEFT.description).performTouchInput { down(center); advanceEventTime(50); cancel() }
+        compose.waitForIdle()
+        assertTrue("sent $pressed", pressed.isEmpty())
+        compose.onNodeWithContentDescription(RowKey.LEFT.description).performClick()
+        assertEquals(1, pressed.size)
+    }
+
+    @Test
     fun everyKeyFitsAPhoneWithoutScrolling() {
         row()
         // Every cap ends before the keyboard button starts: past that, the strip scrolls and the

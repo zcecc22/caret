@@ -131,6 +131,9 @@ internal class HostEditorState(draft: HostDraft) {
 
     var error by mutableStateOf<String?>(null)
 
+    /** In the database, so the form is done with. Seen by whichever screen shows it, also one a rotation just made. */
+    var saved by mutableStateOf(false)
+
     /** A save in flight: a second tap on Save would otherwise insert the new server twice. */
     var saving by mutableStateOf(false)
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -156,6 +157,8 @@ private fun SelectionHandlePopup(
     targetYPx: Int,
     onDrag: (dx: Float, dy: Float) -> Unit,
 ) {
+    // The touch code starts with the first touch: read directly, this would keep that moment's cells.
+    val currentOnDrag by rememberUpdatedState(onDrag)
     val context = LocalContext.current
     val density = LocalDensity.current
     val (widthPx, heightPx) =
@@ -185,17 +188,15 @@ private fun SelectionHandlePopup(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             down.consume()
-                            var lastPosition = down.position
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) break
+                                // Not from the last position here: the handle's window moves with
+                                // the finger, and this accounts for that.
+                                val moved = change.positionChange()
                                 change.consume()
-                                onDrag(
-                                    change.position.x - lastPosition.x,
-                                    change.position.y - lastPosition.y
-                                )
-                                lastPosition = change.position
+                                currentOnDrag(moved.x, moved.y)
                             }
                         }
                     },

@@ -54,8 +54,11 @@ internal fun initials(name: String): String {
     val words = parts.filter { it.first().isLetter() }.takeIf { it.isNotEmpty() } ?: parts
     val letters = when {
         words.isEmpty() -> "?"
-        words.size == 1 -> words[0].take(2)
-        else -> "${words[0].first()}${words[1].first()}"
+        words.size == 1 -> words[0].takeCharacters(2)
+        else -> words[0].takeCharacters(1) + words[1].takeCharacters(1)
     }
     return letters.uppercase()
 }
+
+/** The first [n] code points: an emoji is two `Char`s, and half of one draws as a box. */
+private fun String.takeCharacters(n: Int): String = substring(0, offsetByCodePoints(0, minOf(n, codePointCount(0, length))))

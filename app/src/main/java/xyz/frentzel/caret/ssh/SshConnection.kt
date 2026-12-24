@@ -34,8 +34,6 @@ private const val LOG_TAG = "SshConnection"
 // this makes 240 and takes a quarter less time (measured on the JVM, 2026-12-24).
 private const val READ_BUFFER_SIZE = 32 * 1024
 
-/** See `SshConnection.onBell`. */
-
 /**
  * One SSH connection driving one [TerminalEmulator]. Owns the client and its shell plus the
  * reader coroutine feeding shell output into the emulator; several coexist under [SessionManager].

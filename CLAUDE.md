@@ -70,7 +70,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   File, each with Nerd Fonts' symbols (`symbols_nerd_font.ttf`) as its fallback (the user's call,
   2026-12-24). The renderer shrinks an icon evenly to its cell; Powerline's symbols fill theirs.
 - Fixed terminal behaviour: a blinking bar Cursor (a program may change its shape), 2,000 lines of
-  Scrollback, one wheel step per 3 rows, with mouse tracking a tap clicks and a drag is the wheel,
+  Scrollback, one wheel step per 2 rows, with mouse tracking a tap clicks and a drag is the wheel,
   while holding always selects on the phone and pinching always zooms, a held arrow key repeats at
   most 3 times faster when dragged, a Bell that vibrates at most once a second.
 - The terminal engine is Termux's `terminal-emulator`, a dependency built by JitPack from termux-app
@@ -130,8 +130,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   timeout, KEX timeout, and keepalives that expect a reply (`keepalive@openssh.com`, want-reply;
   a failure reply counts as alive) closing the transport after `keepAliveMaxMissed` unanswered.
   Never a heartbeat that needs no answer (sshj's and MINA's default). `SessionManager` probes
-  every connected session when the default network changes (`core/net/NetworkMonitor`). A change
-  to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
+  every connected session when the default network changes (`core/net/NetworkMonitor`).
+  Reconnect delays grow (2 s to 30 s) across drops too, and start over only once a connection has
+  lasted 30 s. A change to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
   reset, stalled connect) on both backends. `tools/bakeoff.sh` compares the backends over many runs.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.

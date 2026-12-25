@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
+import xyz.frentzel.caret.ssh.HardwareKeyState
 
 class KeyLabelsTest {
     private fun hardwareKey(alias: String?) = CredentialEntity(
@@ -20,8 +21,8 @@ class KeyLabelsTest {
 
     @Test
     fun hardwareKeyShowsItsSecurityLevel() {
-        assertEquals("ECDSA · StrongBox", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to HardwareKeyLevel.STRONGBOX)))
-        assertEquals("ECDSA · Secure Hardware", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to HardwareKeyLevel.SECURE_HARDWARE)))
+        assertEquals("ECDSA · StrongBox", keyDescription(hardwareKey("a"), hardware = mapOf("a" to HardwareKeyState(HardwareKeyLevel.STRONGBOX))))
+        assertEquals("ECDSA · Secure Hardware", keyDescription(hardwareKey("a"), hardware = mapOf("a" to HardwareKeyState(HardwareKeyLevel.SECURE_HARDWARE))))
     }
 
     @Test
@@ -31,7 +32,7 @@ class KeyLabelsTest {
 
     @Test
     fun hardwareKeyWithAnUnreadableEntryIsMissing() {
-        assertEquals("ECDSA · Missing", keyDescription(hardwareKey("a"), hardwareLevels = mapOf("a" to null)))
+        assertEquals("ECDSA · Missing", keyDescription(hardwareKey("a"), hardware = mapOf("a" to null)))
     }
 
     @Test

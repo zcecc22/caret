@@ -17,7 +17,7 @@ import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
-import xyz.frentzel.caret.ssh.hardwareKeyLevel
+import xyz.frentzel.caret.ssh.hardwareKeyState
 
 private class ThrowingInsertDao : CredentialDao {
     override suspend fun getById(id: Long): CredentialEntity? = null
@@ -43,13 +43,13 @@ class StoreHardwareKeyTest {
                     .build(),
             )
         }.generateKeyPair()
-        assertNotNull(hardwareKeyLevel(alias))
+        assertNotNull(hardwareKeyState(alias))
         val vault = CredentialVault(VaultCrypto(), ThrowingInsertDao(), BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
 
         assertThrows(IllegalStateException::class.java) {
             runBlocking { vault.storeHardwareKey(alias, "ecdsa-sha2-nistp256 AAAA k", "k") }
         }
 
-        assertNull(hardwareKeyLevel(alias))
+        assertNull(hardwareKeyState(alias))
     }
 }

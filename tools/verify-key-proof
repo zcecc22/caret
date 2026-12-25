@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Usage: verify-key-proof [--offline] FILE [PUBLIC_KEY]
+
+Checks a proof from Caret's "Share Proof": that the SSH Key in FILE was made inside a phone's Secure
+Hardware and can't leave it, and whether that hardware asks for a fingerprint. PUBLIC_KEY is the
+public key you were given or have in authorized_keys (a line, or a file holding one); without it,
+only the Key named in FILE is proven.
+
+The certificates must lead to one of Google's attestation roots (attestation-roots.pem, beside this
+script), and none may be on Google's list of revoked ones, which is downloaded unless --offline.
+Expiry is ignored: the proof is about when the Key was made. Needs python3 and openssl (3.5 or newer
+for Google's post-quantum root). Exits 0 only if everything required holds.
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from datetime import datetime, timezone
+
+ROOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "attestation-roots.pem")
+STATUS_URL = "https://android.googleapis.com/attestation/status"
+ATTESTATION = bytes.fromhex("060a2b06010401d679020111")  # 1.3.6.1.4.1.11129.2.1.17
+CARET = "xyz.frentzel.caret"
+CARET_SIGNER = "8d938d611931c5aaaa4d9516cc2f3551cadf37fb8003b891f1f4fbb756b06ae9"
+LEVELS = {0: "software", 1: "Secure Hardware (TEE)", 2: "StrongBox"}
+BOOT = {0: "verified", 1: "verified with the owner's own key", 2: "not verified: the bootloader is unlocked", 3: "failed"}
+PURPOSE, AUTH_NONE, AUTH_TYPE, AUTH_TIMEOUT, CREATED, ORIGIN, ROOT_OF_TRUST, OS_VERSION, OS_PATCH, APPLICATION = (
+    1, 503, 504, 505, 701, 702, 704, 705, 706, 709)
+
+
+class Invalid(Exception):
+    pass
+
+
+def der(data):
+    """[(tag, content, whole element)] of the DER elements in data; a tag is (first byte, number)."""
+    found, at = [], 0
+    try:
+        while at < len(data):
+            start, first = at, data[at]
+            number, at = first & 0x1F, at + 1
+            if number == 0x1F:
+                number = 0
+                while True:
+                    number, at = number << 7 | data[at] & 0x7F, at + 1
+                    if not data[at - 1] & 0x80:
+                        break
+            length, at = data[at], at + 1
+            if length & 0x80:
+                size = length & 0x7F
+                length, at = int.from_bytes(data[at:at + size], "big"), at + size
+            if at + length > len(data):
+                raise Invalid("a certificate is cut short")
+            found.append(((first, number), data[at:at + length], data[start:at + length]))
+            at += length
+    except IndexError:
+        raise Invalid("a certificate is cut short") from None
+    return found
+
+
+def number(content):
+    return int.from_bytes(content, "big")
+
+
+class Certificate:
+    def __init__(self, body):
+        fields = der(der(der(body)[0][1])[0][1])
+        if fields[0][0][0] == 0xA0:
+            fields = fields[1:]
+        self.serial = number(fields[0][1])
+        self.key = der(fields[5][1])[1][1][1:]  # the BIT STRING, without its count of unused bits
+        self.attestation = None
+        extensions = [content for tag, content, _ in fields if tag[0] == 0xA3]
+        for _, extension, _ in der(der(extensions[0])[0][1]) if extensions else []:
+            parts = der(extension)
+            if parts[0][2] == ATTESTATION:
+                if self.attestation is not None:
+                    raise Invalid("a certificate describes the Key twice")
+                self.attestation = parts[-1][1]
+
+
+def authorizations(content):
+    return {tag[1]: der(value) for tag, value, _ in der(content)}
+
+
+def point_of(line):
+    """The P-256 point of an `ecdsa-sha2-nistp256` public key line, options and comment ignored."""
+    match = re.search(r"\becdsa-sha2-nistp256\s+([A-Za-z0-9+/=]+)", line)
+    if not match:
+        raise Invalid("no ecdsa-sha2-nistp256 public key found: Secure Hardware makes only those")
+    try:
+        blob = base64.b64decode(match[1], validate=True)
+    except ValueError:
+        raise Invalid("the public key line is damaged") from None
+    fields = []
+    while blob:
+        size = number(blob[:4])
+        if len(blob) < 4 + size:
+            raise Invalid("the public key line is damaged")
+        fields.append(blob[4:4 + size])
+        blob = blob[4 + size:]
+    if len(fields) != 3 or fields[0] != b"ecdsa-sha2-nistp256" or fields[1] != b"nistp256" or len(fields[2]) != 65:
+        raise Invalid("the public key line is damaged")
+    return fields[2]
+
+
+def check_chain(pems, roots):
+    with tempfile.TemporaryDirectory() as work:
+        leaf, others = os.path.join(work, "leaf.pem"), os.path.join(work, "others.pem")
+        with open(leaf, "w", encoding="ascii") as file:
+            file.write(pems[0])
+        with open(others, "w", encoding="ascii") as file:
+            file.write("\n".join(pems[1:]))
+        run = subprocess.run(
+            ["openssl", "verify", "-no_check_time", "-no-CApath", "-no-CAstore", "-CAfile", roots, "-untrusted", others, leaf],
+            capture_output=True, text=True, check=False)
+    if run.returncode != 0:
+        reason = re.search(r"error \d+ at .*?: (.*)", run.stdout + run.stderr)
+        raise Invalid(f"the certificates don't lead to Google ({reason[1] if reason else 'openssl refused them'})")
+
+
+def revoked_serials():
+    request = urllib.request.Request(STATUS_URL, headers={"Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return set(json.load(response)["entries"])
+    except (OSError, ValueError, KeyError) as error:
+        raise Invalid(f"couldn't load Google's list of revoked certificates ({error}); --offline skips it") from None
+
+
+def verify(text, public_key=None, revoked=None, roots=ROOTS):
+    """The facts proven, as (name, value) pairs. Raises Invalid unless the Key was made in Secure Hardware."""
+    pems = re.findall(r"-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----", text)
+    if len(pems) < 2:
+        raise Invalid("there are no certificates in this file")
+    try:
+        chain = [Certificate(base64.b64decode("".join(pem.split("-----")[2].split()))) for pem in pems]
+    except (IndexError, ValueError):
+        raise Invalid("a certificate is damaged") from None
+
+    named = point_of(text.split("-----BEGIN")[0])
+    if public_key is not None and point_of(public_key) != named:
+        raise Invalid("this proof is for a different Key than the one you gave")
+    if chain[0].key != named:
+        raise Invalid("the certificates are for a different Key")
+    check_chain(pems, roots)
+    # Only the Key's own certificate may describe a Key: one made under another Key proves nothing.
+    if any(certificate.attestation is not None for certificate in chain[1:]):
+        raise Invalid("a certificate in the middle describes a Key itself")
+    for certificate in chain:
+        if revoked and (f"{certificate.serial:x}" in revoked or str(certificate.serial) in revoked):
+            raise Invalid("Google has revoked one of the certificates: this phone's proofs can't be trusted")
+    if chain[0].attestation is None:
+        raise Invalid("the Key's certificate doesn't say how it was made")
+
+    try:
+        fields = der(der(chain[0].attestation)[0][1])
+        level = min(number(fields[1][1]), number(fields[3][1]))
+        software, hardware = authorizations(fields[6][1]), authorizations(fields[7][1])
+        if level not in (1, 2):
+            raise Invalid("the Key was made in software")
+        if ORIGIN not in hardware or number(hardware[ORIGIN][0][1]) != 0:
+            raise Invalid("the Key was not made there but brought in, so copies may exist")
+        purposes = {number(value) for _, value, _ in der(hardware[PURPOSE][0][1])}
+        if 2 not in purposes or 7 in purposes:
+            raise Invalid("this isn't a Key for signing")
+
+        facts = [("Made in", LEVELS[level]), ("Can be copied", "no")]
+        if AUTH_NONE in hardware or AUTH_TYPE not in hardware:
+            facts.append(("Fingerprint", "not enforced by the hardware"))
+        else:
+            kind = "fingerprint or face" if number(hardware[AUTH_TYPE][0][1]) == 2 else "fingerprint, face or screen lock"
+            timeout = hardware.get(AUTH_TIMEOUT)
+            how_often = f"once per {number(timeout[0][1])} seconds" if timeout else "for every Signature"
+            facts.append(("Fingerprint", f"enforced by the hardware, {how_often} ({kind})"))
+        if ROOT_OF_TRUST in hardware:
+            facts.append(("Android", BOOT.get(number(der(hardware[ROOT_OF_TRUST][0][1])[2][1]), "unknown")))
+        if OS_VERSION in hardware:
+            version = f"{number(hardware[OS_VERSION][0][1]):06d}"
+            patch = f"{number(hardware[OS_PATCH][0][1])}" if OS_PATCH in hardware else ""
+            facts.append(("Android version", f"{int(version[:-4])}" + (f", patched {patch[:4]}-{patch[4:6]}" if patch else "")))
+        if CREATED in software:
+            made = datetime.fromtimestamp(number(software[CREATED][0][1]) / 1000, timezone.utc)
+            facts.append(("Made on", f"{made:%Y-%m-%d %H:%M} UTC, by the phone's clock"))
+        if APPLICATION in software:
+            packages, signers = der(der(software[APPLICATION][0][1])[0][1])
+            names = [der(package)[0][1].decode("utf-8", "replace") for _, package, _ in der(packages[1])]
+            genuine = names == [CARET] and [value.hex() for _, value, _ in der(signers[1])] == [CARET_SIGNER]
+            shown = ", ".join(name if name.isprintable() else repr(name) for name in names)
+            facts.append(("Made by", "Caret, as released" if genuine else f"{shown} (not a released Caret)"))
+        return facts
+    except (IndexError, KeyError, OverflowError, OSError, ValueError):
+        raise Invalid("the Key's description can't be read") from None
+
+
+def main():
+    arguments = [argument for argument in sys.argv[1:] if argument != "--offline"]
+    offline = len(arguments) != len(sys.argv) - 1
+    if not 1 <= len(arguments) <= 2 or arguments[0].startswith("-"):
+        sys.exit(__doc__)
+    try:
+        with open(arguments[0], encoding="utf-8", errors="replace") as file:
+            text = file.read()
+        public_key = arguments[1] if len(arguments) == 2 else None
+        if public_key and os.path.exists(public_key):
+            with open(public_key, encoding="utf-8", errors="replace") as file:
+                public_key = file.read()
+        facts = verify(text, public_key, None if offline else revoked_serials())
+    except (Invalid, OSError) as error:
+        sys.exit(f"NOT PROVEN: {error}")
+    print("PROVEN by Google's attestation" + (" (revocation not checked)" if offline else ""))
+    if public_key is None:
+        print("  Compare this with the Key you have: " + text.strip().splitlines()[0])
+    for name, value in facts:
+        print(f"  {name}: {value}")
+
+
+if __name__ == "__main__":
+    main()

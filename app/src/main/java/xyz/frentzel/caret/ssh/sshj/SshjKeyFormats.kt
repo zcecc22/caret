@@ -23,7 +23,7 @@ internal object SshjKeyFormats : KeyFormats {
             read(keyFileText(text), passphrase)
         } catch (e: Exception) {
             // sshj and Bouncy Castle also throw unchecked exceptions at a damaged file.
-            throw translate(e)
+            throw translate(e, passphraseSuspect = passphrase != null && ENCRYPTED_PEM.containsMatchIn(text))
         }
 
     private fun read(text: String, passphrase: String?): DecodedKey {
@@ -36,12 +36,16 @@ internal object SshjKeyFormats : KeyFormats {
         }
     }
 
-    private fun translate(e: Exception): Exception {
+    /** The PEM formats without a checksum: a wrong passphrase can decrypt to garbage, and then only reading that fails. */
+    private val ENCRYPTED_PEM = Regex("Proc-Type:\\s*4,\\s*ENCRYPTED|BEGIN ENCRYPTED PRIVATE KEY")
+
+    private fun translate(e: Exception, passphraseSuspect: Boolean): Exception {
         val message = e.message ?: e.javaClass.simpleName
         return when {
             e is KeyDecryptionFailedException || message.contains("passphrase", ignoreCase = true) ||
                 message.contains("password", ignoreCase = true) -> KeyDecryptionFailed(message, e)
             message.contains("No provider available", ignoreCase = true) -> UnsupportedKeyFormat(message, e)
+            passphraseSuspect -> KeyDecryptionFailed("Wrong Passphrase, or the File is damaged.", e)
             // Never sshj's own wording: it quotes the line it failed on, which can be the Private Key.
             else -> UnsupportedKeyFormat("The File is damaged, incomplete, or of a Key Type Caret can't read.", e)
         }

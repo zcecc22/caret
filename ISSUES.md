@@ -312,17 +312,25 @@ Needs a phone: how much of the prompt shows without scrolling, and the switch on
 Filed under the Key's fingerprint, so nothing is passed through the connection code. A run of the same
 request takes one line.
 ## Tier 40: Secure Hardware Keys
-### [ ] T40.1 Fingerprint enforced by the security chip
-### [ ] T40.2 Share Proof, and a checker for it
+### [x] T40.1 Fingerprint enforced by the security chip
+Needs the phone: generate a Key with the switch on, sign in twice (two prompts), refuse one, and a
+forwarded `git push`. The emulator has no fingerprint.
+### [x] T40.2 Share Proof, and a checker for it
+Checked on Google's samples from Android 9, 16 and 17. Needs the phone: a proof from Caret itself.
 ## Tier 41: Certificates for Security Keys
-### [ ] T41.1 Sign in with an sk Certificate
+### [x] T41.1 Sign in with an sk Certificate
+Signs in to the real `sshd` with software keys of both types. Needs a real YubiKey. MINA has no type
+for it, so its run is skipped.
+### [x] T41.2 A wrong Passphrase for an old PEM Key sometimes read as "not a Key File"
+About 1 in 256. Found by the gate failing at random.
 
 ## Proposed commits
 
-Not yet committed:
-- `feat(agent): see the command and purpose behind each Signature, and a history` (T38, T39: one commit, they share files)
+Not yet committed: nothing.
 
 Committed as:
+- `feat(keys): fingerprint enforced in hardware, provable Keys, Security Key Certificates` (T40, T41: one commit, they share files)
+- `feat(agent): see the command and purpose behind each Signature, and a history` (T38, T39)
 - `feat(security): keep secrets out of screenshots and block overlays on dialogs` (T36)
 - `build: reproducible releases, a split release workflow and a security policy` (T37)
 - `fix: three bug searches: server ids, image filter, pasted Keys, rotation and more` (T33-T35, one commit, the tiers share files)

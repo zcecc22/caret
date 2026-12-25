@@ -29,6 +29,7 @@ internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): Strin
         }
     }
     e.causes().filterIsInstance<SecurityKeyFailed>().firstOrNull()?.let { return it.message ?: "The Security Key failed." }
+    e.causes().filterIsInstance<HardwareKeyLost>().firstOrNull()?.let { return it.message!! }
     return when (e.signRefusal()) {
         SignRefusal.NO_SCREEN -> "Signing in needs your fingerprint and Caret wasn't on screen to ask."
         SignRefusal.DECLINED -> "You refused the Signature."
@@ -72,7 +73,7 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
 internal fun Throwable.makesRetryPointless(): Boolean {
     // Every attempt with a security key needs the user's hand on it: retrying on a backoff would
     // only ask again (or, off screen, fail again). The user retries from the session instead.
-    if (causes().any { it is SecurityKeyRefused || it is SecurityKeyFailed }) return true
+    if (causes().any { it is SecurityKeyRefused || it is SecurityKeyFailed || it is HardwareKeyLost }) return true
     return when (signRefusal()) {
         SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
         SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false

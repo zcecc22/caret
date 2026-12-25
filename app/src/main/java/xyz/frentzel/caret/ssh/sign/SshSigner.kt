@@ -43,8 +43,11 @@ fun signatureAlgorithmsFor(keyType: String): List<String> = when (keyType) {
     else -> listOf(keyType)
 }
 
-/** The certificate form of a signature algorithm: `rsa-sha2-512` becomes `rsa-sha2-512-cert-v01@openssh.com`. */
-fun certificateAlgorithm(algorithm: String): String = "$algorithm$CERT_SUFFIX"
+/**
+ * The certificate form of a signature algorithm: `rsa-sha2-512` becomes
+ * `rsa-sha2-512-cert-v01@openssh.com`, and `sk-ssh-ed25519@openssh.com` `sk-ssh-ed25519-cert-v01@openssh.com`.
+ */
+fun certificateAlgorithm(algorithm: String): String = "${algorithm.removeSuffix("@openssh.com")}$CERT_SUFFIX"
 
 private fun jcaSignatureName(algorithm: String): String = when (algorithm) {
     RSA_SHA2_512 -> "SHA512withRSA"
@@ -65,7 +68,12 @@ private fun isEcdsa(algorithm: String) = algorithm.startsWith("ecdsa-sha2-") || 
  * the key: AndroidKeyStore for a Keystore key (which has no `getS()` and no encoding), the platform
  * or Bouncy Castle (pinned for Ed25519) for the rest.
  */
-class JcaSigner(private val privateKey: PrivateKey, override val publicKey: SshPublicKey) : SshSigner {
+class JcaSigner(
+    private val privateKey: PrivateKey,
+    override val publicKey: SshPublicKey,
+    /** The Keystore signs with this key only what a fingerprint has just unlocked: [begin], the prompt, [finish]. */
+    val unlockedPerSignature: Boolean = false,
+) : SshSigner {
     init {
         require(!publicKey.isCertificate && !publicKey.isSecurityKey) { "not a plain key: ${publicKey.type}" }
     }
@@ -73,12 +81,17 @@ class JcaSigner(private val privateKey: PrivateKey, override val publicKey: SshP
     override val algorithms: List<String> = signatureAlgorithmsFor(publicKey.type)
 
     override fun sign(algorithm: String, data: ByteArray): ByteArray {
+        return finish(algorithm, begin(algorithm), data)
+    }
+
+    fun begin(algorithm: String): Signature {
         require(algorithm in algorithms) { "${publicKey.type} cannot sign $algorithm" }
-        val raw = Signature.getInstance(jcaSignatureName(algorithm)).run {
-            initSign(privateKey)
-            update(data)
-            sign()
-        }
+        return Signature.getInstance(jcaSignatureName(algorithm)).apply { initSign(privateKey) }
+    }
+
+    fun finish(algorithm: String, begun: Signature, data: ByteArray): ByteArray {
+        begun.update(data)
+        val raw = begun.sign()
         val signature = if (isEcdsa(algorithm)) Der.toSshEcdsa(raw) else raw
         return SshWireWriter().string(algorithm).string(signature).bytes()
     }
@@ -99,7 +112,7 @@ class CertificateSigner(private val inner: SshSigner, certificate: SshPublicKey)
 
     override fun sign(algorithm: String, data: ByteArray): ByteArray {
         require(algorithm in algorithms) { "${publicKey.type} cannot sign $algorithm" }
-        return inner.sign(algorithm.removeSuffix(CERT_SUFFIX), data)
+        return inner.sign(inner.algorithms.first { certificateAlgorithm(it) == algorithm }, data)
     }
 }
 

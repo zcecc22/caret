@@ -9,6 +9,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 |---|---|
 | Saved Passwords and Private Keys are encrypted with a key held in the Android Keystore. | `VaultCryptoTest` (*emulator*) |
 | A Secure Hardware Key is generated in the phone's security chip and can't be exported. If the chip can't make it, Caret refuses instead of falling back to software. | `HardwareKeyTest` (*emulator*) |
+| You can prove that to someone else: the phone's certificates for the Key lead to Google's roots. | `tools/verify-key-proof`, `tools/test-verify-key-proof.py`, `HardwareKeyProofTest` |
+| With Require Fingerprint for Every Signature, the prompt unlocks one Signature and no more, and a Key is never made without the requirement you asked for. | `SignatureGateTest`, `HardwareKeyTest` (*emulator*) |
 | A Key asks before every Signature, unless you turned that off for it. No approval covers a second one. Turning it off needs your fingerprint. | `SignatureGateTest`, `ConfirmSignaturesTest`, `LiveServerSessionTest` |
 | A request through the forwarded agent says what it is for. A destination is named only if that Host's own signature proves it, and data Caret can't identify is said to be unidentified. | `AgentRequestTest`, `OpenSshAgentTest` (the real `ssh` and `git`) |
 | Text a Host puts in a request or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest` |
@@ -53,8 +55,12 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 - **Your unlocked phone in someone else's hands**, unless the Credential needs Biometric Unlock (off
   by default) or the Key confirms its Signatures (on by default, but off on a phone that had no
   fingerprint set up when the Key was added).
-- **The confirmation is Caret's own.** For Confirm Signatures, Caret asks for your fingerprint and
-  then signs. The security chip itself would sign without it.
+- **Confirm Signatures is Caret's own check.** Caret asks for your fingerprint and then signs; the
+  security chip itself would sign without it. Only a Secure Hardware Key generated with Require
+  Fingerprint for Every Signature is refused by the chip. That refusal is Android's and the chip's
+  work: no automatic test here covers it, as the emulator has no fingerprint.
+- **A proof's limits.** It shows where a Key was made and what its hardware enforces, not who holds the
+  phone. It rests on Google's roots and the phone maker's keys.
 - **A hostile server you type into.** It sees everything you type and can show you anything. With
   Agent Forwarding on, its administrator can ask your Keys to sign while you are connected. A Key that
   confirms its Signatures shows what each is for. One that doesn't signs without asking, and you only

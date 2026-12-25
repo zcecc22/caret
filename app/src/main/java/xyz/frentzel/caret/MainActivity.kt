@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
                 p.title,
                 p.subtitle,
                 description = p.description,
+                unlocks = p.unlocks,
             )
             true
         } catch (e: CancellationException) {

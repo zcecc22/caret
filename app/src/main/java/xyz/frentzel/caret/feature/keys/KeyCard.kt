@@ -38,7 +38,7 @@ import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSecurityKey
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
-import xyz.frentzel.caret.ssh.HardwareKeyLevel
+import xyz.frentzel.caret.ssh.HardwareKeyState
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.FingerprintBlock
 
@@ -46,17 +46,19 @@ import xyz.frentzel.caret.ui.design.FingerprintBlock
 internal fun KeyCard(
     key: CredentialEntity,
     usage: String,
-    hardwareLevels: Map<String, HardwareKeyLevel?>,
+    hardware: Map<String, HardwareKeyState?>,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onConfirmSignatures: (Boolean) -> Unit,
     onRename: () -> Unit,
     onHistory: (fingerprint: String) -> Unit,
+    onShareProof: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val fingerprint = remember(key.publicKeyText) { key.publicKeyText?.let(SshPublicKey::fromLine)?.sha256Fingerprint }
     val name = credentialLabel(key)
-    val description = keyDescription(key, hardwareLevels = hardwareLevels)
+    val description = keyDescription(key, hardware = hardware)
+    val state = key.keystoreAlias?.let { hardware[it] }
     var menuOpen by remember { mutableStateOf(false) }
     Card(
         shape = MaterialTheme.shapes.large,
@@ -105,6 +107,11 @@ internal fun KeyCard(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_sym_history), contentDescription = null) },
                             onClick = { menuOpen = false; onHistory(fingerprint) },
                         )
+                        if (state?.hasProof == true) DropdownMenuItem(
+                            text = { Text("Share Proof") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_sym_share), contentDescription = null) },
+                            onClick = { menuOpen = false; onShareProof() },
+                        )
                         DropdownMenuItem(
                             text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
@@ -122,8 +129,14 @@ internal fun KeyCard(
             if (fingerprint != null) {
                 FingerprintBlock(fingerprint = fingerprint, modifier = Modifier.padding(end = 12.dp))
             }
-            // A security key asks for its own touch on every signature.
-            if (!key.isSecurityKey()) {
+            if (state?.needsFingerprint == true) {
+                Text(
+                    "Fingerprint enforced by the security chip",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(end = 12.dp, top = 8.dp, bottom = 12.dp),
+                )
+                // A security key asks for its own touch on every signature.
+            } else if (!key.isSecurityKey()) {
                 // Explained once, under the list, instead of on every card.
                 SettingsSwitch(
                     title = "Confirm Signatures",

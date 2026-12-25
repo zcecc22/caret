@@ -32,10 +32,10 @@ import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.feature.keys.keyDescription
-import xyz.frentzel.caret.feature.keys.rememberHardwareLevels
+import xyz.frentzel.caret.feature.keys.rememberHardwareStates
 import xyz.frentzel.caret.feature.settings.SettingsSectionHeader
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
-import xyz.frentzel.caret.ssh.HardwareKeyLevel
+import xyz.frentzel.caret.ssh.HardwareKeyState
 import xyz.frentzel.caret.ui.design.CollapsibleSection
 import xyz.frentzel.caret.ui.design.ColorSwatch
 import xyz.frentzel.caret.ui.design.MachineText
@@ -96,7 +96,7 @@ internal fun ServerFields(form: HostEditorState) {
 internal fun ConnectionFields(form: HostEditorState, hostDao: HostDao, storedKeys: List<CredentialEntity>?) {
     val hostsFlow = remember(hostDao) { hostDao.observeAll() }
     val allHosts by hostsFlow.collectAsState(initial = emptyList())
-    val hardwareLevels = rememberHardwareLevels(storedKeys.orEmpty())
+    val hardware = rememberHardwareStates(storedKeys.orEmpty())
     CollapsibleSection("Connection") {
         // Excludes this server itself. A longer cycle takes walking the whole chain, which
         // resolveProxyChain does at connect time with a clear error.
@@ -149,7 +149,7 @@ internal fun ConnectionFields(form: HostEditorState, hostDao: HostDao, storedKey
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = picked, onCheckedChange = null)
-                    KeyChoice(key, forwarded = true, hardwareLevels = hardwareLevels)
+                    KeyChoice(key, forwarded = true, hardware = hardware)
                 }
             }
             if (storedKeys != null) {
@@ -202,11 +202,11 @@ internal fun AppearanceFields(form: HostEditorState) {
 }
 
 @Composable
-internal fun KeyChoice(key: CredentialEntity, hardwareLevels: Map<String, HardwareKeyLevel?>, forwarded: Boolean = false) {
+internal fun KeyChoice(key: CredentialEntity, hardware: Map<String, HardwareKeyState?>, forwarded: Boolean = false) {
     Column(modifier = Modifier.padding(start = 8.dp)) {
         Text(credentialLabel(key), style = MaterialTheme.typography.titleSmall)
         Text(
-            keyDescription(key, forwarded, hardwareLevels),
+            keyDescription(key, forwarded, hardware),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

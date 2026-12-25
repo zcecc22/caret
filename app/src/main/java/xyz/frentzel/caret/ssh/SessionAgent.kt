@@ -79,7 +79,7 @@ internal class SessionAgent(
         job.invokeOnCompletion { jobs.remove(job) }
     }
 
-    /** The signer to use, or null if the user refused. */
+    /** A signer that asks first, if the Key does, or null once forwarding has ended. */
     private fun approve(key: AgentKey, request: AgentRequest): SshSigner? {
         val approval = key.signApproval
         // Only for a prompt: a Key that signs without asking isn't worth a command on the server.
@@ -88,12 +88,10 @@ internal class SessionAgent(
         val command = found.joinToString(" or ") { it.shown }.ifEmpty { null }
         // The channel can outlive end() by one request: nothing is signed after it.
         if (keys.isEmpty()) return null
-        if (approval != null && approval.gate.confirm(owner, asked.prompt) != null) {
-            log.record(key.signer.publicKey, asked.purpose, host, signed = false, command)
-            return null
-        }
         val text = listOfNotNull(asked.prompt.title, asked.prompt.subtitle, asked.prompt.description).joinToString("\n")
-        return key.signerFor(owner, text).recordedIn(log, asked.purpose, host, command)
+        val signer = key.signerFor(owner, text)
+        val asking = if (approval == null) signer else gatedSigner(signer) { begun -> approval.gate.confirm(owner, asked.prompt.copy(unlocks = begun)) }
+        return asking.recordedIn(log, asked.purpose, host, command)
     }
 
     // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will

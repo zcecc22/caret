@@ -104,11 +104,7 @@ class HostEditorStateTest {
     }
 
     @Test
-    fun `a Certificate for a Security Key says it is not supported`() {
-        assertEquals(
-            "Caret can't sign in with a Certificate for a Security Key yet.",
-            certificateProblem("sk-ssh-ed25519-cert-v01@openssh.com AAAA me", "sk-ssh-ed25519@openssh.com AAAA"),
-        )
+    fun `text that is no Certificate is refused`() {
         assertEquals("Not an OpenSSH Certificate", certificateProblem("hello", null))
     }
 }

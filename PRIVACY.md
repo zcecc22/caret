@@ -32,6 +32,11 @@ preferences and the Android Keystore. None of it is sent to the developer or any
 The app connects, over SSH, only to the hosts **you** configure. That traffic goes directly from
 your device to the server you specified. Caret has no backend server of its own.
 
+**Share Proof** hands the app you pick a key's public key and the certificates your phone made for it.
+They can show the phone's Android version, patch level and kind of security chip. Caret never sends
+them by itself. When a key is generated, Android may fetch such certificates from Google; Caret
+isn't part of that.
+
 ## Third parties
 
 Caret does not integrate any third-party analytics, advertising, or tracking SDKs.

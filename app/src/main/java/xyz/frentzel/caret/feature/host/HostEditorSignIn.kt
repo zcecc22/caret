@@ -41,7 +41,7 @@ import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.isSshKey
 import xyz.frentzel.caret.feature.keys.KEY_FILE_FORMATS
-import xyz.frentzel.caret.feature.keys.rememberHardwareLevels
+import xyz.frentzel.caret.feature.keys.rememberHardwareStates
 import xyz.frentzel.caret.feature.settings.SettingsPicker
 import xyz.frentzel.caret.feature.settings.SettingsSectionHeader
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
@@ -118,7 +118,7 @@ private fun StoredKeyFields(
     loginKeys: List<CredentialEntity>,
     activity: ComponentActivity,
 ) {
-    val hardwareLevels = rememberHardwareLevels(loginKeys)
+    val hardware = rememberHardwareStates(loginKeys)
     if (storedKeys != null && loginKeys.isEmpty()) {
         val none = if (storedKeys.any { it.isSshKey() }) "No Keys that can sign in yet." else "No Keys yet."
         DimText("$none Pick Import a Key or Generate a Key instead.")
@@ -128,7 +128,7 @@ private fun StoredKeyFields(
             selected = key.id == form.storedKeyId,
             onClick = { form.pickStoredKey(key.id, key.certificate) },
             modifier = Modifier.fillMaxWidth(),
-        ) { KeyChoice(key, hardwareLevels = hardwareLevels) }
+        ) { KeyChoice(key, hardware = hardware) }
     }
     val picked = loginKeys.firstOrNull { it.id == form.storedKeyId }
     if (picked?.type == CredentialType.PRIVATE_KEY.name) {

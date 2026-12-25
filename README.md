@@ -38,7 +38,7 @@ system keyboard, which the tests can't draw.
 
 <!-- gallery:start -->
 <details>
-<summary>All screens (38)</summary>
+<summary>All screens (39)</summary>
 
 <table>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
@@ -46,14 +46,14 @@ system keyboard, which the tests can't draw.
 <tr><td align="center" valign="top"><img src="docs/screenshots/terminal-session.png" width="240" alt="A live Session"><br><sub>A live Session</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-session-sheet.png" width="240" alt="Sessions, from the first key of the key row"><br><sub>Sessions, from the first key of the key row</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-search.png" width="240" alt="Scrollback search"><br><sub>Scrollback search</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/terminal-scrolled-back.png" width="240" alt="Scrolled back"><br><sub>Scrolled back</sub></td><td align="center" valign="top"><img src="docs/screenshots/terminal-failed.png" width="240" alt="A connection that failed"><br><sub>A connection that failed</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor.png" width="240" alt="A new server"><br><sub>A new server</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/signature-history.png" width="240" alt="Signature History: what a Key signed, for which Host and command"><br><sub>Signature History: what a Key signed, for which Host and command</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-hardware.png" width="240" alt="A Key whose fingerprint the security chip enforces"><br><sub>A Key whose fingerprint the security chip enforces</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/signature-history.png" width="240" alt="Signature History: what a Key signed, for which Host and command"><br><sub>Signature History: what a Key signed, for which Host and command</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
 </table>
 </details>
 <!-- gallery:end -->
@@ -61,8 +61,10 @@ system keyboard, which the tests can't draw.
 ## Features
 
 - Password, private key (imported or generated on device), hardware-backed Keystore keys and
-  keyboard-interactive auth. OpenSSH user certificates can be stored with any key, Ed25519
-  included, except FIDO2 security keys.
+  keyboard-interactive auth. OpenSSH user certificates can be stored with any key, FIDO2 security
+  keys included.
+- Hardware-backed keys can require your fingerprint for every signature, enforced by the security
+  chip, and can prove where they were made ([check a key's proof](#check-a-keys-proof)).
 - FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
   PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent
@@ -160,6 +162,19 @@ for unverified apps in its developer settings, or run `adb install caret-X.Y.Z.a
 - **That it is this source:** `tools/reproduce.sh X.Y.Z` builds the version again on your computer
   and compares it with the published APK, byte for byte except the signature.
 
+### Check a key's proof
+
+A key generated in Secure Hardware has **Share Proof** in its menu, unless the phone can't certify
+keys. It shares the phone's certificates for that key. On a computer, with this repository:
+
+```sh
+tools/verify-key-proof proof.txt "ecdsa-sha2-nistp256 AAAA…"    # the key from authorized_keys
+```
+
+It checks them against Google's roots and revocation list, and says whether the key was made in the
+security chip, whether the chip enforces a fingerprint, and which Android the phone ran. Keys made
+before v0.17.0 have no proof.
+
 ## Security
 
 [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) lists what Caret protects, the test behind each
@@ -245,8 +260,8 @@ Caret also builds on:
 - **Agent forwarding you can judge:** each request is read before it is signed, so the prompt names the
   destination (proven, through OpenSSH's session binding) or the purpose, with the command behind it.
   Every request asks, and a history keeps what was signed.
-- **Certificates:** OpenSSH user certificates for RSA, ECDSA and Ed25519 keys, sent exactly as the
-  CA signed them.
+- **Certificates:** OpenSSH user certificates for RSA, ECDSA, Ed25519 and security keys, sent
+  exactly as the CA signed them.
 - **Post-quantum and hardened crypto:** ML-KEM proven to negotiate, and `sntrup761x25519-sha512`
   added (sshj has no NTRU Prime), so OpenSSH 9.0 to 9.8 servers get a post-quantum exchange too.
   Caret's own algorithm policy drops what ssh-audit flags (NIST curves, group exchange, MACs

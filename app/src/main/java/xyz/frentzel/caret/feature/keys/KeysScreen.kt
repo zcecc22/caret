@@ -65,6 +65,7 @@ import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.fido.downloadResidentKeys
 import xyz.frentzel.caret.ssh.generateHardwareKey
 import xyz.frentzel.caret.ssh.generateKeyPair
+import xyz.frentzel.caret.ssh.hardwareKeyProof
 import xyz.frentzel.caret.ssh.port.KeyFormats
 import xyz.frentzel.caret.ssh.publicKeyLineOf
 import xyz.frentzel.caret.ui.design.AlertDialog
@@ -101,7 +102,7 @@ fun KeysScreen(
     // Null until the database has answered, so a phone with Keys never flashes "No Keys yet".
     val credentials by credentialsFlow.collectAsState<List<CredentialEntity>, List<CredentialEntity>?>(initial = null)
     val keys = credentials.orEmpty().filter { it.isSshKey() }
-    val hardwareLevels = rememberHardwareLevels(keys)
+    val hardware = rememberHardwareStates(keys)
     val hostsOrNull by hostsFlow.collectAsState<List<HostEntity>, List<HostEntity>?>(initial = null)
     val hosts = hostsOrNull.orEmpty()
 
@@ -194,7 +195,7 @@ fun KeysScreen(
                         KeyCard(
                             key = key,
                             usage = keyUsageSummary(key.id, hosts),
-                            hardwareLevels = hardwareLevels,
+                            hardware = hardware,
                             onCopy = {
                                 message = null
                                 scope.launch {
@@ -206,11 +207,7 @@ fun KeysScreen(
                             },
                             onShare = {
                                 key.publicKeyText?.let {
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, it)
-                                    }
-                                    activity.startActivity(Intent.createChooser(send, null))
+                                    activity.shareText(it)
                                 }
                             },
                             onConfirmSignatures = { confirm ->
@@ -219,6 +216,14 @@ fun KeysScreen(
                                 }
                             },
                             onRename = { message = null; renamingId = key.id },
+                            onShareProof = {
+                                scope.launch {
+                                    val proof = withContext(Dispatchers.IO) {
+                                        runCatching { hardwareKeyProof(key.keystoreAlias!!, key.publicKeyText!!) }.getOrNull()
+                                    }
+                                    if (proof == null) message = "Couldn't read the proof of ${credentialLabel(key)}." else activity.shareText(proof)
+                                }
+                            },
                             onHistory = { onHistory(it, credentialLabel(key)) },
                             onDelete = {
                                 val usedBy = hosts.filter { it.credentialId == key.id }
@@ -252,7 +257,7 @@ fun KeysScreen(
                 runCatching {
                     if (secureHardware) {
                         withContext(NonCancellable) {
-                            when (val result = withContext(Dispatchers.Default) { generateHardwareKey(label) }) {
+                            when (val result = withContext(Dispatchers.Default) { generateHardwareKey(label, needsFingerprint = requireBiometric) }) {
                                 is HardwareKeyResult.Created ->
                                     credentialVault.storeHardwareKey(result.alias, result.publicKeyLine, label)
                                 HardwareKeyResult.NotInHardware -> {
@@ -369,6 +374,14 @@ fun KeysScreen(
     keys.firstOrNull { it.id == deletingId }?.let { key ->
         DeleteKeyDialog(key, credentialDao, hostDao, scope, onMessage = { message = it }, onDismiss = { deletingId = null })
     }
+}
+
+private fun ComponentActivity.shareText(text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    startActivity(Intent.createChooser(send, null))
 }
 
 private suspend fun setConfirmSignatures(

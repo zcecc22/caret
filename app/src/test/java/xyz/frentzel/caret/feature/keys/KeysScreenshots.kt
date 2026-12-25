@@ -25,11 +25,13 @@ import xyz.frentzel.caret.core.db.CaretDatabase
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.ssh.HardwareKeyLevel
+import xyz.frentzel.caret.ssh.HardwareKeyState
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.SignatureHistory
-import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.SampleData
 import xyz.frentzel.caret.testing.assumeScreenshots
@@ -88,6 +90,16 @@ class KeysScreenshots {
         secretCiphertext = null, passphraseIv = null, passphraseCiphertext = null, publicKeyText = publicKey, createdAt = 0,
         confirmEachSignature = true,
     )
+
+    @Test
+    fun hardware() = compose.screenshot("keys-hardware") {
+        KeyCard(
+            key = key("Work", "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=")
+                .copy(type = CredentialType.HARDWARE_KEY.name, keystoreAlias = "a"),
+            hardware = mapOf("a" to HardwareKeyState(HardwareKeyLevel.STRONGBOX, needsFingerprint = true, hasProof = true)),
+            usage = "Used by 1 server", onCopy = {}, onShare = {}, onConfirmSignatures = {}, onRename = {}, onHistory = {}, onShareProof = {}, onDelete = {},
+        )
+    }
 
     @Test
     fun empty() {

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import xyz.frentzel.caret.core.crypto.hasBiometric
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
 import xyz.frentzel.caret.ssh.readKeyText
@@ -40,7 +41,8 @@ import xyz.frentzel.caret.ui.design.AlertDialog
 
 /**
  * Shared shell for generate and import. [onConfirm] returns the failure, or `null` on success,
- * and the dialog closes only on success.
+ * and the dialog closes only on success. `requireBiometric` is, for a Key in Secure Hardware, a
+ * fingerprint for every Signature, enforced by the security chip.
  */
 @Composable
 internal fun AddKeyDialog(
@@ -77,6 +79,8 @@ internal fun AddKeyDialog(
     var algorithm by rememberSaveable { mutableStateOf(GeneratedKeyAlgorithm.ECDSA_P256) }
     var secureHardware by rememberSaveable { mutableStateOf(true) }
     var requireBiometric by rememberSaveable { mutableStateOf(false) }
+    var enforceFingerprint by rememberSaveable { mutableStateOf(false) }
+    val hasBiometric = remember(context) { context.hasBiometric() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val ecdsaPicked = algorithms.isNotEmpty() && algorithm == GeneratedKeyAlgorithm.ECDSA_P256
@@ -149,7 +153,20 @@ internal fun AddKeyDialog(
                         onCheckedChange = { secureHardware = it },
                     )
                 }
-                if (!hardwareOn) {
+                if (hardwareOn) {
+                    SettingsSwitch(
+                        title = "Require Fingerprint for Every Signature",
+                        description = when {
+                            !hasBiometric -> "Set up a fingerprint first."
+                            enforceFingerprint ->
+                                "The security chip refuses to sign without it. Adding a fingerprint to this phone ends this Key for good."
+                            else -> null
+                        },
+                        checked = enforceFingerprint,
+                        onCheckedChange = { enforceFingerprint = it },
+                        enabled = hasBiometric,
+                    )
+                } else {
                     SettingsSwitch(
                         title = "Require Biometric Unlock",
                         description = "Ask for a fingerprint before this Key is used.",
@@ -173,7 +190,7 @@ internal fun AddKeyDialog(
                             privateKey,
                             passphrase.ifBlank { null },
                             algorithm,
-                            requireBiometric,
+                            if (hardwareOn) enforceFingerprint else requireBiometric,
                             hardwareOn,
                         )
                         busy = false

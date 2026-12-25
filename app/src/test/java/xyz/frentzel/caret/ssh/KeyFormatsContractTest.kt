@@ -88,6 +88,19 @@ class KeyFormatsContractTest(backendName: String) : EachBackend(backendName) {
         }
     }
 
+    /** The old PEM format can't tell a wrong passphrase for sure: one in 256 decrypts to garbage that looks padded. */
+    @Test
+    fun `no wrong passphrase for an old PEM key looks like a damaged file`() {
+        assumeTrue("no ssh-keygen", File(SSH_KEYGEN).canExecute())
+        val file = File(dir.root, "id_rsa")
+        val keygen = ProcessBuilder(SSH_KEYGEN, "-q", "-t", "rsa", "-m", "PEM", "-N", "secret", "-f", file.path).redirectErrorStream(true).start()
+        check(keygen.waitFor() == 0)
+        val text = file.readText()
+        for (attempt in 1..1_000) {
+            assertThrows("wrong$attempt", KeyDecryptionFailed::class.java) { backend.keyFormats.decode(text, "wrong$attempt") }
+        }
+    }
+
     @Test
     fun `a key pasted with a BOM, spaces, text around it or its line breaks lost still decodes`() {
         for (algorithm in GeneratedKeyAlgorithm.entries) {

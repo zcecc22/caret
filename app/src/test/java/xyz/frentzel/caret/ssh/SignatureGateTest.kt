@@ -183,4 +183,30 @@ class SignatureGateTest {
         assertEquals(3, asked.get())
         serving.cancelAndJoin()
     }
+
+    @Test
+    fun `a Key the security chip guards signs with exactly what the prompt unlocked`() {
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val guarded = JcaSigner(pair.private, SshPublicKey.of(pair.public), unlockedPerSignature = true)
+        val unlocked = mutableListOf<java.security.Signature?>()
+        val gated = gatedSigner(guarded) { unlocked += it; null }
+        repeat(2) {
+            val blob = gated.sign("ecdsa-sha2-nistp256", byteArrayOf(1))
+            assertTrue(xyz.frentzel.caret.ssh.sign.verifySshSignature(guarded.publicKey, byteArrayOf(1), blob))
+        }
+        assertEquals(2, unlocked.filterNotNull().distinctBy { System.identityHashCode(it) }.size)
+        // The prompt's own signature is the one used: spoil it, and what comes out is wrong.
+        val spoiled = gatedSigner(guarded) { it!!.update(9); null }.sign("ecdsa-sha2-nistp256", byteArrayOf(1))
+        assertTrue(!xyz.frentzel.caret.ssh.sign.verifySshSignature(guarded.publicKey, byteArrayOf(1), spoiled))
+        assertThrows(SignatureRefused::class.java) {
+            gatedSigner(guarded) { SignRefusal.DECLINED }.sign("ecdsa-sha2-nistp256", byteArrayOf(1))
+        }
+    }
+
+    @Test
+    fun `any other Key has nothing for the prompt to unlock`() {
+        var unlocks: Any? = "not asked"
+        gatedSigner(FakeSigner()) { unlocks = it; null }.sign("ssh-ed25519", byteArrayOf(1))
+        assertNull(unlocks)
+    }
 }

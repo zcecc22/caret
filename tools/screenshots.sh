@@ -27,6 +27,7 @@ host-editor-existing|Editing a server
 host-editor-sign-in-menu|Sign-in methods
 dialog-discard-changes|Leaving with unsaved changes
 keys|Keys
+keys-hardware|A Key whose fingerprint the security chip enforces
 keys-empty|No Keys yet
 keys-add-menu|Adding a Key
 dialog-generate-key|Generating a Key

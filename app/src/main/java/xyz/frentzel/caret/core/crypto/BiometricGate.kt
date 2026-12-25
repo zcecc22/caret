@@ -8,6 +8,7 @@ import android.os.CancellationSignal
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
+import java.security.Signature
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,9 @@ fun Context.hasBiometric(): Boolean =
  * for VaultCrypto.ALIAS_BIOMETRIC_WINDOWED. A time-bound key cannot be initialised at all before the
  * user authenticates - `Cipher.init` itself throws - so there is no cipher to wrap. The caller
  * prompts with this, then retries the whole Keystore operation inside the window the prompt opened.
+ *
+ * The exception is a Secure Hardware Key that needs a fingerprint for every Signature: it isn't
+ * time-bound, so the begun Signature exists before the prompt, which unlocks that one alone.
  */
 class BiometricGate {
 
@@ -70,6 +74,7 @@ class BiometricGate {
         title: String,
         subtitle: String? = null,
         description: String? = null,
+        unlocks: Signature? = null,
     ): Unit =
         withContext(Dispatchers.Main.immediate) {
             sequencer.run(
@@ -78,7 +83,7 @@ class BiometricGate {
                     !activity.isFinishing && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
                 },
             ) {
-                prompt(activity, title = title, subtitle = subtitle, description = description)
+                prompt(activity, title = title, subtitle = subtitle, description = description, unlocks = unlocks)
             }
         }
 
@@ -87,6 +92,7 @@ class BiometricGate {
         title: String,
         subtitle: String?,
         description: String?,
+        unlocks: Signature?,
     ): Unit =
         suspendCancellableCoroutine { cont ->
             val executor = activity.mainExecutor
@@ -122,7 +128,11 @@ class BiometricGate {
             val cancel = CancellationSignal()
             cont.invokeOnCancellation { cancel.cancel() }
             showing = true
-            prompt.authenticate(cancel, executor, callback)
+            if (unlocks == null) {
+                prompt.authenticate(cancel, executor, callback)
+            } else {
+                prompt.authenticate(BiometricPrompt.CryptoObject(unlocks), cancel, executor, callback)
+            }
         }
 
     private companion object {

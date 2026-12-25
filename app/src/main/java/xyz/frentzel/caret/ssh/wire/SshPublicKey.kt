@@ -25,6 +25,9 @@ const val SK_SSH_ED25519 = "sk-ssh-ed25519@openssh.com"
 const val SK_ECDSA_NISTP256 = "sk-ecdsa-sha2-nistp256@openssh.com"
 private const val CERT_SUFFIX = "-cert-v01@openssh.com"
 
+/** The type a certificate of [type] certifies: a security key's has its own `@openssh.com`, which the certificate's replaces. */
+private fun certifiedType(type: String): String = type.removeSuffix(CERT_SUFFIX).let { if (it.startsWith("sk-")) "$it@openssh.com" else it }
+
 private const val ED25519_LENGTH = 32
 
 // SubjectPublicKeyInfo { AlgorithmIdentifier { 1.3.101.112 }, BIT STRING { key } }: 12 bytes, then the key.
@@ -67,7 +70,7 @@ class SshPublicKey private constructor(blob: ByteArray, val type: String) {
     val isCertificate: Boolean get() = type.endsWith(CERT_SUFFIX)
 
     /** For a certificate, the type of the key it certifies; otherwise [type]. */
-    val keyType: String get() = type.removeSuffix(CERT_SUFFIX)
+    val keyType: String get() = if (isCertificate) certifiedType(type) else type
 
     val isSecurityKey: Boolean get() = keyType == SK_SSH_ED25519 || keyType == SK_ECDSA_NISTP256
 
@@ -262,7 +265,7 @@ class SshCertificate private constructor(
             val reader = SshWireReader(blob)
             val type = reader.utf8()
             if (!type.endsWith(CERT_SUFFIX)) throw SshWireException("not a certificate: $type")
-            val keyType = type.removeSuffix(CERT_SUFFIX)
+            val keyType = certifiedType(type)
             reader.string() // nonce
             val inner = SshWireWriter().string(keyType)
             SshPublicKey.readKeyFields(keyType, reader, inner)

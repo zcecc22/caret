@@ -119,4 +119,14 @@ class ConnectFailureTest {
     fun anExceptionWithNoMessage_doesNotRenderNull() {
         assertEquals("Connection failed", describeConnectFailure(RuntimeException(), password))
     }
+
+    @Test
+    fun aKeyTheKeystoreGaveUpOn_saysWhatToDo_andRetryingIsPointless() {
+        val e = java.io.IOException("auth failed", HardwareKeyLost())
+        assertEquals(
+            "This Key can't be used any more: the phone's fingerprints changed. Delete it and generate a new one.",
+            describeConnectFailure(e, password),
+        )
+        assertTrue(e.makesRetryPointless())
+    }
 }

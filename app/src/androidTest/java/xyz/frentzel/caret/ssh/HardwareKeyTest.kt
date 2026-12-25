@@ -65,11 +65,11 @@ class HardwareKeyTest {
     @Test
     fun deleteHardwareKey_removesTheEntry() {
         createKey()
-        assertNotNull(hardwareKeyLevel(alias))
+        assertNotNull(hardwareKeyState(alias))
 
         deleteHardwareKey(alias)
 
-        assertNull(hardwareKeyLevel(alias))
+        assertNull(hardwareKeyState(alias))
     }
 
     @Test
@@ -111,13 +111,43 @@ class HardwareKeyTest {
                 try {
                     assertTrue(result.publicKeyLine.startsWith("ecdsa-sha2-nistp256 "))
                     assertTrue(result.level != HardwareKeyLevel.SOFTWARE)
-                    assertEquals(result.level, hardwareKeyLevel(result.alias))
+                    assertEquals(result.level, hardwareKeyState(result.alias)?.level)
                 } finally {
                     deleteHardwareKey(result.alias)
                 }
             }
             HardwareKeyResult.NotInHardware ->
                 assertTrue(store.aliases().toList().none { it.startsWith("ssh_hw_") })
+        }
+    }
+
+    /** The emulator has no fingerprint set up, so Android won't make such a Key: it must not become one without. */
+    @Test
+    fun aKeyThatNeedsAFingerprint_isNeverMadeWithoutTheRequirement() {
+        val before = store.aliases().toList().toSet()
+        val made = runCatching { generateHardwareKey("test", needsFingerprint = true) }.getOrNull()
+        if (made is HardwareKeyResult.Created) {
+            val state = hardwareKeyState(made.alias)
+            deleteHardwareKey(made.alias)
+            assertTrue(state!!.needsFingerprint)
+        } else {
+            assertEquals(before, store.aliases().toList().toSet())
+        }
+    }
+
+    @Test
+    fun proof_holdsTheKeyAndTheChainForIt() {
+        val made = generateHardwareKey("test") as? HardwareKeyResult.Created ?: return
+        try {
+            val proof = hardwareKeyProof(made.alias, made.publicKeyLine)
+            assertEquals(hardwareKeyState(made.alias)!!.hasProof, proof != null)
+            if (proof == null) return
+            assertEquals(made.publicKeyLine, proof.lines().first())
+            val certificates = java.security.cert.CertificateFactory.getInstance("X.509")
+                .generateCertificates(proof.substringAfter("\n").byteInputStream())
+            assertEquals(made.publicKeyLine.split(" ")[1], opensshPublicKeyLine(certificates.first().publicKey, "").split(" ")[1])
+        } finally {
+            deleteHardwareKey(made.alias)
         }
     }
 }

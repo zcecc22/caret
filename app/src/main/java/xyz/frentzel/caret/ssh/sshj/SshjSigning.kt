@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.sshj
 
+import com.hierynomus.sshj.key.KeyAlgorithm
 import com.hierynomus.sshj.key.KeyAlgorithms
 import java.io.ByteArrayOutputStream
 import java.security.PrivateKey
@@ -31,6 +32,9 @@ internal fun SshSigner.asAuthMethod(): AuthMethod = SignerAuthPublickey(this)
  */
 private class SignerAuthPublickey(signer: SshSigner) : AuthPublickey(SignerKeyProvider(signer)) {
     private val blob = signer.publicKey.blob
+    private val ownAlgorithm = if (signer.isSecurityKeyCertificate) SecurityKeyCertificateAlgorithm(signer.algorithms.single()) else null
+
+    override fun getPublicKeyAlgorithm(keyType: KeyType): KeyAlgorithm? = ownAlgorithm ?: super.getPublicKeyAlgorithm(keyType)
 
     override fun putPubKey(reqBuf: SSHPacket): SSHPacket {
         val keyType = kProv.type
@@ -39,8 +43,29 @@ private class SignerAuthPublickey(signer: SshSigner) : AuthPublickey(SignerKeyPr
     }
 }
 
+private val SshSigner.isSecurityKeyCertificate: Boolean get() = publicKey.certificate?.key?.isSecurityKey == true
+
+/**
+ * sshj has no type for a security key's certificate, and needs none: there is one algorithm to
+ * offer, the key goes on the wire as Caret's blob, and Caret's signer makes the whole signature.
+ */
+private class SecurityKeyCertificateAlgorithm(private val name: String) : KeyAlgorithm {
+    override fun getKeyAlgorithm(): String = name
+
+    override fun getKeyFormat(): KeyType = KeyType.UNKNOWN
+
+    override fun newSignature(): Signature = SignerSignature(name, KeyAlgorithms.SkSSHEd25519().create().newSignature())
+
+    override fun readPubKeyFromBuffer(buf: Buffer<*>): PublicKey = throw UnsupportedOperationException(name)
+
+    override fun putPubKeyIntoBuffer(pk: PublicKey, buf: Buffer<*>): Unit = throw UnsupportedOperationException(name)
+}
+
 private class SignerKeyProvider(private val signer: SshSigner) : KeyProvider {
-    private val public: PublicKey = Buffer.PlainBuffer(signer.publicKey.blob).readPublicKey()
+    // Of a security key's certificate, the certified key: sshj reads that one, and only asks its type.
+    private val public: PublicKey = Buffer.PlainBuffer(
+        (signer.publicKey.takeUnless { signer.isSecurityKeyCertificate } ?: signer.publicKey.certificate!!.key).blob,
+    ).readPublicKey()
 
     override fun getPrivate(): PrivateKey = SignerPrivateKey(signer)
 

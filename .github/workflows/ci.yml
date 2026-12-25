@@ -24,6 +24,9 @@ jobs:
       - name: Test the invariant guard
         run: tools/test-check-invariants.sh
 
+      - name: Test the key proof checker
+        run: tools/test-verify-key-proof.py
+
       - name: Check invariants
         run: tools/check-invariants.sh
 

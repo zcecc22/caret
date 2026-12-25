@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import xyz.frentzel.caret.feature.host.certificateProblem
 import xyz.frentzel.caret.ssh.port.SshTimings
 import xyz.frentzel.caret.ssh.port.withTimings
 import xyz.frentzel.caret.testing.EachBackend
@@ -100,6 +101,24 @@ class OpenSshCrossCheckTest(backendName: String) : EachBackend(backendName) {
                 sshd.authorize(credential.publicKeyLine())
                 val skAuth = AuthMethod.PrivateKey(credential.keyFile(), null, securityKey = SecurityKeyAccess(skGate, "yubikey"))
                 signIn(skAuth)
+            }
+        } finally {
+            screen.close()
+        }
+    }
+
+    @Test
+    fun `security keys sign in with a certificate, the bare key not being authorized`() {
+        skipOn("mina", "MINA has no type for a security key's certificate; the backend that ships is sshj")
+        val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
+        val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)
+        val screen = xyz.frentzel.caret.ssh.fido.SecurityKeyScreen(skGate, authenticator, listOf("123456"))
+        try {
+            for (type in listOf(xyz.frentzel.caret.ssh.fido.SK_ED25519, xyz.frentzel.caret.ssh.fido.SK_ECDSA)) {
+                val credential = authenticator.create(type)
+                val certificate = sshd.signUserCertificate(credential.publicKeyLine(), "sk_$type".filter { it.isLetterOrDigit() })
+                assertEquals(null, certificateProblem(certificate, credential.publicKeyLine()))
+                signIn(AuthMethod.PrivateKey(credential.keyFile(), null, certificate, securityKey = SecurityKeyAccess(skGate, "yubikey")))
             }
         } finally {
             screen.close()

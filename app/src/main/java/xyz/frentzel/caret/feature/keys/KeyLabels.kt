@@ -7,19 +7,19 @@ import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.isSecurityKey
-import xyz.frentzel.caret.ssh.HardwareKeyLevel
-import xyz.frentzel.caret.ssh.hardwareKeyLevel
+import xyz.frentzel.caret.ssh.HardwareKeyState
+import xyz.frentzel.caret.ssh.hardwareKeyState
 
 /**
  * Keystore IPC, so read off the main thread; an alias is absent until read, and maps to `null` when
  * the entry is missing or the Keystore threw.
  */
 @Composable
-internal fun rememberHardwareLevels(keys: List<CredentialEntity>): Map<String, HardwareKeyLevel?> {
+internal fun rememberHardwareStates(keys: List<CredentialEntity>): Map<String, HardwareKeyState?> {
     val aliases = keys.filter { it.type == CredentialType.HARDWARE_KEY.name }.mapNotNull { it.keystoreAlias }
     return produceState(emptyMap(), aliases) {
         value = withContext(Dispatchers.IO) {
-            aliases.associateWith { runCatching { hardwareKeyLevel(it) }.getOrNull() }
+            aliases.associateWith { runCatching { hardwareKeyState(it) }.getOrNull() }
         }
     }.value
 }
@@ -31,15 +31,15 @@ internal fun rememberHardwareLevels(keys: List<CredentialEntity>): Map<String, H
 internal fun keyDescription(
     key: CredentialEntity,
     forwarded: Boolean = false,
-    hardwareLevels: Map<String, HardwareKeyLevel?> = emptyMap(),
+    hardware: Map<String, HardwareKeyState?> = emptyMap(),
 ): String =
     listOfNotNull(
         if (key.type == CredentialType.HARDWARE_KEY.name) {
             val alias = key.keystoreAlias
             when {
                 alias == null -> "ECDSA · Missing"
-                alias !in hardwareLevels -> "ECDSA"
-                else -> "ECDSA · ${hardwareLevels[alias]?.label ?: "Missing"}"
+                alias !in hardware -> "ECDSA"
+                else -> "ECDSA · ${hardware[alias]?.level?.label ?: "Missing"}"
             }
         } else {
             key.publicKeyText?.substringBefore(' ')

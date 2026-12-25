@@ -140,6 +140,13 @@ Icons (module :app)
     https://github.com/google/material-design-icons
     Licence: Apache License, Version 2.0
 
+Test data (not in the app)
+----------------------------------------
+  tools/testdata/key-proof-pixel-9-pro.txt: a sample key attestation from Google's keyattestation
+  library, with the key's SSH line added
+    https://github.com/android/keyattestation
+    Licence: Apache License, Version 2.0
+
 Third-party libraries (module :app)
 ----------------------------------------
 Compiled into the app as dependencies (see gradle/libs.versions.toml and app/build.gradle.kts),

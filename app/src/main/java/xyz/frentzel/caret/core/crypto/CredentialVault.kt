@@ -17,6 +17,7 @@ import xyz.frentzel.caret.ssh.SignApproval
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.deleteHardwareKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
+import xyz.frentzel.caret.ssh.hardwareKeyState
 import xyz.frentzel.caret.ssh.isSecurityKey
 
 private const val TAG = "CredentialVault"
@@ -241,8 +242,14 @@ open class CredentialVault(
                 keyboardInteractiveGate.newPrompter()
             )
 
-            CredentialType.HARDWARE_KEY ->
-                AuthMethod.HardwareKey(credential.keystoreAlias!!, credentialLabel(credential), signApprovalFor(credential))
+            CredentialType.HARDWARE_KEY -> {
+                // Whatever the switch says: without the prompt the security chip would refuse to sign.
+                val guarded = runCatching { hardwareKeyState(credential.keystoreAlias!!) }.getOrNull()?.needsFingerprint == true
+                AuthMethod.HardwareKey(
+                    credential.keystoreAlias!!, credentialLabel(credential),
+                    signApprovalFor(if (guarded) credential.copy(confirmEachSignature = true) else credential),
+                )
+            }
         }
     }
 

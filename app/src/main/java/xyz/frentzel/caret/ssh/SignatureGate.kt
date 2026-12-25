@@ -1,6 +1,8 @@
 package xyz.frentzel.caret.ssh
 
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.io.IOException
+import java.security.Signature
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -10,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import xyz.frentzel.caret.ssh.sign.JcaSigner
 import xyz.frentzel.caret.ssh.sign.SshSigner
 
 private const val SIGN_CONFIRM_TIMEOUT_MS = 60_000L
@@ -24,6 +27,8 @@ data class SignPrompt(
     val subtitle: String,
     /** The rest of the request, a line for each fact. */
     val description: String? = null,
+    /** What the fingerprint unlocks in the security chip, for a Key it guards ([JcaSigner.unlockedPerSignature]). */
+    val unlocks: Signature? = null,
 )
 
 /** A Key that asks before every Signature. */
@@ -106,12 +111,26 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
     }
 }
 
-/** Asks before every signature: once per login attempt, once per agent request. */
-internal fun gatedSigner(signer: SshSigner, confirm: () -> SignRefusal?): SshSigner =
+/** The Keystore gave up on a Key for good: a fingerprint was added to the phone, or the last one removed. */
+class HardwareKeyLost : IOException(
+    "This Key can't be used any more: the phone's fingerprints changed. Delete it and generate a new one.",
+)
+
+/**
+ * Asks before every signature: once per login attempt, once per agent request. A Key the security
+ * chip guards itself is given to [confirm] as the signature to unlock; any other as null.
+ */
+internal fun gatedSigner(signer: SshSigner, confirm: (Signature?) -> SignRefusal?): SshSigner =
     object : SshSigner by signer {
         override fun sign(algorithm: String, data: ByteArray): ByteArray {
-            confirm()?.let { throw SignatureRefused(it) }
-            return signer.sign(algorithm, data)
+            val guarded = (signer as? JcaSigner)?.takeIf { it.unlockedPerSignature }
+            val begun = try {
+                guarded?.begin(algorithm)
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                throw HardwareKeyLost()
+            }
+            confirm(begun)?.let { throw SignatureRefused(it) }
+            return if (begun == null) signer.sign(algorithm, data) else guarded!!.finish(algorithm, begun, data)
         }
     }
 
@@ -119,8 +138,10 @@ internal fun SshSigner.gatedBy(approval: SignApproval?, target: SignTarget): Ssh
     if (approval == null) {
         this
     } else {
-        gatedSigner(this) {
-            val prompt = SignPrompt("Authentication Request", "${target.name} requests Authentication with ${approval.keyLabel}")
+        gatedSigner(this) { begun ->
+            val prompt = SignPrompt(
+                "Authentication Request", "${target.name} requests Authentication with ${approval.keyLabel}", unlocks = begun,
+            )
             approval.gate.confirm(target.owner, prompt)
         }
     }

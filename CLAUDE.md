@@ -140,6 +140,14 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   It is the server's word: through `shownText`, always marked as reported, never used to decide.
 - Confirm Signatures is one switch per Key, on for new Keys: every Signature asks. No approval
   periods or timers (the user's call, 2026-12-25).
+- A Secure Hardware Key may need a fingerprint for every Signature, enforced by the chip (off by
+  default, fixed when generated; a fingerprint added to the phone ends the Key). It always asks:
+  `gatedSigner` begins the signature, `SignPrompt.unlocks` carries it into the prompt, and only that
+  one is signed. The emulator can't test it: a change needs the phone.
+- A Key's proof (`hardwareKeyProof`: Public Key line, then the attestation chain) is checked by
+  `tools/verify-key-proof` against `tools/attestation-roots.pem` (from
+  https://android.googleapis.com/attestation/root; Google adds roots, the last in October 2026).
+- sshj has no type for a security key's certificate: `SshjSigning` picks its algorithm itself.
 - `SignatureHistory` (`noBackupFilesDir`, no database) records what for, never the data. It must
   never stop a Signature.
 - A server sets the Clipboard (OSC 52) only from the Session on screen (`shownSessionId`).

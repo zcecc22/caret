@@ -17,6 +17,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.frentzel.caret.ssh.sign.JcaSigner
+import android.hardware.biometrics.BiometricPrompt
+import xyz.frentzel.caret.core.crypto.ERROR_NEGATIVE_BUTTON
 import xyz.frentzel.caret.ssh.sign.SshSigner
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
@@ -59,6 +61,26 @@ class SignatureGateTest {
         val serving = launch(Dispatchers.Default) { gate.serve(probeThen { false }) }
         awaitScreen(gate)
         assertEquals(SignRefusal.DECLINED, confirmAsync(gate).await())
+        serving.cancelAndJoin()
+    }
+
+    /** Only the user's own Cancel is a refusal: "You refused the Signature" was also shown for a locked sensor. */
+    @Test
+    fun aPromptThatFailedIsNotTheUsersRefusal() = runBlocking {
+        val gate = SignatureGate()
+        val expected = mapOf(
+            ERROR_NEGATIVE_BUTTON to SignRefusal.DECLINED,
+            BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED to SignRefusal.DECLINED,
+            BiometricPrompt.BIOMETRIC_ERROR_CANCELED to SignRefusal.CANCELLED,
+            BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT to SignRefusal.TIMED_OUT,
+            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT to SignRefusal.UNAVAILABLE,
+            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT to SignRefusal.UNAVAILABLE,
+            BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS to SignRefusal.UNAVAILABLE,
+        )
+        val errors = expected.keys.iterator()
+        val serving = launch(Dispatchers.Default) { gate.serve(probeThen { throw SignatureRefused(refusalFor(errors.next())) }) }
+        awaitScreen(gate)
+        assertEquals(expected.values.toList(), expected.map { confirmAsync(gate).await() })
         serving.cancelAndJoin()
     }
 

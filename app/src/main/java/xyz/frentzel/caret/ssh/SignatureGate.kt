@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh
 
+import android.hardware.biometrics.BiometricPrompt
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.io.IOException
 import java.security.Signature
@@ -12,12 +13,23 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import xyz.frentzel.caret.core.crypto.ERROR_NEGATIVE_BUTTON
 import xyz.frentzel.caret.ssh.sign.JcaSigner
 import xyz.frentzel.caret.ssh.sign.SshSigner
 
 private const val SIGN_CONFIRM_TIMEOUT_MS = 60_000L
 
-enum class SignRefusal { NO_SCREEN, DECLINED, TIMED_OUT, CANCELLED }
+/** [UNAVAILABLE]: Android couldn't check a fingerprint, being locked after too many tries, or with none set up. */
+enum class SignRefusal { NO_SCREEN, DECLINED, TIMED_OUT, CANCELLED, UNAVAILABLE }
+
+/** What a failed prompt's `BIOMETRIC_ERROR_*` code means. Only the user's own Cancel is their refusal. */
+internal fun refusalFor(biometricError: Int): SignRefusal = when (biometricError) {
+    ERROR_NEGATIVE_BUTTON, BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED -> SignRefusal.DECLINED
+    // Android took the prompt away, as when another app comes to the front.
+    BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> SignRefusal.CANCELLED
+    BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> SignRefusal.TIMED_OUT
+    else -> SignRefusal.UNAVAILABLE
+}
 
 /** An [IOException] because sshj's `putSig` only turns that into a clean `UserAuthException`; anything else kills the transport reader thread. */
 class SignatureRefused(val reason: SignRefusal) : IOException("Signature refused: $reason")
@@ -52,6 +64,7 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
 
     internal val waiting: Int get() = pending.size
 
+    /** [prompter] approves, declines, or throws [SignatureRefused] with another reason. */
     suspend fun serve(prompter: suspend (SignPrompt) -> Boolean) {
         screens.incrementAndGet()
         try {
@@ -59,11 +72,15 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
                 if (request.result.isCompleted) continue
                 coroutineScope {
                     val prompting = launch {
-                        val approved = prompter(request.prompt)
+                        val refusal = try {
+                            if (prompter(request.prompt)) null else SignRefusal.DECLINED
+                        } catch (e: SignatureRefused) {
+                            e.reason
+                        }
                         // The prompter may swallow cancellation into "not approved"; leaving the
                         // screen must read as CANCELLED, not as the user refusing.
                         ensureActive()
-                        request.result.complete(if (approved) null else SignRefusal.DECLINED)
+                        request.result.complete(refusal)
                     }
                     // Dismissed from here, on serve's (main) thread, not whichever thread completed
                     // the result: cancelling a prompt belongs on the thread that showed it.

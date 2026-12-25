@@ -19,11 +19,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import xyz.frentzel.caret.core.crypto.BiometricAuthException
 import xyz.frentzel.caret.ssh.SignPrompt
+import xyz.frentzel.caret.ssh.SignRefusal
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.SignatureRefused
 import xyz.frentzel.caret.ssh.fido.YubiKeyDiscovery
+import xyz.frentzel.caret.ssh.refusalFor
 import xyz.frentzel.caret.ui.design.CaretTheme
 
 class MainActivity : ComponentActivity() {
@@ -58,7 +62,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.signatureGate.serve(::approveSignature) }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Before the retries, so that the logins they make find a screen to ask on.
+                launch(start = CoroutineStart.UNDISPATCHED) { appContainer.signatureGate.serve(::approveSignature) }
+                appContainer.sessionManager.retryWaiting()
+            }
         }
 
         // Fresh launches only: dismissing the prompt is not a denial, so asking on every recreation
@@ -99,8 +107,7 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun approveSignature(p: SignPrompt): Boolean =
         // Cancellation propagates: SignatureGate reads a dismissed screen as CANCELLED, not as the
-        // user declining. Every other failure is a refusal, logged with its code so a spurious one
-        // can be told from a real "Cancel".
+        // user declining. Every other failure is logged with its code and refused for what it was.
         try {
             appContainer.biometricGate.authenticate(
                 this,
@@ -114,10 +121,10 @@ class MainActivity : ComponentActivity() {
             throw e
         } catch (e: BiometricAuthException) {
             Log.w(TAG, "signature prompt refused: error ${e.errorCode} (${e.message})")
-            false
+            throw SignatureRefused(refusalFor(e.errorCode))
         } catch (e: Exception) {
             Log.w(TAG, "signature prompt failed", e)
-            false
+            throw SignatureRefused(SignRefusal.UNAVAILABLE)
         }
 
     // MainActivity is launchMode="singleTop" (see the manifest), so tapping the notification while

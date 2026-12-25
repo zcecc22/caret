@@ -330,12 +330,25 @@ R8 picked one of two parameter types for a coroutines method, at random per proc
 of v0.17.0 differed from the published APK, in types only, not in code. A keep rule settles it (60 of 60 runs
 identical), and `reproduce.sh --twice` repeats the R8 step.
 ### [x] T42.2 README opening for 1.0
+### [x] T42.3 Dependencies
+Libraries, plugins, Gradle and the SDK were current. Updated `checkout`, `setup-java` and
+`upload-artifact` in the workflows; not yet run in CI.
+### [x] T42.4 Bug search: signing, reconnects and the proof checker
+- `verify-key-proof` without a public key said to compare the file's first line, which can name another
+  Key than the one proven. It now writes the Key out from the certificate.
+- A locked sensor, or Android closing the prompt, read as "You refused the Signature." The second also
+  ended a reconnect for good. Each now has its own reason (`refusalFor`).
+- A Session whose Key asks for a fingerprint waited up to 30 s after Caret was opened. Opening Caret
+  now retries at once (`SessionManager.retryWaiting`).
+- Needs the phone: drop a Session in the background, open Caret, and the prompt should come at once.
 
 ## Proposed commits
 
 Not yet committed: nothing.
 
 Committed as:
+- `fix: reconnect when Caret opens, honest signing refusals, and the proven Key named` (T42.4)
+- `chore(ci): update the workflow actions` (T42.3)
 - `fix(build): make R8's output the same every time` (T42.1)
 - `docs: open the README with what Caret can show` (T42.2)
 - `feat(keys): fingerprint enforced in hardware, provable Keys, Security Key Certificates` (T40, T41: one commit, they share files)

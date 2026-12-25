@@ -108,6 +108,12 @@ def point_of(line):
     return fields[2]
 
 
+def line_of(point):
+    """The public key line of a P-256 point, as in authorized_keys."""
+    parts = (b"ecdsa-sha2-nistp256", b"nistp256", point)
+    return "ecdsa-sha2-nistp256 " + base64.b64encode(b"".join(len(part).to_bytes(4, "big") + part for part in parts)).decode()
+
+
 def check_chain(pems, roots):
     with tempfile.TemporaryDirectory() as work:
         leaf, others = os.path.join(work, "leaf.pem"), os.path.join(work, "others.pem")
@@ -169,7 +175,8 @@ def verify(text, public_key=None, revoked=None, roots=ROOTS):
         if 2 not in purposes or 7 in purposes:
             raise Invalid("this isn't a Key for signing")
 
-        facts = [("Made in", LEVELS[level]), ("Can be copied", "no")]
+        # Written out from the certificate, never the file's own words, which can name another Key.
+        facts = [("Key", line_of(named)), ("Made in", LEVELS[level]), ("Can be copied", "no")]
         if AUTH_NONE in hardware or AUTH_TYPE not in hardware:
             facts.append(("Fingerprint", "not enforced by the hardware"))
         else:
@@ -214,7 +221,7 @@ def main():
         sys.exit(f"NOT PROVEN: {error}")
     print("PROVEN by Google's attestation" + (" (revocation not checked)" if offline else ""))
     if public_key is None:
-        print("  Compare this with the Key you have: " + text.strip().splitlines()[0])
+        print("  No public key was given: compare the Key below with the one you have.")
     for name, value in facts:
         print(f"  {name}: {value}")
 

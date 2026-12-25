@@ -35,6 +35,8 @@ internal fun describeConnectFailure(e: Throwable, authMethod: AuthMethod): Strin
         SignRefusal.DECLINED -> "You refused the Signature."
         SignRefusal.TIMED_OUT -> "The fingerprint prompt timed out."
         SignRefusal.CANCELLED -> "The fingerprint prompt was cancelled."
+        SignRefusal.UNAVAILABLE ->
+            "Android couldn't check your fingerprint. The sensor may be locked after too many attempts: unlock the phone with its PIN, then try again."
         null -> describeOtherFailure(e, authMethod)
     }
 }
@@ -75,7 +77,7 @@ internal fun Throwable.makesRetryPointless(): Boolean {
     // only ask again (or, off screen, fail again). The user retries from the session instead.
     if (causes().any { it is SecurityKeyRefused || it is SecurityKeyFailed || it is HardwareKeyLost }) return true
     return when (signRefusal()) {
-        SignRefusal.DECLINED, SignRefusal.TIMED_OUT -> true
+        SignRefusal.DECLINED, SignRefusal.TIMED_OUT, SignRefusal.UNAVAILABLE -> true
         SignRefusal.NO_SCREEN, SignRefusal.CANCELLED -> false
         null -> causes().any { it is SshAuthFailed || it is SshHostKeyRejected || it is SshNegotiationFailed }
     }

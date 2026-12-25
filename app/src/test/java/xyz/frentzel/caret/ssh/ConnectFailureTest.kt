@@ -44,6 +44,13 @@ class ConnectFailureTest {
     }
 
     @Test
+    fun aLockedFingerprintSensor_isNotCalledARefusal() {
+        val locked = SshAuthFailed("no", SignatureRefused(SignRefusal.UNAVAILABLE), rejected = true)
+        assertTrue(describeConnectFailure(locked, key).startsWith("Android couldn't check your fingerprint."))
+        assertTrue("each retry would only fail again", locked.makesRetryPointless())
+    }
+
+    @Test
     fun exhaustedMethods_namesTheCredentialUsed() {
         val exhausted = SshAuthFailed("Exhausted available authentication methods", null, rejected = true)
 

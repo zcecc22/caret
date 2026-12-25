@@ -658,6 +658,25 @@ class SessionManagerTest {
         }
     }
 
+    /** A Key that asks can't reconnect in the background, so opening Caret must not leave up to 30 s to wait. */
+    @Test
+    fun openingCaret_retriesWaitingSessionsOnly() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 60_000
+        val ids = List(2) { rig.manager.openSession(spec()) }
+        ids.forEach { rig.manager.beginConnectIfNeeded(it, 80, 24, 8, 16) }
+        waitUntil(message = "never connected") { ids.all { summaryOf(rig.manager, it).status == SessionStatus.CONNECTED } }
+        handleDisconnected(rig.manager, ids[0], clean = false)
+        assertEquals(SessionStatus.RECONNECTING, summaryOf(rig.manager, ids[0]).status)
+        Thread.sleep(100)
+
+        rig.manager.retryWaiting()
+
+        waitUntil(timeoutMs = 2_000, message = "still waiting") { summaryOf(rig.manager, ids[0]).status == SessionStatus.CONNECTED }
+        assertEquals(3, rig.connections.size)
+        assertEquals("a live Session was probed", 0, rig.connections.sumOf { it.probes })
+    }
+
     /**
      * A drop used to show FAILED (its card, a buzz) for a moment after every retry that didn't get
      * through, and CONNECTING during it.

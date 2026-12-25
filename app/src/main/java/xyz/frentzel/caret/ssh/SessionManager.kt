@@ -505,14 +505,23 @@ class SessionManager(
                         handleDisconnected(entry.id, clean = false)
                     }
                 }
-                SessionStatus.RECONNECTING -> if (entry.waitingToRetry) {
-                    entry.backoffJob?.cancel()
-                    entry.retryDelayMs = reconnectInitialDelayMs
-                    entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry, firstDelayMs = 0) }
-                }
+                SessionStatus.RECONNECTING -> retryIfWaiting(entry)
                 else -> {}
             }
         }
+    }
+
+    /**
+     * Caret is on screen: a Session waiting out a reconnect backoff retries now. One whose Key asks
+     * for a fingerprint has failed every retry since the screen went away, for want of it.
+     */
+    fun retryWaiting() = entries.values.forEach(::retryIfWaiting)
+
+    private fun retryIfWaiting(entry: Entry) {
+        if (entry.status != SessionStatus.RECONNECTING || !entry.waitingToRetry) return
+        entry.backoffJob?.cancel()
+        entry.retryDelayMs = reconnectInitialDelayMs
+        entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry, firstDelayMs = 0) }
     }
 
     /**

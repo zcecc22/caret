@@ -121,6 +121,13 @@ class VerifyKeyProofTest(unittest.TestCase):
         self.refused("different Key than the one you gave", text, public_key=REAL.splitlines()[0])
         self.refused("for a different Key", REAL.splitlines()[0] + "\n" + text.split("\n", 1)[1])
 
+    def test_names_the_key_it_proved(self):
+        """The file's first line is anyone's to write: what to compare must be the Key that was checked."""
+        text = self.maker.file(description())
+        proven = " ".join(text.split()[:2])
+        for lure in ("ssh-ed25519 AAAAC3Nza you@laptop\n", "ssh-ed25519 AAAAC3Nza \x1b[2K ", "\n\n"):
+            self.assertEqual(proven, self.facts(lure + text)["Key"])
+
     def test_not_google(self):
         with self.assertRaisesRegex(proof.Invalid, "don't lead to Google"):
             proof.verify(self.maker.file(description()))

@@ -12,15 +12,39 @@
   <img src="https://img.shields.io/badge/Android-12%2B-75b938?labelColor=103c48" alt="Android 12 or later">
 </p>
 
-<p align="center">A minimal SSH client for Android, in Selenized Dark.</p>
+<p align="center"><b>An SSH client for Android that shows you what your keys sign.</b></p>
+
+When a server uses a key on your phone, Caret says what for before it asks for your fingerprint:
+
+```text
+Authentication Request
+git@github.com
+Command: git push github main
+Process: ssh git@github.com git-receive-pack 'zcecc22/caret.git'
+Requested by: nas (also reported the command)
+Host Key: SHA256:+DiY3wvv… (proven)
+Key: laptop
+```
+
+- **Keys that can't leave the phone.** Generate a key in the phone's security chip and nobody can copy
+  it, Caret included. The chip can demand your fingerprint for every signature. Or use a FIDO2
+  security key such as a YubiKey.
+- **You see what you sign.** Caret names a login's destination only when that host's own signature
+  proves it, and says so when it can't tell. The command is what the server reports. New keys ask
+  every time, and a history keeps what was signed.
+- **You can check it yourself.** [Rebuild the APK](#check-what-you-install) from this source and
+  compare. [Verify a key's proof](#check-a-keys-proof) that it was made in secure hardware. Read
+  [what Caret protects against](docs/SECURITY-MODEL.md), the test behind each promise, and what it
+  can't do.
+
+The rest is a plain terminal: one dark palette, one key row, next to no settings, and no
+accounts, analytics or ads. There is no SFTP and no port forwarding.
+
+[Install it](#install) on Android 12 or later. Caret is free software under the GPLv3. It hasn't been
+audited by an outside party, and it is developed with the help of an AI coding assistant.
 
 Caret is a fork of [Shellwave](https://github.com/LordOfPolls/Shellwave) by the Shellwave
-contributors, cut down to an SSH client and rebuilt around it: no scripts, widgets or tiles, no
-SFTP, no port forwarding, no themes, and next to no settings. One palette, one key row, and
-security keys, certificates and agent forwarding done properly.
-
-Every change is checked by the build, lint and end-to-end tests against real SSH servers, OpenSSH
-included. Caret is developed with the help of an AI coding assistant.
+contributors, and isn't affiliated with it. See [Credits](#credits).
 
 ## Screenshots
 
@@ -29,7 +53,7 @@ included. Caret is developed with the help of an AI coding assistant.
   <img src="docs/screenshots/home-sessions.png" width="200" alt="Servers: open sessions with a live preview of each screen, and servers as tiles">
   <img src="docs/screenshots/host-editor.png" width="200" alt="The server editor for a new server">
   <img src="docs/screenshots/keys.png" width="200" alt="Keys: each key with its fingerprint, signature confirmation and copy or share">
-  <img src="docs/screenshots/settings.png" width="200" alt="Settings on one page: the terminal with a live preview, font, size, line height and cursor">
+  <img src="docs/screenshots/settings.png" width="200" alt="Settings on one page: the terminal with a live preview, font and font size, then trusted host keys">
 </p>
 
 Rendered by the app's own UI tests with sample servers and keys. The sessions are real SSH

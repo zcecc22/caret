@@ -1,8 +1,8 @@
-# Privacy Policy for Caret
+# Privacy Policy for Caret SSH
 
 **Last updated:** 25 December 2026
 
-Caret ("the app") is an SSH client for Android. This policy explains what data the app handles
+Caret SSH ("Caret" or "the app") is an SSH client for Android. This policy explains what data the app handles
 and, just as importantly, what it does not.
 
 ## Summary

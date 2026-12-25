@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.svg" width="112" height="112" alt="Caret logo: a cyan prompt chevron and cursor on dark teal">
+  <img src="docs/logo.svg" width="112" height="112" alt="Caret SSH logo: a cyan prompt chevron and cursor on dark teal">
 </p>
 
-<h1 align="center">Caret</h1>
+<h1 align="center">Caret SSH</h1>
 
 <p align="center">
   <a href="https://github.com/zcecc22/caret/actions/workflows/ci.yml"><img src="https://github.com/zcecc22/caret/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -12,9 +12,24 @@
   <img src="https://img.shields.io/badge/Android-12%2B-75b938?labelColor=103c48" alt="Android 12 or later">
 </p>
 
-<p align="center"><b>An SSH client for Android that shows you what your keys sign.</b></p>
+<p align="center"><b>An SSH client for Android that keeps you in control of your credentials.</b></p>
 
-When a server uses a key on your phone, Caret says what for before it asks for your fingerprint:
+Caret SSH connects your phone or tablet to your servers. It is a full terminal, with your keys and
+passwords encrypted on the device, built around one idea: a key should be used only when you know what
+for, and agree.
+
+[Install it](#install) on Android 12 or later. It is a fork of
+[Shellwave](https://github.com/LordOfPolls/Shellwave), and isn't affiliated with it ([credits](#credits)).
+
+## Why this matters now
+
+Your servers used to run what you typed. Now AI agents and other automated tools run commands there
+too, and those commands use credentials: to push code, sign commits or log in to the next machine. A
+key file on the server can be read and copied by anything running under your account, and you may
+never find out.
+
+With Caret, the key stays on your phone. A program on the server can ask to use it, through SSH agent
+forwarding, and you decide:
 
 ```text
 Authentication Request
@@ -26,25 +41,32 @@ Host Key: SHA256:+DiY3wvv… (proven)
 Key: laptop
 ```
 
-- **Keys that can't leave the phone.** Generate a key in the phone's security chip and nobody can copy
-  it, Caret included. The chip can demand your fingerprint for every signature. Or use a FIDO2
-  security key such as a YubiKey.
-- **You see what you sign.** Caret names a login's destination only when that host's own signature
-  proves it, and says so when it can't tell. The command is what the server reports. New keys ask
-  every time, and a history keeps what was signed.
-- **You can check it yourself.** [Rebuild the APK](#check-what-you-install) from this source and
-  compare. [Verify a key's proof](#check-a-keys-proof) that it was made in secure hardware. Read
-  [what Caret protects against](docs/SECURITY-MODEL.md), the test behind each promise, and what it
-  can't do.
+- **There is no key on the server to steal.** The server gets a signature, never the key. A key made in
+  the phone's security chip can't be copied at all, not even by Caret. FIDO2 security keys such as a
+  YubiKey work too.
+- **You see each request.** What it is for, which server asks and the command behind it. The destination
+  is named only when that host's own signature proves it.
+- **You approve each one.** New keys ask for your fingerprint every time, and no approval covers the
+  next request. A key in the security chip can have the chip itself refuse to sign without it.
+- **You can look back.** A history on the phone lists what each key was asked to sign.
+- **You choose what is offered.** Forwarding is off until you turn it on for a server, and then offers
+  only the keys you pick.
 
-The rest is a plain terminal: one dark palette, one key row, next to no settings, and no
-accounts, analytics or ads. There is no SFTP and no port forwarding.
+### What it doesn't do
 
-[Install it](#install) on Android 12 or later. Caret is free software under the GPLv3. It hasn't been
+Caret controls your keys, not the AI agent. Whatever runs on a server can still do anything your account
+there can do. An approved login opens a connection, and what is done with it is up to the server. The
+command is what the server reports, so a hacked server can lie about it, but it can't fake a proven
+destination. [What Caret protects, and what it doesn't](docs/SECURITY-MODEL.md) has the full list.
+
+### Check it yourself
+
+- [Rebuild the APK](#check-what-you-install) from this source and compare it with the published one.
+- [Verify a key's proof](#check-a-keys-proof) that it was made in secure hardware.
+- Read [each promise](docs/SECURITY-MODEL.md) next to the test that checks it.
+
+There are no accounts, analytics or ads. Caret is free software under the GPLv3. It hasn't been
 audited by an outside party, and it is developed with the help of an AI coding assistant.
-
-Caret is a fork of [Shellwave](https://github.com/LordOfPolls/Shellwave) by the Shellwave
-contributors, and isn't affiliated with it. See [Credits](#credits).
 
 ## Screenshots
 
@@ -82,88 +104,6 @@ system keyboard, which the tests can't draw.
 </details>
 <!-- gallery:end -->
 
-## Features
-
-- Password, private key (imported or generated on device), hardware-backed Keystore keys and
-  keyboard-interactive auth. OpenSSH user certificates can be stored with any key, FIDO2 security
-  keys included.
-- Hardware-backed keys can require your fingerprint for every signature, enforced by the security
-  chip, and can prove where they were made ([check a key's proof](#check-a-keys-proof)).
-- FIDO2 security keys such as a YubiKey, over USB or NFC: `ed25519-sk` and `ecdsa-sk` keys from
-  `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
-  PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent
-  too, a touch per signature.
-- Credentials encrypted with the Android Keystore, with optional biometric unlock. A key asks for your
-  fingerprint before every signature, unless you turn that off for it.
-- You see what you sign. When a server uses your forwarded agent, the prompt shows the command it is
-  running, such as `git push`, and what the signature is for: a login, with the destination, user name and
-  host key, Git data, or data Caret can't identify. The destination is shown only when that host's own
-  signature proves it, which OpenSSH 8.9 or later on the server provides. The command is what the server
-  reports, and needs a `ps` that lists arguments (Linux, macOS and the BSDs, not BusyBox).
-- A history of what each key signed, when, for which host and command, kept only on the phone.
-- Passwords, Private Keys and PINs stay out of screenshots and recordings, other apps can't draw over
-  Caret's dialogs, and on Android 13 or later the recent apps screen doesn't show the terminal.
-- Host key verification on first connect, with the fingerprint shown. A changed key blocks the
-  connection, also when the server presents a key type it never used before; there is no
-  accept-all mode.
-- Post-quantum key exchange with every server that offers one: `mlkem768x25519-sha256` (OpenSSH
-  9.9 and later) and `sntrup761x25519-sha512` (OpenSSH 9.0 to 9.8). A modern algorithm set by
-  default, with older ones only for the servers you allow them. The session sheet shows what each
-  connection negotiated, marked Quantum-safe when it is.
-- ProxyJump chains and SSH agent forwarding from the keys stored in the app.
-- Keys generated on the phone, whose private key never leaves it: copy the public key and add it to
-  the server's `authorized_keys`.
-- Dropped connections reconnect on their own, and stop retrying when the server refuses the login
-  or the host key changes. A connection that silently died (a NAT timeout, Wi-Fi to cellular) is
-  noticed within a minute by keepalives that expect an answer, and at once when the phone's
-  network changes. A failed connection shows which step failed: reaching the server, the secure
-  channel, the host key, signing in, or the shell. Caret opens a plain login shell: for a session that
-  survives drops, run tmux or screen, by hand or from your shell profile.
-- One home screen: open sessions as live previews, and servers as tiles, always
-  alphabetical. Keys and Settings (one page) are a tap away; there is no tab bar.
-- No top bar in the terminal: a single key row (`⎋ ⇥ ⇤ ^ ⌥` and arrows), each key above a letter
-  of a HeliBoard keyboard and the same size. Its first key opens the open sessions, search and close.
-  A tap brings the keyboard back; hold the terminal to paste. Hold an arrow to repeat, and drag
-  away from it to repeat faster.
-- Touch made for tmux: a drag scrolls and a flick carries on, a tap clicks, a pinch zooms, and holding
-  selects text on the phone, which follows your finger from there. In less, man and vim without
-  mouse support a drag sends arrow keys.
-- Good defaults instead of settings: Inconsolata (or JetBrains Mono, Fira Code, Source Code Pro,
-  Roboto Mono or your own font file), Nerd Font icons with any of them, a
-  blinking bar cursor, 2,000 lines of scrollback. Settings shows how many columns and rows each font
-  size gives on your phone.
-- Programs on the server, such as tmux, can copy to the clipboard (OSC 52): only from the session
-  you are looking at.
-- 256-colour and truecolour output, wide characters, alternate screen.
-- No analytics, no telemetry, no crash reporting. See [PRIVACY.md](PRIVACY.md).
-
-Two things are covered by the tests but still to be confirmed on real hardware: security keys (the
-tests use a software authenticator, not a YubiKey) and keyboard-interactive login against OpenSSH
-with PAM.
-
-### Security keys
-
-Make the key on a computer with the YubiKey plugged in, as usual:
-
-```sh
-ssh-keygen -t ed25519-sk                                     # touch to sign
-ssh-keygen -t ed25519-sk -O resident -O verify-required      # stored on the key, PIN to sign
-```
-
-Then get it into Caret, either way:
-
-- **Import the key file**: Keys → Add → Import a Key, and pick `id_ed25519_sk`. The file holds only
-  the key handle; the private key stays on the YubiKey.
-- **Load it from the YubiKey** (resident keys only): Keys → Add → Load from Security Key, enter the
-  YubiKey's FIDO2 PIN, and pick the keys to save. This needs a key with FIDO 2.1 credential
-  management, such as a YubiKey 5 with firmware 5.2 or later.
-
-When you connect, Caret asks you to plug the key in or hold it against the phone, then to touch it.
-Keys made with `verify-required` ask for the PIN first, which goes to the key and is never stored.
-A key that needs your hand doesn't reconnect on its own: retry from the session. Forwarded through
-the agent, the key asks for a touch on each signature, and the prompt names the host asking and what
-for.
-
 ## Install
 
 Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases), for Android 12
@@ -198,6 +138,80 @@ tools/verify-key-proof proof.txt "ecdsa-sha2-nistp256 AAAA…"    # the key from
 It checks them against Google's roots and revocation list, and says whether the key was made in the
 security chip, whether the chip enforces a fingerprint, and which Android the phone ran. Keys made
 before v0.17.0 have no proof.
+
+## Features
+
+### Keys and sign-in
+
+- Keys generated in the phone's security chip or in software, keys imported from a file, passwords,
+  and keyboard-interactive logins such as verification codes.
+- FIDO2 security keys over USB or NFC ([how to use one](#security-keys)).
+- OpenSSH user certificates with imported and generated keys and with security keys, but not with keys in
+  the phone's security chip.
+- Everything saved is encrypted with the Android Keystore, with optional biometric unlock.
+- Agent forwarding tells a login, Git data and data it can't identify apart. Naming the destination needs
+  OpenSSH 8.9 or later on the server. Showing the command needs a `ps` that lists arguments (Linux, macOS
+  and the BSDs, not BusyBox).
+
+### Connection
+
+- Host keys are checked on the first connection, with the fingerprint shown. A changed key blocks the
+  connection, also when the server presents a key type it never used before. There is no accept-all mode.
+- Post-quantum key exchange with every server that offers one: `mlkem768x25519-sha256` (OpenSSH 9.9 and
+  later) and `sntrup761x25519-sha512` (OpenSSH 9.0 to 9.8). Older algorithms only for the servers you
+  allow them. The session sheet shows what was negotiated.
+- Jump hosts (ProxyJump), also several in a row.
+- Dropped connections reconnect on their own, and stop when the server refuses the login or its host key
+  changes. A connection that silently died is noticed within a minute, and at once when the phone changes
+  network. A failed one shows which step failed.
+- A session that must survive drops needs tmux or screen on the server: Caret opens a plain login shell.
+
+### Terminal
+
+- 256 colours and truecolour, wide characters, the alternate screen, 2,000 lines of scrollback with search.
+- Touch made for tmux: drag to scroll, tap to click, pinch to zoom, hold to select text or paste.
+- One key row (`⎋ ⇥ ⇤ ^ ⌥` and arrows), each key above a letter of a HeliBoard keyboard and the same
+  size. Its first key opens the sessions, search and close.
+- Inconsolata, JetBrains Mono, Fira Code, Source Code Pro, Roboto Mono or your own font file, each with
+  Nerd Font icons.
+- One dark palette and next to no settings. Open sessions show a live preview on the home screen.
+- There is no SFTP and no port forwarding.
+
+### Privacy
+
+- No analytics, telemetry or crash reports. Caret connects only to the servers you add
+  ([PRIVACY.md](PRIVACY.md)).
+- Passwords, private keys and PINs stay out of screenshots and recordings, and other apps can't draw over
+  Caret's dialogs. On Android 13 or later the recent apps screen doesn't show the terminal.
+- Programs on the server can copy to the clipboard (OSC 52), but only from the session on screen, and can't
+  read it.
+
+Two things are covered by the tests but still to be confirmed on real hardware: security keys (the
+tests use a software authenticator, not a YubiKey) and keyboard-interactive login against OpenSSH
+with PAM.
+
+## Security keys
+
+Make the key on a computer with the YubiKey plugged in, as usual:
+
+```sh
+ssh-keygen -t ed25519-sk                                     # touch to sign
+ssh-keygen -t ed25519-sk -O resident -O verify-required      # stored on the key, PIN to sign
+```
+
+Then get it into Caret, either way:
+
+- **Import the key file**: Keys → Add → Import a Key, and pick `id_ed25519_sk`. The file holds only
+  the key handle; the private key stays on the YubiKey.
+- **Load it from the YubiKey** (resident keys only): Keys → Add → Load from Security Key, enter the
+  YubiKey's FIDO2 PIN, and pick the keys to save. This needs a key with FIDO 2.1 credential
+  management, such as a YubiKey 5 with firmware 5.2 or later.
+
+When you connect, Caret asks you to plug the key in or hold it against the phone, then to touch it.
+Keys made with `verify-required` ask for the PIN first, which goes to the key and is never stored.
+A key that needs your hand doesn't reconnect on its own: retry from the session. Forwarded through
+the agent, the key asks for a touch on each signature, and the prompt names the host asking and what
+for.
 
 ## Security
 
@@ -258,7 +272,7 @@ Releases are built and signed by GitHub Actions from a version tag: see
 
 ## Credits
 
-Caret started from Shellwave by [LordOfPolls](https://github.com/LordOfPolls) and the
+Caret SSH started from Shellwave by [LordOfPolls](https://github.com/LordOfPolls) and the
 [Shellwave contributors](https://github.com/LordOfPolls/Shellwave/graphs/contributors). Its
 foundation is theirs: the session and reconnect handling, the credential vault, host-key trust,
 ProxyJump and agent forwarding, the terminal view and the first tests. Thank you.

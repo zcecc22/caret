@@ -231,4 +231,4 @@ jobs:
           Check it yourself: \`gh attestation verify $APK -R $GITHUB_REPOSITORY\` shows where it was built, and \`tools/reproduce.sh $VERSION\` builds it again and compares. SHA-256 without the signature: \`$UNSIGNED\`"
           # shellcheck disable=SC2086  # PRERELEASE is empty or one flag
           gh release create -R "$GITHUB_REPOSITORY" "$TAG" "$APK" "$APK.sha256" \
-            --verify-tag --generate-notes --notes "$notes" --title "Caret $VERSION" $PRERELEASE
+            --verify-tag --generate-notes --notes "$notes" --title "Caret SSH $VERSION" $PRERELEASE

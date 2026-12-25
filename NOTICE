@@ -1,7 +1,7 @@
-Caret
+Caret SSH
 Copyright (C) 2026 Vincent Frentzel
 
-Caret is a modified version of Shellwave (https://github.com/LordOfPolls/Shellwave),
+Caret SSH ("Caret") is a modified version of Shellwave (https://github.com/LordOfPolls/Shellwave),
 Copyright (C) 2026 the Shellwave contributors, released under the same licence.
 Changes: forked and renamed in 2026; features removed (scripts and automation, SFTP,
 port forwarding, themes, billing, server groups, the tmux resilient session, key enrolment,

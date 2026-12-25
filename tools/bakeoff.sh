@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the live SSH tests N times on both backends (sshj, which ships, and MINA, test-only) and
 # prints a Markdown table: failures per backend and test, skipped cases, and the resilience timings
-# LiveServerResilienceTest prints. The evidence for ISSUES.md T16.4 (whether to switch to MINA).
+# LiveServerResilienceTest prints. The evidence for whether to switch to MINA.
 #
 #   tools/bakeoff.sh [runs]        (default 100)
 set -euo pipefail

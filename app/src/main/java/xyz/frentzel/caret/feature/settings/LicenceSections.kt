@@ -131,7 +131,7 @@ fun AboutSections() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Caret", style = MaterialTheme.typography.titleMedium)
+                Text("Caret SSH", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Caret is a fork of Shellwave (github.com/LordOfPolls/Shellwave), copyright the " +
                             "Shellwave contributors, whose work it builds on. It is not affiliated with or " +

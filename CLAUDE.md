@@ -1,11 +1,15 @@
 # CLAUDE.md
 
 ## What this is
-**Caret** (`xyz.frentzel.caret`): a minimal, Selenized-dark Android SSH client, forked from
+**Caret SSH** (`xyz.frentzel.caret`): a minimal, Selenized-dark Android SSH client, forked from
 [Shellwave](https://github.com/LordOfPolls/Shellwave). GPLv3. Upstream attribution stays in
 `LICENSE`, `NOTICE` and the README. The branch is `main`. Remotes:
 `github` (`git@github.com:zcecc22/caret.git`, runs CI and releases) and `origin` (the user's own git
 server). **Never push to upstream Shellwave.**
+The full name is "Caret SSH" (the user's call, 2026-12-25): titles, the launcher (`app_name`), About, the
+store and release titles. "Caret" in running text after that. The README leads with control over
+credentials when AI agents work on your servers, claims only what a test or the code shows, and never
+"maximum" or "most secure".
 Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `feature/settings/LicenceSections.kt`).
 
 The README, `NOTICE` and the licence screen credit Shellwave for the foundation and say Caret is
@@ -17,7 +21,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 ## Commit policy
 - Never `git commit`, `git push`, `git tag`. The user signs commits with a YubiKey and says when.
 - Leave changes in the working tree. When asked, propose conventional-commit messages
-  (`feat(scope): ...`, `fix(...)`, `refactor(...)`, `chore(...)`), see `ISSUES.md` → Proposed commits.
+  (`feat(scope): ...`, `fix(...)`, `refactor(...)`, `chore(...)`).
 
 ## Build
 - `ANDROID_HOME=/opt/android-sdk`, JDK 21, platform `android-37.2`, build-tools `37.0.0`.
@@ -30,7 +34,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - Reproducible build: `tools/reproduce.sh X.Y.Z` (a release) or `--twice` (the current commit, committed
   files only). Anything that puts a date, path or random value in the APK breaks it, and CI.
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
-- No adb/device on this machine: say in the issue's note in `ISSUES.md` what still needs a device.
+- No adb/device on this machine: say in the report what still needs a device, and list it under Open checks below.
 - SSH behaviour is tested end to end on the JVM: `app/src/test/.../testing/TestSshServer.kt` (Apache
   MINA SSHD, test-only) and `OpenSshServer.kt` (the local `/usr/sbin/sshd` as this user, skipped if
   absent). A connection bug gets a `LiveServer*Test` that fails before the fix. Security keys are
@@ -291,5 +295,10 @@ can't protect against. A change that touches one updates it; a new promise needs
 `SECURITY.md` is the reporting policy. `.github/workflows/advisories.yml` looks the shipped libraries up
 in OSV weekly (`tools/check-advisories.py`).
 
-## Work pipeline
-Development work is queued in `ISSUES.md`, in tiers. Follow the protocol at the top of that file.
+## Open checks
+There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISSUES.md`). Still to confirm:
+- On the phone: the chip-enforced fingerprint and Share Proof with a new test Key, a Session that
+  dropped in the background asking at once when Caret opens, and a real YubiKey over USB and NFC.
+- A login with a Verification Code against OpenSSH with PAM.
+- A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`
+  in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.

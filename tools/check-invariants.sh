@@ -46,3 +46,12 @@ if grep -rn 'org\.apache\.sshd\.' app/src/main app/src/androidTest; then
     echo "MINA SSHD above, outside the unit test sources: it is test-only" >&2
     exit 1
 fi
+
+# A field that takes a secret keeps its window out of screenshots (ui/design/WindowProtection.kt).
+unprotected=$(grep -rlE 'PasswordVisualTransformation\(\)|SecureTextField\(|paste Private Key' app/src/main/java \
+    | xargs -r grep -LE '^\s*(SecureWindow\(\)|secure = )' || true)
+if [[ -n "$unprotected" ]]; then
+    echo "$unprotected" >&2
+    echo "secret field above without SecureWindow() or a dialog's secure" >&2
+    exit 1
+fi

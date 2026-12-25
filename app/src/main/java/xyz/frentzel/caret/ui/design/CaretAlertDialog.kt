@@ -9,12 +9,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 
 /**
  * Material's AlertDialog with Caret's text colour: Material sets a dialog's body in
  * onSurfaceVariant, which is dim_0 here and only 2.7:1 on the dialog's bg_1 (below even the 3:1
  * for large text). The body is onSurface (fg_0) instead. Every dialog uses this one, not
- * Material's (enforced by tools/check-invariants.sh).
+ * Material's (enforced by tools/check-invariants.sh). No other app can draw over it, and with
+ * [secure], for a dialog that takes a secret, it stays out of screenshots.
  */
 @Composable
 fun AlertDialog(
@@ -31,10 +33,13 @@ fun AlertDialog(
     titleContentColor: Color = AlertDialogDefaults.titleContentColor,
     textContentColor: Color = MaterialTheme.colorScheme.onSurface,
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
-    properties: DialogProperties = DialogProperties(),
+    secure: Boolean = false,
 ) = androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismissRequest,
-    confirmButton = confirmButton,
+    confirmButton = {
+        HideOverlays()
+        confirmButton()
+    },
     modifier = modifier,
     dismissButton = dismissButton,
     icon = icon,
@@ -46,7 +51,7 @@ fun AlertDialog(
     titleContentColor = titleContentColor,
     textContentColor = textContentColor,
     tonalElevation = tonalElevation,
-    properties = properties,
+    properties = DialogProperties(securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
 )
 
 /** Colours for a dialog button whose action destroys something: the error colour, as in menus. */

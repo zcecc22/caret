@@ -26,6 +26,7 @@ fun KeyboardInteractiveDialog(prompt: KeyboardInteractivePrompt, modifier: Modif
     AlertDialog(
         modifier = modifier,
         onDismissRequest = { prompt.cancel() },
+        secure = true,
         title = { Text(prompt.name.ifBlank { "Server verification" }) },
         text = {
             Column {

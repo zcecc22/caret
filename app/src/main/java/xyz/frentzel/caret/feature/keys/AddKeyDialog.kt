@@ -84,6 +84,7 @@ internal fun AddKeyDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        secure = importing,
         title = { Text(title) },
         text = {
             Column(

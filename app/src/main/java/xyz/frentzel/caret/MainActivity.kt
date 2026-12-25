@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Recent apps shows an empty card, not the terminal. Android 12 has no such switch.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         // Fresh launches only: a rotation keeps the intent, and would reopen the terminal over Home.
         if (savedInstanceState == null) handleIntent(intent)
 

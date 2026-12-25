@@ -59,4 +59,10 @@ echo 'fun f(color: Int = 0x662196F3) {}' > app/src/main/java/B.kt
 check "ARGB integer literal outside Selenized.kt" 1
 rm -rf app/src/main/java/ui app/src/main/java/B.kt
 
+echo 'TextField(visualTransformation = PasswordVisualTransformation())' > app/src/main/java/B.kt
+check "secret field in an unprotected window" 1
+printf '    SecureWindow()\n' >> app/src/main/java/B.kt
+check "secret field in a protected window" 0
+rm -f app/src/main/java/B.kt
+
 echo "all tests passed"

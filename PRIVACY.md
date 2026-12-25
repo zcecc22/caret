@@ -1,6 +1,6 @@
 # Privacy Policy for Caret
 
-**Last updated:** 24 December 2026
+**Last updated:** 25 December 2026
 
 Caret ("the app") is an SSH client for Android. This policy explains what data the app handles
 and, just as importantly, what it does not.
@@ -43,6 +43,7 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 - **NFC and USB**: to talk to a FIDO2 security key (such as a YubiKey) you tap against the phone
   or plug in, only while Caret is waiting for one to sign in or to read the keys stored on it.
   The key's PIN is sent to the key and never stored.
+- **Hide overlay windows**: to keep other apps from drawing over Caret's dialogs.
 - **Biometric**: to confirm unlocking saved credentials and, if you enable it, each key signature,
   with your fingerprint or face. The check happens in Android's system prompt; the app never sees
   biometric data.

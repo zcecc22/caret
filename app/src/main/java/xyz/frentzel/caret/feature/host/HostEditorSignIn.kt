@@ -52,6 +52,7 @@ import xyz.frentzel.caret.ssh.readKeyText
 import xyz.frentzel.caret.ui.design.MachineText
 import xyz.frentzel.caret.ui.design.PickerRow
 import xyz.frentzel.caret.ui.design.RadioRow
+import xyz.frentzel.caret.ui.design.SecureWindow
 
 /** How the server signs in: the picker, then the chosen method's own fields. */
 @Composable
@@ -63,6 +64,7 @@ internal fun SignInFields(
     credentialVault: CredentialVault,
     activity: ComponentActivity,
 ) {
+    SecureWindow()
     SettingsSectionHeader("Authentication")
     if (!form.storedSecretPresent) DimText("This server has no saved Password or Key. Enter one below before connecting.")
     SettingsPicker(

@@ -35,6 +35,7 @@ fun SecurityKeyDialog(
     AlertDialog(
         modifier = modifier,
         onDismissRequest = {},
+        secure = prompt is SecurityKeyPrompt.Pin,
         title = {
             Text(
                 when (prompt) {

@@ -324,11 +324,20 @@ for it, so its run is skipped.
 ### [x] T41.2 A wrong Passphrase for an old PEM Key sometimes read as "not a Key File"
 About 1 in 256. Found by the gate failing at random.
 
+## Tier 42: Towards 1.0
+### [x] T42.1 Rebuilding a release matched only sometimes
+R8 picked one of two parameter types for a coroutines method, at random per process: 6 of 10 rebuilds
+of v0.17.0 differed from the published APK, in types only, not in code. A keep rule settles it (60 of 60 runs
+identical), and `reproduce.sh --twice` repeats the R8 step.
+### [x] T42.2 README opening for 1.0
+
 ## Proposed commits
 
 Not yet committed: nothing.
 
 Committed as:
+- `fix(build): make R8's output the same every time` (T42.1)
+- `docs: open the README with what Caret can show` (T42.2)
 - `feat(keys): fingerprint enforced in hardware, provable Keys, Security Key Certificates` (T40, T41: one commit, they share files)
 - `feat(agent): see the command and purpose behind each Signature, and a history` (T38, T39)
 - `feat(security): keep secrets out of screenshots and block overlays on dialogs` (T36)

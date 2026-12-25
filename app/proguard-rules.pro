@@ -25,3 +25,11 @@
 -dontwarn javax.naming.**
 -dontwarn javax.security.auth.login.LoginContext
 -dontwarn org.ietf.jgss.**
+
+# R8 9.5.29 gives the continuation parameter of this method and its accessor one of two types, varying
+# from one process to the next (with one thread too), so a rebuilt release matched only sometimes.
+# Keeping R8's optimiser off them makes the build reproducible: 60 of 60 runs were identical, against
+# 6 of 10 builds before. They may still be renamed, or removed if unused.
+-keepclassmembers,allowshrinking,allowobfuscation class kotlinx.coroutines.flow.FlowKt__LimitKt {
+    *** *emitAbort*(...);
+}

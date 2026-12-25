@@ -47,7 +47,9 @@ under the next version number.
 
 `tools/reproduce.sh 0.2.0` builds the tag again and compares it with the published APK. It needs the
 same JDK and SDK versions as CI. CI's `reproducible` job builds every push twice, in different
-folders, and fails if they differ.
+folders, repeats the shrinking step (R8) five times, and fails if any differ.
+
+v0.17.0 may take several tries: R8 chose one of two results at random. Later versions don't vary.
 
 ## The signing key
 

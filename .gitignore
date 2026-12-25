@@ -18,6 +18,7 @@ keystore.properties
 docs/*
 !docs/logo.svg
 !docs/RELEASING.md
+!docs/SECURITY-MODEL.md
 !docs/screenshots/
 /scripts/
 *.der

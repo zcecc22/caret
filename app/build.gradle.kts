@@ -106,6 +106,13 @@ android {
         buildConfigField("String", "TERMUX_COMMIT", "\"${libs.versions.termux.get()}\"")
     }
 
+    // A dependency list only Google can read, in the APK's signing block: nobody else could check it,
+    // and a rebuild (tools/reproduce.sh) should differ from a release in nothing but the signature.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     signingConfigs {
         if (hasReleaseSigningConfig) {
             create("release") {

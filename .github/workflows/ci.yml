@@ -70,6 +70,30 @@ jobs:
             app/build/outputs/androidTest-results
           if-no-files-found: ignore
 
+  # What docs/SECURITY-MODEL.md promises: the same source gives the same APK, wherever it's built.
+  reproducible:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
+
+      - name: Build twice and compare
+        run: tools/reproduce.sh --twice
+
   device:
     runs-on: ubuntu-latest
     timeout-minutes: 60

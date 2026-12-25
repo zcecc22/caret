@@ -1,0 +1,10 @@
+# Keys whose signature on a version tag the release workflow accepts (docs/RELEASING.md).
+caret-release namespaces="git" ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBBOObmT5TmH/0RA3Z/9Gj7KgVzw7KNr44xSG0E2R77jUpQpQ0rAMzjGGRT8yXsXFrmXKhhiqTvcuXu0JfIPmlTY=
+caret-release namespaces="git" ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGDLcf/Go/kqqEaXr/DG/VDKnUa89AEXyoeL0d5zYyu6fkBfILQmw+tNX5dGwCMEHFvjlAm+lk3MEs++sr/74N0=
+caret-release namespaces="git" ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLTottOB2zXu9rAsE81UHNPOTY8BczEeDmecK5fvBZXGt+f7OqGJXQM/Yt8hKHRnvpNe+AV2KDsbCP0RDImPxpA=
+caret-release namespaces="git" ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBPQ4S09Ko8xnJ4JujdXVbMK8PwfQYAkc1mpw/JSuWAggJKeHL3AySfTfaw7DdOu9+IwbllDKq2xGBvrIXAx0Wi0=
+caret-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIFLDbFWe4/Qrj1860TEPZEDOuHnqv84oHxy4aDo0tFXHAAAABnNzaDp5MQ==
+caret-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIWT5uK9EwhSNhheJWcWhyQcUz0TLrTpokswy72IOrwoAAAABnNzaDp5Mg==
+caret-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIJZhLc4kirdSYGdDekW23J99YpI221/aP3lPf3TE4EneAAAABnNzaDp5NQ==
+caret-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINJihCSO/YRLFv79gGFuxciAgX2ZW8UxfFpbeaktCWWJAAAABnNzaDp5Mw==
+caret-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPc96btSrLPQycC2Cz1Tm40GeAho2Ghqp/Xol8V4xhgKAAAABnNzaDp5NA==

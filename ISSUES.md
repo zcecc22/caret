@@ -263,11 +263,56 @@ Every item has a test that failed before the fix.
 
 Needs a phone: cancelling just as a YubiKey connects, then using it again.
 
+---
+
+Tiers 36-41 lead to 1.0, with security as the selling point (2026-12-25). The user's calls: all four
+security features and all four hardening items, GitHub only without Google's developer
+verification, and a build anyone can reproduce.
+
+## Tier 36: app hardening
+
+### [x] T36.1 Secrets stay out of screenshots
+`SecureWindow()` on the server editor, `secure` on the dialogs that take a secret
+(`WindowProtectionTest`), and an invariant for new fields.
+### [x] T36.2 No terminal in the recent apps screen
+Android 13 and later. No test: the platform has no way to read it back.
+### [x] T36.3 Other apps can't draw over a dialog
+Every `AlertDialog`, not only the prompts, so none can be forgotten.
+
+Needs a phone: the recent apps card, and a screenshot of the server editor being refused.
+
+## Tier 37: trustworthy releases
+
+### [x] T37.1 Reproducible build
+It already was: v0.14.1, built by GitHub, came out identical here. `tools/reproduce.sh` checks it, and CI
+builds twice. The dependency list only Google can read is gone from the APK.
+### [x] T37.2 The release workflow in two jobs
+Tests no longer run beside the signing key. The tag's signature is checked, and GitHub attests the
+build. Its first real run is v0.15.0.
+### [x] T37.3 Security policy and model
+`SECURITY.md` and `docs/SECURITY-MODEL.md`. Writing it added a test that a server can't read the Clipboard.
+### [x] T37.4 Weekly check for known vulnerabilities
+### [x] T37.5 Repository settings
+Private vulnerability reporting and alerts are on. `main` can't be force-pushed or deleted, and a
+pushed `v*` tag can't be moved or deleted: a failed release gets the next version number.
+
+## Tier 38: see what you sign
+### [ ] T38.1 Read the request, prove the destination, and show both
+## Tier 39: Signature history
+### [ ] T39.1 A local history per Key
+## Tier 40: Secure Hardware Keys
+### [ ] T40.1 Fingerprint enforced by the security chip
+### [ ] T40.2 Share Proof, and a checker for it
+## Tier 41: Certificates for Security Keys
+### [ ] T41.1 Sign in with an sk Certificate
+
 ## Proposed commits
 
 Not yet committed: nothing.
 
 Committed as:
+- `feat(security): keep secrets out of screenshots and block overlays on dialogs` (T36)
+- `build: reproducible releases, a split release workflow and a security policy` (T37)
 - `fix: three bug searches: server ids, image filter, pasted Keys, rotation and more` (T33-T35, one commit, the tiers share files)
 - `fix(ui): shorter, more formal signing prompts` (T32)
 - `fix(ui): a neutral prompt when a Host uses the forwarded agent` (T29.4)

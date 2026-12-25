@@ -70,6 +70,8 @@ system keyboard, which the tests can't draw.
 - Credentials encrypted with the Android Keystore, with optional biometric unlock, and optional
   biometric confirmation of a key's signatures: every time, or once per host for a period you
   pick (1 minute to 1 hour), which also ends when the screen turns off.
+- Passwords, Private Keys and PINs stay out of screenshots and recordings, other apps can't draw over
+  Caret's dialogs, and on Android 13 or later the recent apps screen doesn't show the terminal.
 - Host key verification on first connect, with the fingerprint shown. A changed key blocks the
   connection, also when the server presents a key type it never used before; there is no
   accept-all mode.
@@ -133,15 +135,30 @@ the agent, the key asks for a touch on each signature, and the prompt names the 
 ## Install
 
 Signed APKs are on [GitHub Releases](https://github.com/zcecc22/caret/releases), for Android 12
-(API 31) or later.
+(API 31) or later. To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
+`https://github.com/zcecc22/caret` and turn on "Include prereleases": 0.x versions are marked as
+such on GitHub.
 
-- To get updates, point [Obtainium](https://github.com/ImranR98/Obtainium) at
-  `https://github.com/zcecc22/caret` and turn on "Include prereleases": 0.x versions are marked as
-  such on GitHub.
-- Each release page lists the signing certificate's SHA-256. Check it with
-  [AppVerifier](https://github.com/soupslurpr/AppVerifier) or
-  `apksigner verify --print-certs caret-X.Y.Z.apk`. The certificate never changes between
-  releases, and each APK ships with a `.sha256` file.
+**Android may block or delay the installation.** Google now asks developers to register with their
+identity, and phones in a growing number of countries refuse apps from those who haven't. Caret
+isn't registered. Where that applies, you can still install it: go through Android's one-time steps
+for unverified apps in its developer settings, or run `adb install caret-X.Y.Z.apk` from a computer.
+
+### Check what you install
+
+- **The signature:** each release page lists the signing certificate's SHA-256, which never changes.
+  Compare it in [AppVerifier](https://github.com/soupslurpr/AppVerifier) or with
+  `apksigner verify --print-certs caret-X.Y.Z.apk`.
+- **Where it was built** (from v0.15.0): `gh attestation verify caret-X.Y.Z.apk -R zcecc22/caret`
+  shows the commit and workflow, in a statement signed by GitHub.
+- **That it is this source:** `tools/reproduce.sh X.Y.Z` builds the version again on your computer
+  and compares it with the published APK, byte for byte except the signature.
+
+## Security
+
+[`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) lists what Caret protects, the test behind each
+promise, and what it can't protect against. To report a vulnerability, see
+[`SECURITY.md`](SECURITY.md).
 
 ## Building
 
@@ -239,8 +256,8 @@ Caret also builds on:
   reconnects stop retrying, and end-to-end tests against an in-JVM server, the real OpenSSH
   `sshd` and a faulty network (silent drops, resets, unanswered connects).
 - **Terminal engine and build:** Termux's current engine taken unmodified as a pinned
-  dependency instead of a frozen copy, and every dependency checked against a SHA-256 at build
-  time.
+  dependency instead of a frozen copy, every dependency checked against a SHA-256 at build
+  time, and releases anyone can rebuild and compare.
 - **Design:** Selenized Dark throughout, a single key row, one terminal profile, a new icon.
 - **Removed:** scripts and automation, widgets and tiles, SFTP and the remote editor, port
   forwarding, the reachability probe, config import/export, the fold/split layout, themes, the

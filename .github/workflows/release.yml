@@ -2,26 +2,34 @@ name: Release
 
 # Push a signed tag (git tag -s v1.2.3 && git push github v1.2.3): this builds, signs and publishes
 # caret-1.2.3.apk. The version comes from the tag; see caret.versionName in app/build.gradle.kts.
+#
+# Two jobs, so what runs the most outside code can do the least: `build` runs Gradle, every
+# dependency and the tests, with no secrets and read access only; `publish` has the signing key and
+# write access, and runs only apksigner, gh and two scripts from tools/.
 
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Read the version from the tag
         id: version
@@ -33,12 +41,23 @@ jobs:
             exit 1
           fi
           echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
-          # 0.x is experimental: publish as a prerelease.
+          # 0.x is published as a prerelease.
           if [ "${BASH_REMATCH[1]}" = "0" ]; then
             echo "prerelease=--prerelease" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=" >> "$GITHUB_OUTPUT"
           fi
+
+      # Checkout stores the tag as a plain commit: fetch the signed tag itself. This catches a tag
+      # made by mistake or with another key. It can't stop someone who can push tags, as they could
+      # change this file too: tools/reproduce.sh and the tag's own signature are for that.
+      - name: Check the tag's signature
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --quiet --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/.github/release-signers" tag -v "$TAG"
+          test "$(git rev-parse "$TAG^{commit}")" = "$(git rev-parse HEAD)"
 
       - name: Check invariants
         run: tools/check-invariants.sh
@@ -58,6 +77,8 @@ jobs:
       # v5 runs on Node 24. v6 would mean accepting the Terms of Use of its proprietary cache.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-disabled: true # a release starts from nothing an earlier run left behind
 
       # OpenSshCrossCheckTest runs the client against the real sshd; it skips without one.
       - name: Install OpenSSH server
@@ -81,47 +102,85 @@ jobs:
             app/build/outputs/androidTest-results
           if-no-files-found: ignore
 
-      - name: Decode the release keystore
+      # As tools/reproduce.sh builds it: no build cache, so nothing left by an earlier run gets in.
+      - name: Build the APK, unsigned
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache assembleRelease "-Pcaret.versionName=$VERSION"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk caret-unsigned.apk
+
+      - name: Hand the APK to the publish job
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: unsigned-apk
+          path: caret-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release
+      id-token: write # proves to Sigstore which workflow this is
+      attestations: write
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: 'build-tools;37.0.0'
+
+      - name: Fetch the unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+
+      - name: Sign
         env:
           KEYSTORE_BASE64: ${{ secrets.CARET_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.CARET_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CARET_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CARET_RELEASE_KEY_PASSWORD }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "CARET_RELEASE_KEYSTORE_BASE64 is not set: refusing to publish an unsigned APK." >&2
             exit 1
           fi
-          # Outside the checkout, so nothing that globs the workspace can pick it up.
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/caret-release.jks"
-
-      - name: Build the release APK
-        env:
-          CARET_RELEASE_STORE_FILE: ${{ runner.temp }}/caret-release.jks
-          CARET_RELEASE_STORE_PASSWORD: ${{ secrets.CARET_RELEASE_STORE_PASSWORD }}
-          CARET_RELEASE_KEY_ALIAS: ${{ secrets.CARET_RELEASE_KEY_ALIAS }}
-          CARET_RELEASE_KEY_PASSWORD: ${{ secrets.CARET_RELEASE_KEY_PASSWORD }}
-          VERSION: ${{ steps.version.outputs.name }}
-        run: ./gradlew --no-daemon assembleRelease "-Pcaret.versionName=$VERSION"
-
-      - name: Delete the keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/caret-release.jks"
+          keystore="$RUNNER_TEMP/caret-release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          # v2 only, as Gradle signed every release before this one.
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false \
+            --v4-signing-enabled false --alignment-preserved true \
+            --in caret-unsigned.apk --out "caret-$VERSION.apk"
 
       - name: Verify the signature
         id: apk
         env:
-          VERSION: ${{ steps.version.outputs.name }}
+          VERSION: ${{ needs.build.outputs.version }}
           EXPECTED_SHA256: ${{ vars.CARET_CERT_SHA256 }}
         run: |
-          apk=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
-          if [ -z "$apk" ]; then
-            echo "No APK under app/build/outputs/apk/release." >&2
-            exit 1
-          fi
-          case "$apk" in
-            *unsigned*)
-              echo "Built $apk unsigned. Check the CARET_RELEASE_* secrets." >&2
-              exit 1
-              ;;
-          esac
+          apk="caret-$VERSION.apk"
+          # Signing added a signature and nothing else, or nobody could reproduce this APK.
+          unsigned=$(sha256sum caret-unsigned.apk | cut -d' ' -f1)
+          test "$(tools/apk-unsigned.py "$apk")" = "$unsigned"
 
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           certs=$("$apksigner" verify --print-certs "$apk")
@@ -143,24 +202,33 @@ jobs:
             echo "::warning::CARET_CERT_SHA256 is not set; the signing certificate was not pinned."
           fi
 
-          out="caret-$VERSION.apk"
-          cp "$apk" "$out"
-          sha256sum "$out" > "$out.sha256"
-          echo "path=$out" >> "$GITHUB_OUTPUT"
-          echo "cert=$(echo "$actual" | sed 's/../&:/g; s/:$//')" >> "$GITHUB_OUTPUT"
+          sha256sum "$apk" > "$apk.sha256"
+          {
+            echo "path=$apk"
+            echo "unsigned=$unsigned"
+            echo "cert=$(echo "$actual" | sed 's/../&:/g; s/:$//')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attest where the APK was built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.apk.outputs.path }}
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ steps.version.outputs.name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          UNSIGNED: ${{ steps.apk.outputs.unsigned }}
           APK: ${{ steps.apk.outputs.path }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
           CERT: ${{ steps.apk.outputs.cert }}
         run: |
           notes="A fork of Shellwave, developed with the help of an AI coding assistant. See the README before installing.
 
-          Signing certificate SHA-256: \`$CERT\`"
+          Signing certificate SHA-256: \`$CERT\`
+
+          Check it yourself: \`gh attestation verify $APK -R $GITHUB_REPOSITORY\` shows where it was built, and \`tools/reproduce.sh $VERSION\` builds it again and compares. SHA-256 without the signature: \`$UNSIGNED\`"
           # shellcheck disable=SC2086  # PRERELEASE is empty or one flag
-          gh release create "$TAG" "$APK" "$APK.sha256" \
+          gh release create -R "$GITHUB_REPOSITORY" "$TAG" "$APK" "$APK.sha256" \
             --verify-tag --generate-notes --notes "$notes" --title "Caret $VERSION" $PRERELEASE

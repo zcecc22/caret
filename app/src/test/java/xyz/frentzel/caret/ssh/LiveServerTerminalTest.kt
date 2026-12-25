@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
 import android.app.Application
+import android.content.ClipData
 import android.content.ClipboardManager
 import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
@@ -106,6 +107,18 @@ class LiveServerTerminalTest {
         shell.send("\u001b]52;c;$payload\u0007done")
         waitFor(message = "output never arrived") { runBlocking { screenText().contains("done") } }
         assertEquals(null, app.getSystemService(ClipboardManager::class.java).primaryClip)
+    }
+
+    @Test
+    fun `a server that asks for the clipboard gets nothing, and it stays as it was`() = runBlocking {
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("", "a Password"))
+        val shell = connect()
+        // The cell size report shows that the question before it was handled.
+        shell.send("\u001b]52;c;?\u0007\u001b[16t")
+        waitFor(message = "no cell size report") { shell.receivedText().contains("\u001b[6;") }
+        assertEquals("\u001b[6;${CELL_HEIGHT_PX};${CELL_WIDTH_PX}t", shell.receivedText())
+        assertEquals("a Password", clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
 
     @Test

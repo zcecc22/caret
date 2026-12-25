@@ -27,6 +27,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 ./gradlew assembleDebug testDebugUnitTest lintDebug && tools/check-invariants.sh
 ```
 
+- Reproducible build: `tools/reproduce.sh X.Y.Z` (a release) or `--twice` (the current commit, committed
+  files only). Anything that puts a date, path or random value in the APK breaks it, and CI.
 - Release R8 check: `./gradlew assembleRelease -Pcaret.allowDebugSignedRelease=true` (local only).
 - No adb/device on this machine: say in the issue's note in `ISSUES.md` what still needs a device.
 - SSH behaviour is tested end to end on the JVM: `app/src/test/.../testing/TestSshServer.kt` (Apache
@@ -54,6 +56,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - `.github/workflows/release.yml` runs on a pushed `vMAJOR.MINOR.PATCH` tag. The version comes only
   from the tag, via `-Pcaret.versionName` (`app/build.gradle.kts`). Never hard-code
   versionName/versionCode. `0.x` tags publish as prereleases.
+- Two jobs: `build` (Gradle, tests; no secrets, read only) and `publish` (signs with `apksigner`, attests,
+  releases). Never give `build` a secret or write access. Tags must be signed by a key in
+  `.github/release-signers`.
 - Never create or push a tag unless the user asks. Tags are signed: `git tag -s`.
 - The signing key is the user's, made with `tools/gen-signing-key.sh` (default
   `~/.local/share/caret-signing/`), and stored in the `CARET_RELEASE_*` repository secrets. v0.1.0
@@ -230,6 +235,9 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   options; not a column of radios. Pickers beside outlined fields are inset 16dp to the fields' text.
 - Lists of settings are `GroupedSection`s of `GroupedRow`s (bg_1 cards, inset hairlines in bg_2,
   small-capitals labels). A server's badge is `HostBadge` (initials in its accent).
+- A field that takes a secret needs `SecureWindow()` beside it on a screen, or `secure = true` on its
+  `AlertDialog` (`ui/design/WindowProtection.kt`, enforced by `tools/check-invariants.sh`). Every
+  `AlertDialog` hides other apps' overlays. The terminal can be captured, on purpose.
 - Dialogs use `ui/design/AlertDialog` (body in fg_0; Material's dim_0 body is under 3:1 on bg_1,
   enforced by `tools/check-invariants.sh`). A confirm button that destroys something uses
   `destructiveButtonColors()`.
@@ -256,6 +264,12 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   The README's five highlights are `terminal-session` (a real session to the test server,
   `LiveSessionScreenshots`), `home-sessions`, `host-editor`, `keys` and `settings`. Run the
   script when a screen changes.
+
+## Security documents
+`docs/SECURITY-MODEL.md` lists each security promise with the test that checks it, and what Caret
+can't protect against. A change that touches one updates it; a new promise needs a test first.
+`SECURITY.md` is the reporting policy. `.github/workflows/advisories.yml` looks the shipped libraries up
+in OSV weekly (`tools/check-advisories.py`).
 
 ## Work pipeline
 Development work is queued in `ISSUES.md`, in tiers. Follow the protocol at the top of that file.

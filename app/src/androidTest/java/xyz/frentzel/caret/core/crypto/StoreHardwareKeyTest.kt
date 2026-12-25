@@ -15,7 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.hardwareKeyLevel
@@ -27,7 +26,7 @@ private class ThrowingInsertDao : CredentialDao {
     override suspend fun update(credential: CredentialEntity) = Unit
     override suspend fun setCertificate(id: Long, certificate: String?) = Unit
     override suspend fun setLabel(id: Long, label: String?) = Unit
-    override suspend fun setSignatureConfirmation(id: Long, confirmation: SignatureConfirmation) = Unit
+    override suspend fun setConfirmEachSignature(id: Long, confirm: Boolean) = Unit
     override suspend fun delete(credential: CredentialEntity) = Unit
 }
 

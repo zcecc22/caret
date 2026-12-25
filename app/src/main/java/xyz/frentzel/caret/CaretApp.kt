@@ -45,7 +45,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.ui.HostVerificationDialog
 import xyz.frentzel.caret.core.ui.KeyboardInteractiveDialog
@@ -56,6 +59,7 @@ import xyz.frentzel.caret.feature.host.HostEditors
 import xyz.frentzel.caret.feature.host.deleteHostWithCleanup
 import xyz.frentzel.caret.feature.host.duplicateHost
 import xyz.frentzel.caret.feature.keys.KeysScreen
+import xyz.frentzel.caret.feature.keys.SignatureHistoryScreen
 import xyz.frentzel.caret.feature.nav.Screen
 import xyz.frentzel.caret.feature.nav.isNavAtRoot
 import xyz.frentzel.caret.feature.nav.popNav
@@ -63,6 +67,8 @@ import xyz.frentzel.caret.feature.nav.pushNav
 import xyz.frentzel.caret.feature.session.SessionsScreen
 import xyz.frentzel.caret.feature.settings.SettingsScreen
 import xyz.frentzel.caret.ssh.KNOWN_HOSTS_FILE_NAME
+import xyz.frentzel.caret.ssh.SignatureHistory
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.LocalReadableInset
 import xyz.frentzel.caret.ui.design.readableInset
@@ -118,6 +124,17 @@ internal fun CaretApp(
     val scope = rememberCoroutineScope()
     val connector = remember(container, activity) {
         ServerConnector(container, activity, scope, onOpened = ::openTerminal, onError = { title, message -> errorReport = title to message })
+    }
+
+    // A deleted Key takes its history with it, however it was deleted.
+    LaunchedEffect(container) {
+        withContext(Dispatchers.IO) {
+            container.signatureHistory.followKeys(
+                container.credentialDao.observeAll().map { rows ->
+                    rows.mapNotNull { it.publicKeyText?.let(SshPublicKey::fromLine)?.let(SignatureHistory::fingerprintOf) }.toSet()
+                },
+            )
+        }
     }
 
     // Collected here, once: a query per screen started over on every visit, and each began empty.
@@ -183,6 +200,14 @@ internal fun CaretApp(
                 hostDao = container.hostDao,
                 biometricGate = container.biometricGate,
                 securityKeyGate = container.securityKeyGate,
+                onHistory = { fingerprint, label -> push(Screen.SignatureHistory(fingerprint, label)) },
+                modifier = modifier,
+            )
+            is Screen.SignatureHistory -> SignatureHistoryScreen(
+                history = container.signatureHistory,
+                fingerprint = current.fingerprint,
+                keyLabel = current.keyLabel,
+                onBack = ::pop,
                 modifier = modifier,
             )
         }

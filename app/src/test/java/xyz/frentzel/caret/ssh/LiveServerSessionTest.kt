@@ -240,8 +240,8 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
             }
             assertEquals(2, authenticator.assertions.get())
             assertEquals(
-                listOf("yubikey 0, for the agent on 127.0.0.1", "yubikey 1, for the agent on 127.0.0.1"),
-                screen.connectLabels.toList(),
+                (0..1).map { listOf("Unidentified Signature Request", "Unidentified data", "Key: yubikey $it") },
+                screen.connectLabels.map { label -> label.lines().let { listOf(it[0], it[1], it.last()) } },
             )
         } finally {
             screen.close()
@@ -290,24 +290,89 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         screen.cancel()
     }
 
-    @Test
-    fun `with a period, one approval covers the forwarding host's next signatures`() = runBlocking {
+    /** Signs [times] commits through the forwarded agent, with a Key that asks. What was shown each time. */
+    private suspend fun signCommits(times: Int, confirm: Boolean = true): List<SignPrompt> {
         val signGate = SignatureGate()
-        val asked = java.util.concurrent.atomic.AtomicInteger(0)
-        val screen = scope.launch { signGate.serve { p -> if (p.title != "probe") asked.incrementAndGet(); true } }
+        val asked = CopyOnWriteArrayList<SignPrompt>()
+        val screen = scope.launch { signGate.serve { p -> if (p.title != "probe") asked += p; true } }
         waitFor(message = "no screen") { signGate.confirm(Any(), SignPrompt("probe", "")) == null }
         val keyPair = newEcKeyPair()
-        val approval = SignApproval(signGate, "phone key", identity = "1/0/300", windowMs = 300_000)
-        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", approval)))
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", SignApproval(signGate, "phone key").takeIf { confirm })))
         val agent = server.agentFor(server.awaitShell())
         val identity = agent.identities.single().key
-        repeat(3) { i ->
-            val data = byteArrayOf(i.toByte())
-            val signature = agent.sign(null, identity, "ecdsa-sha2-nistp256", data).value
-            assertTrue(verifyEcdsa(keyPair.public, data, signature))
+        repeat(times) { i ->
+            val data = "SSHSIG".toByteArray() + xyz.frentzel.caret.ssh.wire.SshWireWriter()
+                .string("git").string("").string("sha256").string(ByteArray(32) { i.toByte() }).bytes()
+            assertTrue(verifyEcdsa(keyPair.public, data, agent.sign(null, identity, "ecdsa-sha2-nistp256", data).value))
         }
-        assertEquals("one prompt for three signatures inside the period", 1, asked.get())
         screen.cancel()
+        return asked
+    }
+
+    /** The Session must outlive whatever the server did with the lookup. */
+    private suspend fun assertSessionWorks() {
+        val shell = server.awaitShell()
+        withContext(Dispatchers.Main) { "still here\n".encodeToByteArray().let { connection.write(it, 0, it.size) } }
+        waitFor(message = "input never arrived") { "still here" in shell.receivedText() }
+        assertEquals(emptyList<Boolean>(), disconnects.toList())
+    }
+
+    @Test
+    fun `every request asks, with the command the server is running`() = runBlocking {
+        server.answerTo = "  10   9    00:01 git commit -S -m x\n  11  10    00:00 ssh-keygen -Y sign -n git\n"
+        val asked = signCommits(times = 2)
+        assertEquals(2, asked.size)
+        assertEquals("Signature Request" to "Git data", asked[0].title to asked[0].subtitle)
+        assertEquals(
+            listOf(
+                "Command: git commit -S -m x", "Process: ssh-keygen -Y sign -n git",
+                "Requested by: 127.0.0.1 (also reported the command)", "Key: phone key",
+            ),
+            asked[0].description!!.lines(),
+        )
+        assertEquals(List(2) { LIST_PROCESSES }, server.commands.toList())
+        assertSessionWorks()
+    }
+
+    private fun assertAskedWithoutACommand() = runBlocking {
+        val asked = signCommits(times = 2)
+        assertEquals(List(2) { "Command: unknown" }, asked.map { it.description!!.lines().first() })
+        assertEquals("not tried again", 1, server.commands.size)
+        assertSessionWorks()
+    }
+
+    @Test
+    fun `a server that refuses commands gets one, and the prompt still comes`() {
+        server.answerTo = null
+        assertAskedWithoutACommand()
+    }
+
+    @Test
+    fun `a server that runs something else instead gets one command, and the prompt still comes`() {
+        server.answerTo = "This account is for backups only.\n"
+        assertAskedWithoutACommand()
+    }
+
+    @Test
+    fun `a server that prints nothing gets one command, and the prompt still comes`() {
+        server.answerTo = ""
+        assertAskedWithoutACommand()
+    }
+
+    @Test(timeout = 20_000)
+    fun `a server that never answers holds a request for two seconds, once`() = runBlocking {
+        server.answerTo = xyz.frentzel.caret.testing.SILENCE
+        val started = System.nanoTime()
+        assertEquals(3, signCommits(times = 3).size)
+        assertTrue("waited more than once", (System.nanoTime() - started) / 1_000_000 < 6_000)
+        assertSessionWorks()
+    }
+
+    @Test
+    fun `a Key that doesn't ask runs nothing on the server`() = runBlocking {
+        server.answerTo = ""
+        assertEquals(0, signCommits(times = 1, confirm = false).size)
+        assertEquals(emptyList<String>(), server.commands.toList())
     }
 
     @Test

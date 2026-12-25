@@ -25,10 +25,13 @@ private const val LOG_TAG = "AgentForwarding"
 internal const val MAX_AGENT_FRAME_BYTES = 32 * 1024
 
 private const val FAILURE: Byte = 5
+private const val SUCCESS: Byte = 6
 private const val REQUEST_IDENTITIES: Byte = 11
 private const val IDENTITIES_ANSWER: Byte = 12
 private const val SIGN_REQUEST: Byte = 13
 private const val SIGN_RESPONSE: Byte = 14
+private const val EXTENSION: Byte = 27
+private const val SESSION_BIND = "session-bind@openssh.com"
 
 private const val RSA_SHA2_256_FLAG = 2L
 private const val RSA_SHA2_512_FLAG = 4L
@@ -38,8 +41,8 @@ private fun failurePayload() = byteArrayOf(FAILURE)
 
 /**
  * One key the forwarded agent offers. Holds a signer, never a PEM, so no key file outlives the
- * resolve step. [skKey] is set for a key on a security key, so [boundTo] can give it a signer per
- * connection.
+ * resolve step. [skKey] is set for a key on a security key, so [signerFor] can give it a signer per
+ * request.
  */
 internal class AgentKey(
     val signer: SshSigner,
@@ -56,14 +59,13 @@ internal class AgentKey(
     val keyType: String get() = signer.publicKey.type
 
     /**
-     * This key as offered on one connection: a security key gets a signer owned by [owner], so
-     * ending forwarding cancels a waiting touch, and whose prompt names [host], the side asking.
-     * Other keys are returned as they are.
+     * The signer for one request. A security key gets its own, held by [owner], so ending forwarding
+     * cancels a waiting touch, and whose prompt shows [request]: what the touch agrees to.
      */
-    fun boundTo(owner: Any, host: String): AgentKey {
-        val access = securityKey ?: return this
-        val key = skKey ?: return this
-        return AgentKey(FidoSigner(access.gate, "$label, for the agent on $host", owner, key), label, signApproval, access, key)
+    fun signerFor(owner: Any, request: String): SshSigner {
+        val access = securityKey ?: return signer
+        val key = skKey ?: return signer
+        return FidoSigner(access.gate, request, owner, key)
     }
 }
 
@@ -71,12 +73,14 @@ internal class AgentKey(
 internal fun answerAgentRequest(
     request: ByteArray,
     keys: List<AgentKey>,
-    confirm: (AgentKey) -> SignRefusal? = { null },
+    approve: (AgentKey, AgentRequest) -> SshSigner? = { key, _ -> key.signer },
+    bindings: AgentBindings = AgentBindings(),
 ): ByteArray =
     try {
         when (request.firstOrNull()) {
             REQUEST_IDENTITIES -> identitiesAnswer(keys)
-            SIGN_REQUEST -> signResponse(request, keys, confirm)
+            SIGN_REQUEST -> signResponse(request, keys, approve, bindings)
+            EXTENSION -> extensionResponse(request, bindings)
             else -> failurePayload()
         }
     } catch (e: Exception) {
@@ -93,13 +97,14 @@ private fun identitiesAnswer(keys: List<AgentKey>): ByteArray {
 private fun signResponse(
     request: ByteArray,
     keys: List<AgentKey>,
-    confirm: (AgentKey) -> SignRefusal?,
+    approve: (AgentKey, AgentRequest) -> SshSigner?,
+    bindings: AgentBindings,
 ): ByteArray {
     val reader = SshWireReader(request)
     reader.byte()
     val requestedBlob = reader.string()
     // Deliberately any payload, not just userauth requests: remote git commit signing needs it.
-    // Restricting it would break that; the per-signature confirmation is the guard instead.
+    // Restricting it would break that; the confirmation, which says what it is, is the guard instead.
     val data = reader.string()
     val flags = reader.uint32()
 
@@ -107,9 +112,16 @@ private fun signResponse(
     val algorithm = signatureAlgorithm(key, flags) ?: return failurePayload()
     if (algorithm !in key.signer.algorithms) return failurePayload()
 
-    if (confirm(key) != null) return failurePayload()
+    val signer = approve(key, readAgentRequest(data, key.signer.publicKey, bindings)) ?: return failurePayload()
 
-    return SshWireWriter().byte(SIGN_RESPONSE.toInt()).string(key.signer.sign(algorithm, data)).bytes()
+    return SshWireWriter().byte(SIGN_RESPONSE.toInt()).string(signer.sign(algorithm, data)).bytes()
+}
+
+private fun extensionResponse(request: ByteArray, bindings: AgentBindings): ByteArray {
+    val reader = SshWireReader(request)
+    reader.byte()
+    if (reader.utf8() != SESSION_BIND || !bindings.bind(reader)) return failurePayload()
+    return byteArrayOf(SUCCESS)
 }
 
 /** Plain SHA-1 `ssh-rsa` is refused: a server asking for it is steering us to a weaker hash. */
@@ -150,12 +162,13 @@ internal fun serveAgent(
     input: InputStream,
     output: OutputStream,
     keys: List<AgentKey>,
-    confirm: (AgentKey) -> SignRefusal? = { null },
+    approve: (AgentKey, AgentRequest) -> SshSigner? = { key, _ -> key.signer },
 ) {
+    val bindings = AgentBindings()
     try {
         while (true) {
             val request = readAgentFrame(input) ?: return
-            writeAgentFrame(output, answerAgentRequest(request, keys, confirm))
+            writeAgentFrame(output, answerAgentRequest(request, keys, approve, bindings))
         }
     } catch (e: Exception) {
         if (e !is EOFException) Log.d(LOG_TAG, "agent channel ended: ${e.javaClass.simpleName}")

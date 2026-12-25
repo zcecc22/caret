@@ -44,7 +44,7 @@ private class FakeCredentialDao(private val credentials: MutableMap<Long, Creden
     override suspend fun update(credential: CredentialEntity) = TODO()
     override suspend fun setCertificate(id: Long, certificate: String?) = TODO()
     override suspend fun setLabel(id: Long, label: String?) = TODO()
-    override suspend fun setSignatureConfirmation(id: Long, confirmation: xyz.frentzel.caret.core.db.entities.SignatureConfirmation) = TODO()
+    override suspend fun setConfirmEachSignature(id: Long, confirm: Boolean) = TODO()
     override suspend fun delete(credential: CredentialEntity) {
         deleted = credential
         credentials.remove(credential.id)

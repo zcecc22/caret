@@ -21,6 +21,10 @@ preferences and the Android Keystore. None of it is sent to the developer or any
 - **Credentials** (passwords and private keys) you choose to save, encrypted with Android's
   hardware-backed Keystore. Access can be gated behind biometric authentication.
 - **Trusted host keys**, so a changed server key can be detected.
+- **Signature history**: for the last 500 uses of your keys, when, what for (such as the login or
+  "Git data"), which host asked, the command it reported and whether it was signed. Never the signed
+  data. A command can contain whatever was typed into it, a secret included. Deleting a key
+  deletes its entries, you can clear them yourself, and Android doesn't copy them to a new phone.
 - **App preferences**, such as the terminal font.
 
 ## Data the app transmits
@@ -34,7 +38,9 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 
 ## Permissions
 
-- **Internet / local network access**: to establish SSH connections to hosts you configure.
+- **Internet / local network access**: to establish SSH connections to hosts you configure. When a
+  host you forward keys to asks for a signature that needs your approval, Caret lists your processes
+  on that host (`ps`) to show the command behind it. The list is not kept.
 - **Network state**: to check open connections when the phone changes network, and to wait for one
   before reconnecting.
 - **Foreground service**: to keep SSH sessions running while the app is in the background.
@@ -44,8 +50,8 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
   or plug in, only while Caret is waiting for one to sign in or to read the keys stored on it.
   The key's PIN is sent to the key and never stored.
 - **Hide overlay windows**: to keep other apps from drawing over Caret's dialogs.
-- **Biometric**: to confirm unlocking saved credentials and, if you enable it, each key signature,
-  with your fingerprint or face. The check happens in Android's system prompt; the app never sees
+- **Biometric**: to confirm unlocking saved credentials and each key signature, unless you turn
+  that off for the key, with your fingerprint or face. The check happens in Android's system prompt; the app never sees
   biometric data.
 
 ## Data deletion

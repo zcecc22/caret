@@ -7,10 +7,8 @@ import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialType
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.isSecurityKey
-import xyz.frentzel.caret.core.db.entities.signatureConfirmation
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.hardwareKeyLevel
-import xyz.frentzel.caret.ssh.periodText
 
 /**
  * Keystore IPC, so read off the main thread; an alias is absent until read, and maps to `null` when
@@ -48,7 +46,4 @@ internal fun keyDescription(
         },
         "Security Key".takeIf { key.isSecurityKey() },
         (if (forwarded) "Certificate not forwarded" else "Certificate").takeIf { key.certificate != null },
-        key.signatureConfirmation.takeIf { it.confirms }?.let {
-            if (it.periodSeconds == 0) "Asks on every Signature" else "Asks once per Host per ${periodText(it.periodSeconds * 1000L)}"
-        },
     ).joinToString(" · ")

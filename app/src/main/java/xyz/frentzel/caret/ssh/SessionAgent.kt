@@ -8,6 +8,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.SshStreams
+import xyz.frentzel.caret.ssh.sign.SshSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
  * The agent one connection forwards: which Keys it offers, the channels the server opened to it, and
@@ -16,20 +18,31 @@ import xyz.frentzel.caret.ssh.port.SshStreams
 internal class SessionAgent(
     private val owner: Any,
     private val scope: CoroutineScope,
+    private val log: SignatureLog = SignatureLog.None,
     private val onRefused: () -> Unit,
 ) {
     // Read off the UI thread by the serve loops, so replaced and never changed in place.
     @Volatile private var keys: List<AgentKey> = emptyList()
     @Volatile private var host = ""
+    @Volatile private var nameOf: (SshPublicKey) -> String? = { null }
+    @Volatile private var commands: RemoteCommands? = null
     @Volatile private var active = false
     private val jobs = ConcurrentHashMap.newKeySet<Job>()
     private val channels = ConcurrentHashMap.newKeySet<SshStreams>()
 
     // Set up before the shell opens: the backend may hand over a channel the moment the server
     // accepts the request. A disconnect() racing this is caught by connect()'s ensureOpen().
-    fun handlerFor(offered: List<AgentKey>, host: String): AgentHandler {
-        keys = offered.map { it.boundTo(owner, host) }
+    // [exec] runs a command on the server, over the same connection.
+    fun handlerFor(
+        offered: List<AgentKey>,
+        host: String,
+        exec: (String) -> SshStreams,
+        nameOf: (SshPublicKey) -> String?,
+    ): AgentHandler {
+        keys = offered
         this.host = host
+        this.nameOf = nameOf
+        commands = RemoteCommands(scope, exec)
         active = true
         return object : AgentHandler {
             override fun open(channel: SshStreams) = serve(channel)
@@ -56,7 +69,7 @@ internal class SessionAgent(
         // that closes the channel.
         val job = scope.launch(Dispatchers.IO) {
             try {
-                serveAgent(channel.input, channel.output, offered, ::confirm)
+                serveAgent(channel.input, channel.output, offered, ::approve)
             } finally {
                 // After end(), which has already queued this channel's close, it is no longer here.
                 if (channels.remove(channel)) runCatching { channel.close() }
@@ -66,15 +79,21 @@ internal class SessionAgent(
         job.invokeOnCompletion { jobs.remove(job) }
     }
 
-    private fun confirm(key: AgentKey): SignRefusal? {
-        val approval = key.signApproval ?: return null
-        if (keys.isEmpty()) return SignRefusal.CANCELLED
-        return approval.gate.approve(
-            approval,
-            owner,
-            "agent $host",
-            SignPrompt("Signature Request", "$host requests a Signature with ${key.label}"),
-        )
+    /** The signer to use, or null if the user refused. */
+    private fun approve(key: AgentKey, request: AgentRequest): SshSigner? {
+        val approval = key.signApproval
+        // Only for a prompt: a Key that signs without asking isn't worth a command on the server.
+        val found = if (approval != null || key.securityKey != null) commands?.find(request).orEmpty() else emptyList()
+        val asked = describe(request, host, key.label, found, nameOf)
+        val command = found.joinToString(" or ") { it.shown }.ifEmpty { null }
+        // The channel can outlive end() by one request: nothing is signed after it.
+        if (keys.isEmpty()) return null
+        if (approval != null && approval.gate.confirm(owner, asked.prompt) != null) {
+            log.record(key.signer.publicKey, asked.purpose, host, signed = false, command)
+            return null
+        }
+        val text = listOfNotNull(asked.prompt.title, asked.prompt.subtitle, asked.prompt.description).joinToString("\n")
+        return key.signerFor(owner, text).recordedIn(log, asked.purpose, host, command)
     }
 
     // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will

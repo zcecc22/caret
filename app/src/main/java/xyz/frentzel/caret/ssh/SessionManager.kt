@@ -104,6 +104,7 @@ class SessionManager(
     private val sessionAlerts: SessionAlerts,
     private val backend: SshBackend,
     private val networkMonitor: NetworkMonitor = NetworkMonitor.NONE,
+    private val signatureLog: SignatureLog = SignatureLog.None,
 ) {
     // Not tied to any Activity/Composition lifecycle; a coroutine launched here must keep running
     // (a reconnect backoff, a reader loop) regardless of what the UI is doing.
@@ -333,6 +334,7 @@ class SessionManager(
             // Only the session being looked at: one in the background could otherwise replace what
             // the user copied elsewhere, with nothing on screen to show for it.
             mayWriteClipboard = { shownSessionId == id },
+            signatureLog = signatureLog,
         )
 
     internal fun handleAgentForwardingRefused(id: Long) {

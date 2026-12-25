@@ -2,8 +2,6 @@ package xyz.frentzel.caret.feature.keys
 
 import android.content.ClipData
 import android.content.Intent
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -52,15 +50,14 @@ import xyz.frentzel.caret.R
 import xyz.frentzel.caret.core.crypto.BiometricAuthException
 import xyz.frentzel.caret.core.crypto.BiometricGate
 import xyz.frentzel.caret.core.crypto.CredentialVault
+import xyz.frentzel.caret.core.crypto.hasBiometric
 import xyz.frentzel.caret.core.crypto.isBiometricCancellation
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSshKey
-import xyz.frentzel.caret.core.db.entities.signatureConfirmation
 import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
 import xyz.frentzel.caret.ssh.HardwareKeyResult
 import xyz.frentzel.caret.ssh.fido.ResidentKey
@@ -92,6 +89,7 @@ fun KeysScreen(
     keyFormats: KeyFormats,
     biometricGate: BiometricGate,
     securityKeyGate: SecurityKeyGate,
+    onHistory: (fingerprint: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activity = LocalActivity.current as ComponentActivity
@@ -215,12 +213,13 @@ fun KeysScreen(
                                     activity.startActivity(Intent.createChooser(send, null))
                                 }
                             },
-                            onSignatureConfirmation = { picked ->
+                            onConfirmSignatures = { confirm ->
                                 scope.launch {
-                                    message = setSignatureConfirmation(key, picked, activity, biometricGate, credentialDao)
+                                    message = setConfirmSignatures(key, confirm, activity, biometricGate, credentialDao)
                                 }
                             },
                             onRename = { message = null; renamingId = key.id },
+                            onHistory = { onHistory(it, credentialLabel(key)) },
                             onDelete = {
                                 val usedBy = hosts.filter { it.credentialId == key.id }
                                 val blocked = keyDeleteBlockReason(credentialLabel(key), usedBy)
@@ -230,11 +229,10 @@ fun KeysScreen(
                         )
                     }
                     item {
-                        // Inset like a grouped section's footer. Confirm Signatures explains
-                        // itself in its picker; this says only what the cards can't.
+                        // Inset like a grouped section's footer, once for all the cards.
                         Text(
-                            "Pick a Key as a server's login in the server editor. Confirm Signatures " +
-                                "applies to new connections.",
+                            "Pick a Key as a server's login in the server editor. Confirm Signatures asks for " +
+                                "your fingerprint before each one. A change applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -373,29 +371,23 @@ fun KeysScreen(
     }
 }
 
-private suspend fun setSignatureConfirmation(
+private suspend fun setConfirmSignatures(
     key: CredentialEntity,
-    picked: SignatureConfirmation,
+    confirm: Boolean,
     activity: ComponentActivity,
     biometricGate: BiometricGate,
     credentialDao: CredentialDao,
 ): String? {
-    val current = key.signatureConfirmation
-    if (picked == current) return null
-    val available = activity.getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG)
-    if (picked.confirms && available != BiometricManager.BIOMETRIC_SUCCESS) return "Set up a fingerprint first."
-    val nothingToAsk = available == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
-        available == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
-    // Fewer prompts, off or a longer period, is what someone holding an unlocked phone would want.
-    if (picked.isLooserThan(current) && !nothingToAsk) {
-        val title = if (picked.confirms) "Ask less often for ${credentialLabel(key)}?" else "Turn off confirmation for ${credentialLabel(key)}?"
+    if (confirm && !activity.hasBiometric()) return "Set up a fingerprint first."
+    // Off is what someone holding an unlocked phone would want.
+    if (!confirm && activity.hasBiometric()) {
         try {
-            biometricGate.authenticate(activity, title)
+            biometricGate.authenticate(activity, "Turn off confirmation for ${credentialLabel(key)}?")
         } catch (e: BiometricAuthException) {
             return if (e.isBiometricCancellation()) null else e.message
         }
     }
-    return runCatching { credentialDao.setSignatureConfirmation(key.id, picked) }
+    return runCatching { credentialDao.setConfirmEachSignature(key.id, confirm) }
         .exceptionOrNull()?.let { "Couldn't change ${credentialLabel(key)}." }
 }
 

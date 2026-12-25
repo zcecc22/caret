@@ -47,6 +47,8 @@ open class CredentialVault(
     private val keyboardInteractiveGate: KeyboardInteractiveGate,
     private val signatureGate: SignatureGate,
     private val securityKeyGate: SecurityKeyGate = SecurityKeyGate(),
+    /** Whether the phone can ask for a fingerprint: a new Key confirms its Signatures if so. */
+    private val canConfirm: () -> Boolean = { true },
 ) {
     /** [type]/[publicKeyText] only - no secret material, so this needs no [VaultCrypto]/biometric round trip. */
     data class CredentialSummary(
@@ -126,6 +128,8 @@ open class CredentialVault(
                 publicKeyText = publicKeyText,
                 createdAt = System.currentTimeMillis(),
                 certificate = certificate,
+                // A Security Key asks for a touch instead.
+                confirmEachSignature = !isSecurityKey(publicKeyText) && canConfirm(),
             ),
         )
     }
@@ -143,6 +147,7 @@ open class CredentialVault(
                     passphraseCiphertext = null,
                     publicKeyText = publicKeyText,
                     createdAt = System.currentTimeMillis(),
+                    confirmEachSignature = canConfirm(),
                 ),
             )
         } catch (e: CancellationException) {
@@ -242,14 +247,7 @@ open class CredentialVault(
     }
 
     private fun signApprovalFor(credential: CredentialEntity): SignApproval? =
-        if (!credential.confirmEachSignature) null else SignApproval(
-            gate = signatureGate,
-            keyLabel = credentialLabel(credential),
-            // Id, creation time and period: a new period, or a new Key that reuses a deleted
-            // one's id, starts with no approvals.
-            identity = "${credential.id}/${credential.createdAt}/${credential.signaturePeriodSeconds}",
-            windowMs = credential.signaturePeriodSeconds * 1000L,
-        )
+        if (credential.confirmEachSignature) SignApproval(signatureGate, credentialLabel(credential)) else null
 
     /** Every biometric-gated credential is sealed under the windowed alias - see VaultAliasPolicy.aliasForNewCredential. */
     private fun aliasFor(requireBiometric: Boolean): String {

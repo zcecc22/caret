@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ContentValues
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -73,7 +75,7 @@ class CaretDatabaseSchemaTest {
             listOf(
                 "id", "type", "label", "keystore_alias", "secret_iv", "secret_ciphertext", "passphrase_iv",
                 "passphrase_ciphertext", "public_key_text", "certificate", "confirm_each_signature",
-                "signature_period_seconds", "created_at",
+                "created_at",
             ),
             columns("credentials"),
         )
@@ -134,9 +136,6 @@ class CaretDatabaseSchemaTest {
     fun checksRejectWhatTheAppNeverWrites() {
         val credentialId = credential()
         assertThrows(SQLiteConstraintException::class.java) { credential(type = "SMARTCARD") }
-        assertThrows(SQLiteConstraintException::class.java) {
-            insert("credentials", "type" to "PRIVATE_KEY", "created_at" to 0L, "signature_period_seconds" to 120)
-        }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "port" to 0) }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "port" to 65536) }
         assertThrows(SQLiteConstraintException::class.java) { host(credentialId, "agent_forwarding" to 2) }
@@ -148,5 +147,44 @@ class CaretDatabaseSchemaTest {
     fun everyCredentialTypeIsAllowed() {
         for (type in xyz.frentzel.caret.core.crypto.CredentialType.entries) credential(type.name)
         assertEquals(listOf(listOf("4")), rows("SELECT COUNT(*) FROM credentials"))
+    }
+
+    /** What v0.12.0 to v0.15.0 created: `signature_period_seconds` is still in the file, and nothing uses it. */
+    @Test
+    fun `a file with the removed column works as it is`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("old.db").also { it.parentFile!!.mkdirs() }, null).use { old ->
+            CaretDatabase.SCHEMA.map {
+                it.replace(
+                    "created_at INTEGER NOT NULL",
+                    if ("CREATE TABLE credentials" in it) {
+                        "signature_period_seconds INTEGER NOT NULL DEFAULT 0 " +
+                            "CHECK (signature_period_seconds IN (0, 60, 300, 900, 3600)),\ncreated_at INTEGER NOT NULL"
+                    } else {
+                        "created_at INTEGER NOT NULL"
+                    },
+                )
+            }.forEach(old::execSQL)
+            old.execSQL(
+                "INSERT INTO credentials (type, label, keystore_alias, secret_iv, secret_ciphertext, public_key_text, " +
+                    "confirm_each_signature, signature_period_seconds, created_at) " +
+                    "VALUES ('PRIVATE_KEY', 'laptop', 'vault_default', x'0102', x'030405', 'ssh-ed25519 AAAA', 1, 300, 7)",
+            )
+            old.version = 2
+        }
+        CaretDatabase(context, "old.db").use { database ->
+            val dao = database.credentialDao
+            val key = dao.getById(1)!!
+            assertEquals(listOf("laptop", "vault_default", true, 7L), listOf(key.label, key.keystoreAlias, key.confirmEachSignature, key.createdAt))
+            assertEquals(listOf<Byte>(1, 2) to listOf<Byte>(3, 4, 5), key.secretIv!!.toList() to key.secretCiphertext!!.toList())
+            dao.setLabel(1, "phone")
+            dao.setConfirmEachSignature(1, false)
+            assertEquals(key.copy(label = "phone", confirmEachSignature = false), dao.getById(1))
+            val added = dao.insert(key.copy(id = 0, label = "new"))
+            dao.update(key.copy(id = added, label = "newer"))
+            assertEquals("newer", dao.getById(added)!!.label)
+            dao.delete(dao.getById(added)!!)
+            assertEquals(listOf("phone"), dao.observeAll().first().map { it.label })
+        }
     }
 }

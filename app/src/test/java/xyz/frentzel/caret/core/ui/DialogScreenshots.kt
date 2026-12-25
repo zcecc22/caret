@@ -59,7 +59,12 @@ class DialogScreenshots {
 
     @Test
     fun securityKeyTouch() = compose.dialogScreenshot("dialog-security-key-touch") {
-        SecurityKeyDialog(SecurityKeyPrompt.Touch("Work Security Key, for the agent on prod.example.com"), onPin = {}, onCancel = {})
+        SecurityKeyDialog(SecurityKeyPrompt.Touch(
+            "Authentication Request\ngit@github.com\nCommand: git push origin main\n" +
+                "Process: ssh git@github.com git-receive-pack 'acme/site.git'\n" +
+                "Requested by: prod.example.com (also reported the command)\n" +
+                "Host Key: SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU (proven)\nKey: Work Security Key",
+        ), onPin = {}, onCancel = {})
     }
 
     @Test

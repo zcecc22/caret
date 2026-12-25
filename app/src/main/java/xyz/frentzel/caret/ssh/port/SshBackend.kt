@@ -94,6 +94,12 @@ interface SshClient : Closeable {
     fun openShell(pty: PtySpec, agent: AgentHandler?): SshShell
 
     /**
+     * [command] on a channel of its own: no PTY and never the agent. [SshStreams.input] is what it
+     * prints, without its errors. A server that refuses is an exception.
+     */
+    fun exec(command: String): SshStreams
+
+    /**
      * Whether the server still answers: one `keepalive@openssh.com` with want-reply, waiting up to
      * [timeoutMs]. Any reply counts, a failure included (OpenSSH answers that way). False if the
      * transport is closed or nothing came back in time; it never throws. Asked when the phone's

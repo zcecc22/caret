@@ -2,6 +2,7 @@ package xyz.frentzel.caret
 
 import android.content.Context
 import xyz.frentzel.caret.core.crypto.BiometricGate
+import xyz.frentzel.caret.core.crypto.hasBiometric
 import xyz.frentzel.caret.core.crypto.CredentialVault
 import xyz.frentzel.caret.core.crypto.VaultCrypto
 import xyz.frentzel.caret.core.db.CaretDatabase
@@ -17,6 +18,8 @@ import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.sshj.SshjBackend
+import xyz.frentzel.caret.ssh.SignatureHistory
+import java.io.File
 
 /**
  * The app's object graph, wired by hand: one instance of each, created on first use. Owned by
@@ -35,21 +38,22 @@ class AppContainer(context: Context) {
 
     val vaultCrypto by lazy { VaultCrypto() }
     val biometricGate by lazy { BiometricGate() }
-    // elapsedRealtime keeps counting through deep sleep: an approval period is wall time, not awake time.
-    val signatureGate by lazy { SignatureGate { android.os.SystemClock.elapsedRealtime() } }
+    val signatureGate by lazy { SignatureGate() }
     val securityKeyGate by lazy { SecurityKeyGate() }
     val hostVerificationGate by lazy { HostVerificationGate() }
     val keyboardInteractiveGate by lazy { KeyboardInteractiveGate() }
+    // Not the plain files folder: Android copies that to a new phone.
+    val signatureHistory by lazy { SignatureHistory(File(appContext.noBackupFilesDir, "signature_history")) }
     val appForeground = AppForeground()
     val sessionAlerts by lazy { SessionAlerts(appContext) { appForeground.inForeground.value } }
 
     val credentialVault by lazy {
-        CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate)
+        CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate, appContext::hasBiometric)
     }
     val sessionManager by lazy {
         SessionManager(
             appContext, hostVerificationGate, keyboardInteractiveGate, sessionAlerts, sshBackend,
-            AndroidNetworkMonitor(appContext),
+            AndroidNetworkMonitor(appContext), signatureHistory,
         )
     }
 }

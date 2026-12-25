@@ -65,12 +65,16 @@ private fun authenticate(
         is AuthMethod.Password -> ssh.authPassword(username, authMethod.password)
         // Gated here and not in signerFor: the agent's keys are gated per request instead.
         is AuthMethod.PrivateKey ->
-            ssh.authPublicKey(username, keyFormats.signerFor(authMethod, signTarget).gatedBy(authMethod.signApproval, signTarget))
+            ssh.authPublicKey(username, keyFormats.signerFor(authMethod, signTarget).forLogin(authMethod.signApproval, signTarget))
         is AuthMethod.HardwareKey ->
-            ssh.authPublicKey(username, signerFor(authMethod).gatedBy(authMethod.signApproval, signTarget))
+            ssh.authPublicKey(username, signerFor(authMethod).forLogin(authMethod.signApproval, signTarget))
         is AuthMethod.KeyboardInteractive -> ssh.authKeyboardInteractive(username, authMethod.prompter)
     }
 }
+
+/** Asked about if the Key wants that, and recorded either way. */
+private fun SshSigner.forLogin(approval: SignApproval?, target: SignTarget): SshSigner =
+    gatedBy(approval, target).recordedIn(target.log, "Authentication to ${target.name}", requestedBy = null)
 
 /**
  * The seam [authenticate]'s `PrivateKey` branch uses: the key file decoded, a security key given its

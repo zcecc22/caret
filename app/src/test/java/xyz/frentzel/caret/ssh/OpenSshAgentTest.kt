@@ -1,0 +1,179 @@
+package xyz.frentzel.caret.ssh
+
+import java.io.File
+import java.net.ProtocolFamily
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.channels.Channels
+import java.nio.channels.ServerSocketChannel
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import xyz.frentzel.caret.ssh.port.SshStreams
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.testing.OpenSshServer
+import xyz.frentzel.caret.testing.newEcKeyPair
+import xyz.frentzel.caret.testing.waitFor
+
+/** The real `ssh`, `ssh-keygen` and `git`, using Caret's forwarded agent as they would on a server. */
+class OpenSshAgentTest {
+    @get:Rule
+    val server = OpenSshServer()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val gate = SignatureGate()
+    private val asked = CopyOnWriteArrayList<SignPrompt>()
+    private val pair = newEcKeyPair()
+    private val publicKey = SshPublicKey.of(pair.public)
+    private lateinit var socket: File
+    private lateinit var listener: ServerSocketChannel
+    private var hostName: String? = "github.com"
+    private val history by lazy { SignatureHistory(File(server.dir, "history")) }
+    private var allow = true
+    private val agent by lazy { SessionAgent(this, scope, history) {} }
+
+    @Before
+    fun startAgent() {
+        scope.launch { gate.serve { prompt -> if (prompt.title != "probe") asked += prompt; allow || prompt.title == "probe" } }
+        waitFor(message = "no screen") { gate.confirm(Any(), SignPrompt("probe", "")) == null }
+        val approval = SignApproval(gate, "laptop")
+        val handler = agent.handlerFor(listOf(AgentKey(pair.private, pair.public, "laptop", approval)), "nas", ::exec) { hostName }
+        socket = File(server.dir, "agent.sock")
+        listener = openUnixSocket().bind(UnixDomainSocketAddress.of(socket.path))
+        thread(isDaemon = true) {
+            runCatching {
+                while (true) {
+                    val channel = listener.accept()
+                    handler.open(object : SshStreams {
+                        override val input = Channels.newInputStream(channel)
+                        override val output = Channels.newOutputStream(channel)
+                        override fun close() = channel.close()
+                    })
+                }
+            }
+        }
+        File(server.dir, "id.pub").writeText(publicKey.line() + "\n")
+        server.authorize(publicKey.line())
+    }
+
+    @After
+    fun stop() {
+        if (::listener.isInitialized) listener.close()
+        agent.end()
+        scope.cancel()
+    }
+
+    /** As the server would: `ps` sees the test's own `ssh` and `git`. */
+    private fun exec(command: String): SshStreams {
+        val process = ProcessBuilder("sh", "-c", command).start()
+        return object : SshStreams {
+            override val input get() = process.inputStream
+            override val output get() = process.outputStream
+            override fun close() {
+                process.destroy()
+            }
+        }
+    }
+
+    private fun SignPrompt.line(name: String) = description!!.lines().single { it.startsWith("$name: ") }.substringAfter(": ")
+
+    /** The JVM has this overload; the Android classes the tests compile against don't. */
+    private fun openUnixSocket() = ServerSocketChannel::class.java.getMethod("open", ProtocolFamily::class.java)
+        .invoke(null, StandardProtocolFamily.UNIX) as ServerSocketChannel
+
+    private fun run(vararg command: String): String {
+        val process = ProcessBuilder(*command).directory(server.dir).redirectErrorStream(true)
+            .redirectInput(File("/dev/null")).apply {
+                environment()["SSH_AUTH_SOCK"] = socket.path
+                environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
+                environment()["GIT_CONFIG_SYSTEM"] = "/dev/null"
+                environment()["HOME"] = server.dir.path
+            }.start()
+        val out = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0) { "${command.toList()}: $out" }
+        return out
+    }
+
+    private fun ssh(vararg options: String) = run(
+        "ssh", "-F", "none", "-p", "${server.port}", "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+        "-o", "UserKnownHostsFile=${server.dir}/known", "-o", "LogLevel=ERROR", *options, "${server.user}@127.0.0.1",
+    )
+
+    @Test
+    fun `ssh proves where each login goes`() {
+        repeat(2) { assertEquals(true, OpenSshServer.READY in ssh()) }
+        assertEquals(2, asked.size)
+        assertEquals("Authentication Request" to "${server.user}@github.com", asked[0].title to asked[0].subtitle)
+        assertTrue(asked[0].line("Process").startsWith("ssh -F none -p ${server.port}"))
+        assertEquals("${server.hostKeyFingerprint()} (proven)", asked[0].line("Host Key"))
+        assertEquals("laptop", asked[0].line("Key"))
+        val record = history.load().single()
+        assertEquals("Authentication to github.com as ${server.user}", record.purpose)
+        assertEquals(listOf("nas", true, 2), listOf(record.requestedBy, record.signed, record.count))
+    }
+
+    @Test
+    fun `a Host Caret doesn't know is shown by its fingerprint`() {
+        hostName = null
+        ssh()
+        assertEquals("${server.user} at an unknown Host", asked.single().subtitle)
+        assertEquals("${server.hostKeyFingerprint()} (proven)", asked.single().line("Host Key"))
+    }
+
+    @Test
+    fun `a refused login fails and is in the history`() {
+        allow = false
+        assertEquals(true, runCatching { ssh() }.isFailure)
+        assertEquals(false, history.load().first().signed)
+    }
+
+    @Test
+    fun `git signs a commit, shown with its command`() {
+        run("git", "init", "-q", "repo")
+        val git = arrayOf(
+            "git", "-C", "repo", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "gpg.format=ssh",
+            "-c", "user.signingkey=${server.dir}/id.pub",
+        )
+        repeat(2) { run(*git, "commit", "-q", "--allow-empty", "-S", "-m", "signed $it") }
+        assertEquals(listOf("Git data", "Git data"), asked.map { it.subtitle })
+        assertTrue(asked[1].line("Command"), asked[1].line("Command").endsWith("commit -q --allow-empty -S -m signed 1"))
+        assertTrue(asked[1].line("Process"), "-Y sign -n git" in asked[1].line("Process"))
+        assertTrue(history.load().first().command!!.endsWith("-m signed 1"))
+        File(server.dir, "signers").writeText("t@example.com ${publicKey.line()}\n")
+        run(*git, "-c", "gpg.ssh.allowedSignersFile=${server.dir}/signers", "verify-commit", "HEAD")
+    }
+
+    @Test
+    fun `git push shows the push and the ssh behind it`() {
+        run("git", "init", "-q", "repo")
+        runCatching {
+            run(
+                "git", "-C", "repo", "-c",
+                "core.sshCommand=ssh -F none -o StrictHostKeyChecking=no -o BatchMode=yes -o UserKnownHostsFile=${server.dir}/known",
+                "ls-remote", "ssh://${server.user}@127.0.0.1:${server.port}/caret.git",
+            )
+        }
+        val prompt = asked.first()
+        assertEquals("${server.user}@github.com", prompt.subtitle)
+        assertTrue(prompt.line("Command"), prompt.line("Command").startsWith("git -C repo") && "ls-remote" in prompt.line("Command"))
+        assertTrue(prompt.line("Process"), prompt.line("Process").endsWith("git-upload-pack '/caret.git'"))
+    }
+
+    @Test
+    fun `ssh-keygen's other signatures name their purpose`() {
+        File(server.dir, "note.txt").writeText("hello")
+        run("ssh-keygen", "-q", "-Y", "sign", "-f", "${server.dir}/id.pub", "-n", "file", "${server.dir}/note.txt")
+        assertEquals("\"file\"", asked.single().subtitle)
+    }
+}

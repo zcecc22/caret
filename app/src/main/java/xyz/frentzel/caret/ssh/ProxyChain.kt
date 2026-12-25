@@ -61,11 +61,12 @@ internal fun connectChainAndAuthenticate(
     targetAuthMethod: AuthMethod,
     hostKeyVerifier: HostKeyCheck,
     signOwner: Any = Any(),
+    signatureLog: SignatureLog = SignatureLog.None,
     checkOpen: () -> Unit = {},
     onHopClient: (SshClient) -> Unit = {},
     tracer: ConnectTracer? = null,
 ): ProxyChainResources {
-    val targetSign = SignTarget(signOwner, "$targetUsername@$targetHost:$targetPort")
+    val targetSign = SignTarget(signOwner, "$targetUsername@$targetHost:$targetPort", signatureLog)
     tracer?.plan(
         hops.mapIndexed { i, hop -> ConnectTracer.Machine(hop.hostname, hop.hostname, hop.port, isTarget = false, direct = i == 0) } +
             ConnectTracer.Machine(targetHost, targetHost, targetPort, isTarget = true, direct = hops.isEmpty()),
@@ -100,7 +101,7 @@ internal fun connectChainAndAuthenticate(
             onHopClient(client)
             checkOpen()
             val prev = previous
-            val hopSign = SignTarget(signOwner, "Jump Host ${hop.username}@${hop.hostname}:${hop.port}")
+            val hopSign = SignTarget(signOwner, "Jump Host ${hop.username}@${hop.hostname}:${hop.port}", signatureLog)
             tracer?.next()
             if (prev == null) {
                 connectAndAuthenticate(

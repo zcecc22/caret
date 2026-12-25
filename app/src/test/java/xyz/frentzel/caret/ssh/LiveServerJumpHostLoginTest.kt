@@ -66,7 +66,7 @@ class LiveServerJumpHostLoginTest(backendName: String) : EachBackend(backendName
     }
 
     @Test
-    fun `an approval for one Jump Host does not cover another port on the same address`() {
+    fun `a Jump Host's Key asks on every login`() {
         val key = generateKeyPair(GeneratedKeyAlgorithm.ED25519, "k")
         val publicKey = checkNotNull(parsePublicKeyLine(key.publicKeyLine))
         jump.authorizedKeys += publicKey
@@ -88,7 +88,7 @@ class LiveServerJumpHostLoginTest(backendName: String) : EachBackend(backendName
         try {
             for (server in listOf(jump, jump, secondJump)) {
                 val auth = AuthMethod.PrivateKey(
-                    key.privateKeyPem, null, signApproval = SignApproval(signatures, "k", windowMs = 60_000),
+                    key.privateKeyPem, null, signApproval = SignApproval(signatures, "k"),
                 )
                 val ssh = backend.newClient()
                 fun connect() = connectChainAndAuthenticate(
@@ -99,7 +99,7 @@ class LiveServerJumpHostLoginTest(backendName: String) : EachBackend(backendName
                 ssh.close()
                 resources.disconnect()
             }
-            assertEquals(2, asked.size)
+            assertEquals(3, asked.size)
         } finally {
             (scope.coroutineContext[kotlinx.coroutines.Job])?.cancel()
             screen.join(2_000)

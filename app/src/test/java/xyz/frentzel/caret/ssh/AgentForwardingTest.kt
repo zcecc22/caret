@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.frentzel.caret.ssh.sign.SshSigner
 
 class AgentForwardingTest {
     private val config = DefaultConfig()
@@ -97,18 +98,18 @@ class AgentForwardingTest {
         assertArrayEquals(byteArrayOf(0, 0, 0, 1, 5), out.toByteArray())
     }
 
-    private fun signWith(request: ByteArray, confirm: (AgentKey) -> SignRefusal?) =
-        answerAgentRequest(request, keys, confirm)
+    private fun signWith(request: ByteArray, approve: (AgentKey, AgentRequest) -> SshSigner?) =
+        answerAgentRequest(request, keys, approve)
 
     @Test
     fun refusedSignRequestIsFailureWithNoSignature() {
-        assertArrayEquals(failure, signWith(signRequest(ed25519.blob, 0)) { SignRefusal.DECLINED })
+        assertArrayEquals(failure, signWith(signRequest(ed25519.blob, 0)) { _, _ -> null })
     }
 
     @Test
     fun confirmIsCalledOncePerValidSignRequest() {
         var calls = 0
-        val response = signWith(signRequest(ed25519.blob, 0)) { calls++; null }
+        val response = signWith(signRequest(ed25519.blob, 0)) { key, _ -> calls++; key.signer }
         assertEquals(14, response[0].toInt())
         assertEquals(1, calls)
     }
@@ -116,7 +117,7 @@ class AgentForwardingTest {
     @Test
     fun confirmIsNotCalledForIdentitiesUnknownBlobOrBadFlags() {
         var calls = 0
-        val count = { _: AgentKey -> calls++; null }
+        val count = { key: AgentKey, _: AgentRequest -> calls++; key.signer }
         signWith(byteArrayOf(11), count)
         signWith(signRequest(newKey("Ed25519", "other").blob, 0), count)
         signWith(signRequest(ed25519.blob, 1), count)

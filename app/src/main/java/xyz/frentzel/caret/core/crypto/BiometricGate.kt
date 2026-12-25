@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.core.crypto
 
+import android.content.Context
+import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
@@ -35,6 +37,11 @@ fun Exception.isBiometricCancellation(): Boolean =
             (errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
                     errorCode == ERROR_NEGATIVE_BUTTON ||
                     errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED)
+
+/** False only on a phone with nothing to ask for: a sensor locked or busy for the moment still counts. */
+fun Context.hasBiometric(): Boolean =
+    getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) !in
+        setOf(BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED, BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE)
 
 /**
  * A `BIOMETRIC_STRONG` [BiometricPrompt] round trip with no `CryptoObject`: the only form that works

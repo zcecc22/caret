@@ -12,4 +12,7 @@ interface HostKeyCheck {
 
     /** Key types already trusted for this host, so key exchange can prefer them. */
     fun knownKeyTypes(hostname: String, port: Int): List<String>
+
+    /** The Host [key] is known to belong to, to name it in a prompt; null if it isn't known. */
+    fun nameOf(key: SshPublicKey): String? = null
 }

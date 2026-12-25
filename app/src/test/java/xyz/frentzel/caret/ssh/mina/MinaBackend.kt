@@ -260,6 +260,19 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
         return MinaShell(channel)
     }
 
+    override fun exec(command: String): SshStreams {
+        val channel = checkNotNull(session).createExecChannel(command)
+        channel.open().verify(TIMEOUT_MS)
+        return object : SshStreams {
+            override val input: InputStream = EofChecked(channel.invertedOut, channel)
+            override val output: OutputStream get() = channel.invertedIn
+
+            override fun close() {
+                channel.close(false)
+            }
+        }
+    }
+
     override fun close() {
         runCatching { relay?.close() }
         runCatching { session?.close(true) }

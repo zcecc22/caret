@@ -9,7 +9,10 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 |---|---|
 | Saved Passwords and Private Keys are encrypted with a key held in the Android Keystore. | `VaultCryptoTest` (*emulator*) |
 | A Secure Hardware Key is generated in the phone's security chip and can't be exported. If the chip can't make it, Caret refuses instead of falling back to software. | `HardwareKeyTest` (*emulator*) |
-| A Key set to confirm Signatures never signs without your approval. An approval period covers one Key and Host, and ends when the screen turns off. | `SignatureGateTest`, `ApprovalResetTest` |
+| A Key asks before every Signature, unless you turned that off for it. No approval covers a second one. Turning it off needs your fingerprint. | `SignatureGateTest`, `ConfirmSignaturesTest`, `LiveServerSessionTest` |
+| A request through the forwarded agent says what it is for. A destination is named only if that Host's own signature proves it, and data Caret can't identify is said to be unidentified. | `AgentRequestTest`, `OpenSshAgentTest` (the real `ssh` and `git`) |
+| Text a Host puts in a request or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest` |
+| Every use of a Key is in its Signature History, on this phone only. | `SignatureHistoryTest`, `LiveServerAuthTest`, `OpenSshAgentTest` |
 | A forwarded agent offers only the Keys you picked for that server, and never sends a Private Key. | `AgentForwardingTest`, `AgentKeyResolutionTest` |
 | A Security Key's PIN goes to the Security Key and is never stored. | `LiveServerSecurityKeyTest`, `SecurityKeyGateTest` |
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
@@ -47,13 +50,19 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 
 - **A rooted or infected phone.** Whoever controls Android can read what the app reads, and can use
   a Secure Hardware Key while the phone is in their hands, though not copy it.
-- **Your unlocked phone in someone else's hands**, unless the Credential needs Biometric Unlock or
-  the Key confirms its Signatures. Both are off by default.
+- **Your unlocked phone in someone else's hands**, unless the Credential needs Biometric Unlock (off
+  by default) or the Key confirms its Signatures (on by default, but off on a phone that had no
+  fingerprint set up when the Key was added).
 - **The confirmation is Caret's own.** For Confirm Signatures, Caret asks for your fingerprint and
   then signs. The security chip itself would sign without it.
 - **A hostile server you type into.** It sees everything you type and can show you anything. With
-  Agent Forwarding on, its administrator can ask your Keys to sign while you are connected.
-  Confirm Signatures shows each request, but not yet what the Signature is for.
+  Agent Forwarding on, its administrator can ask your Keys to sign while you are connected. A Key that
+  confirms its Signatures shows what each is for. One that doesn't signs without asking, and you only
+  see it in the Signature History, which holds the last 500 requests and can be pushed out by more.
+- **A server that lies about the command.** Caret asks the server which command is behind a request, by
+  listing your processes there. A hacked server can answer anything. Trust the first line of the
+  prompt, the proven destination, more than the command.
+- **A Git request's content.** Caret can tell that Git data is being signed, not which commit.
 - **A first connection someone intercepts.** Compare the Fingerprint with one you got another way.
 - **What you copy.** Text on the Clipboard can be read by the app you paste it into and by your
   keyboard.

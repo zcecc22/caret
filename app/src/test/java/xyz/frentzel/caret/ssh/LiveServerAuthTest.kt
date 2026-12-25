@@ -67,6 +67,25 @@ class LiveServerAuthTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `a login by Key is in the Signature history, one by Password isn't`() {
+        val history = SignatureHistory(java.io.File(dir.root, "history"))
+        val key = generateKeyPair(GeneratedKeyAlgorithm.ED25519, "test")
+        server.authorize(key.publicKeyLine)
+        server.passwords["alice"] = "hunter2"
+        listOf(AuthMethod.Password("hunter2"), AuthMethod.PrivateKey(key.privateKeyPem, null)).forEach { auth ->
+            backend.newClient().use { ssh ->
+                connectAndAuthenticate(
+                    ssh, "127.0.0.1", server.port, "alice", auth, verifierIn(dir.root, hostGate),
+                    SignTarget(Any(), "alice@nas:22", history), backend.keyFormats,
+                )
+            }
+        }
+        val record = history.load().single()
+        assertEquals("Authentication to alice@nas:22" to true, record.purpose to record.signed)
+        assertEquals(xyz.frentzel.caret.ssh.wire.SshPublicKey.fromLine(key.publicKeyLine)!!.sha256Fingerprint, record.key)
+    }
+
+    @Test
     fun `each generated key type signs in by public key`() {
         val failures = GeneratedKeyAlgorithm.entries.mapNotNull { algorithm ->
             val key = generateKeyPair(algorithm, "test")

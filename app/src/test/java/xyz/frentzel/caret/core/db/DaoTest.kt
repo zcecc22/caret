@@ -126,11 +126,10 @@ class DaoTest {
 
         credentials.setLabel(credentialId, "new")
         credentials.setCertificate(credentialId, "cert")
-        credentials.setSignatureConfirmation(credentialId, xyz.frentzel.caret.core.db.entities.SignatureConfirmation.FIVE_MINUTES)
+        credentials.setConfirmEachSignature(credentialId, true)
 
         val credential = credentials.getById(credentialId)!!
         assertEquals(Triple("new", "cert", true), Triple(credential.label, credential.certificate, credential.confirmEachSignature))
-        assertEquals(300, credential.signaturePeriodSeconds)
         val host = hosts.getById(hostId)!!
 
         hosts.update(host.copy(port = 2200, username = "root"))

@@ -35,11 +35,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.R
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSecurityKey
-import xyz.frentzel.caret.core.db.entities.signatureConfirmation
-import xyz.frentzel.caret.feature.settings.SettingsPicker
+import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.FingerprintBlock
@@ -51,8 +49,9 @@ internal fun KeyCard(
     hardwareLevels: Map<String, HardwareKeyLevel?>,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onSignatureConfirmation: (SignatureConfirmation) -> Unit,
+    onConfirmSignatures: (Boolean) -> Unit,
     onRename: () -> Unit,
+    onHistory: (fingerprint: String) -> Unit,
     onDelete: () -> Unit,
 ) {
     val fingerprint = remember(key.publicKeyText) { key.publicKeyText?.let(SshPublicKey::fromLine)?.sha256Fingerprint }
@@ -101,6 +100,11 @@ internal fun KeyCard(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
                             onClick = { menuOpen = false; onRename() },
                         )
+                        if (fingerprint != null) DropdownMenuItem(
+                            text = { Text("Signature History") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_sym_history), contentDescription = null) },
+                            onClick = { menuOpen = false; onHistory(fingerprint) },
+                        )
                         DropdownMenuItem(
                             text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
@@ -121,13 +125,13 @@ internal fun KeyCard(
             // A security key asks for its own touch on every signature.
             if (!key.isSecurityKey()) {
                 // Explained once, under the list, instead of on every card.
-                SettingsPicker(
+                SettingsSwitch(
                     title = "Confirm Signatures",
-                    options = SignatureConfirmation.entries,
-                    selected = key.signatureConfirmation,
-                    labelOf = { it.label },
-                    onSelect = onSignatureConfirmation,
+                    description = null,
+                    checked = key.confirmEachSignature,
+                    onCheckedChange = onConfirmSignatures,
                     modifier = Modifier.padding(end = 12.dp),
+                    verticalPadding = 0.dp,
                 )
             }
             // Pulled up by 12dp: the switch row and the buttons each carry their own 48dp touch

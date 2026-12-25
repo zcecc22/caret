@@ -3,9 +3,11 @@ package xyz.frentzel.caret.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
@@ -46,13 +48,10 @@ fun SecurityKeyDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // The Key's own label (and, for the agent, the host asking): words, so the UI sans.
-                Text(
-                    prompt.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // A request with a long command is taller than a small screen.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The Key, or for the agent the whole request: it is what a touch agrees to, so body text.
+                Text(prompt.label)
                 when (prompt) {
                     is SecurityKeyPrompt.Connect -> {
                         Text("Plug it in, or hold it against the back of the phone.")

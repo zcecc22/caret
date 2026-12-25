@@ -18,14 +18,14 @@ import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.dao.SqliteCredentialDao
 import xyz.frentzel.caret.core.db.dao.SqliteHostDao
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 
 /**
  * The hosts and credentials database, on the platform's SQLite, in the layout [SCHEMA].
  *
  * Integrity lives in the schema: foreign keys (a host's login key and jump host are `RESTRICT`, its
  * agent keys `CASCADE`), `CHECK`s on booleans, enums and ports, and defaults. The file holds the
- * credential vault, so nothing here deletes it or drops a table.
+ * credential vault, so nothing here deletes it or drops a table. A file from v0.15.0 or before also
+ * has a `credentials` column that nothing uses any more; it has a default, so it does no harm.
  *
  * @param name null for an in-memory database (tests).
  */
@@ -129,8 +129,6 @@ class CaretDatabase(context: Context, name: String? = DATABASE_NAME) :
                     public_key_text TEXT,
                     certificate TEXT,
                     ${bool("confirm_each_signature")},
-                    signature_period_seconds INTEGER NOT NULL DEFAULT 0
-                        CHECK (signature_period_seconds IN (${SignatureConfirmation.PERIODS.joinToString()})),
                     created_at INTEGER NOT NULL
                 )
                 """,

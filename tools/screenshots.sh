@@ -32,7 +32,7 @@ keys-add-menu|Adding a Key
 dialog-generate-key|Generating a Key
 dialog-import-key|Importing a Key
 keys-key-menu|A Key’s menu
-keys-signature-menu|Confirm Signatures: every time, or once per Host for a period
+signature-history|Signature History: what a Key signed, for which Host and command
 dialog-rename-key|Renaming a Key
 dialog-delete-key|Deleting a Key
 dialog-remove-unused|Removing Unused Keys

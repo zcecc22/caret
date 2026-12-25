@@ -160,6 +160,8 @@ open class TofuKnownHostsVerifier(
         return if (known) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
     }
 
+    override fun nameOf(key: SshPublicKey): String? = hostNameOf(file, key)
+
     override fun knownKeyTypes(hostname: String, port: Int): List<String> {
         val host = hostString(hostname, port)
         return synchronized(entries) { entries.filter { it.matchesHost(host) }.flatMap { it.knownTypes() } }
@@ -271,6 +273,9 @@ data class KnownHostRow(
     val fingerprint: String,
     val marker: String?,
 )
+
+/** Every line of the file, in order, none of it half-written. */
+internal fun trustedHostLines(file: File): List<KnownHostsEntry> = synchronized(knownHostsLock) { readKnownHosts(file) }
 
 /** Every line with a key, as a row; comments and lines that don't parse aren't shown. */
 fun listKnownHosts(file: File): List<KnownHostRow> = synchronized(knownHostsLock) {

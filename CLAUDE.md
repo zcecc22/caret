@@ -105,7 +105,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `CaretDatabaseSchemaTest`. A saved Key must survive every update. If the
   layout ever has to change, one release raises `VERSION` and converts the file, tested with the old
   layout; once the user confirms it on the phone (the only install), the next release removes the
-  conversion. None stays in the codebase (the user's call, 2026-12-24).
+  conversion. None stays in the codebase (the user's call, 2026-12-24). The phone's file still has
+  `credentials.signature_period_seconds`, removed from `SCHEMA` without a conversion (2026-12-25):
+  don't reuse that name.
 - Crypto providers: `CryptoProviders.install()` sets the order (platform first, Ed25519/X25519 pinned
   to Bouncy Castle, Bouncy Castle last; sshj is put on JCA order in `ssh/sshj/SshjConfig.kt`). Don't
   put Bouncy Castle back at position 1 or name it in sshj. Bouncy Castle cannot be dropped: Android has no Ed25519 `KeyFactory` at any
@@ -130,6 +132,16 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   connection. Overriding drops all its plain lines, never `@revoked` or `@cert-authority`.
 - Secrets typed or generated in the server editor live in `HostEditors` (a `ViewModel`), never in
   saved instance state. Types that hold one redact `toString()`.
+- What a forwarded agent signs is read first (`ssh/AgentRequest.kt`) and everything in it is hostile
+  text: `describe` words the prompt, a destination is named only through `AgentBindings` (the
+  Host's signature over the login's own session id), names must pass `isPlainText`. `PUBLISHED_HOST_KEYS` only names, never trusts.
+- The command behind a request comes from the server's `ps` (`ssh/RemoteCommand.kt`), run over the
+  Session's own connection only when a prompt is due: 2 seconds at most, not again after a failure.
+  It is the server's word: through `shownText`, always marked as reported, never used to decide.
+- Confirm Signatures is one switch per Key, on for new Keys: every Signature asks. No approval
+  periods or timers (the user's call, 2026-12-25).
+- `SignatureHistory` (`noBackupFilesDir`, no database) records what for, never the data. It must
+  never stop a Signature.
 - A server sets the Clipboard (OSC 52) only from the Session on screen (`shownSessionId`).
 - Connections must notice a dead path. Every backend honours `SshTimings` (`ssh/port`): connect
   timeout, KEX timeout, and keepalives that expect a reply (`keepalive@openssh.com`, want-reply;
@@ -149,11 +161,11 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   (resolve Credentials and Jump Hosts, open a Session).
 - `ssh/`: connection (`SshConnection`, with `SessionBell` and `SessionAgent`), auth (`SshAuth`), ProxyJump (`ProxyChain`),
   agent forwarding (`AgentForwarding`: the agent protocol), host-key verification
-  (`TofuKnownHostsVerifier`), `SignatureGate` (biometric confirm bridge for signatures; `approve` lets one approval cover a Key and destination for its period),
+  (`TofuKnownHostsVerifier`), `SignatureGate` (biometric confirm bridge for signatures), `RemoteCommands` (what a server runs while it asks),
   `SecurityKeys`. All on the port, none on the library.
 - `ssh/port/`: the SSH library's interface. `SshBackend` (`newClient`, `keyFormats`), `SshClient`
   (connect, connectVia, password/public key/keyboard-interactive login, tunnel, shell with an
-  optional `AgentHandler`), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
+  optional `AgentHandler`, `exec` for one command), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
   `DecodedKey`), and the neutral errors (`SshAuthFailed`, `SshHostKeyRejected`,
   `KeyDecryptionFailed`, `UnsupportedKeyFormat`).
 - `ssh/sshj/`: the sshj backend, the only code that imports sshj. `SshjSigning` lets sshj sign
@@ -167,8 +179,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `SecurityKeyGate` (blocking bridge to the screen: connect, touch, PIN; never stores the PIN),
   `YubiKeyDiscovery` (USB/NFC, only while an operation waits), `ResidentKeyImport` and
   `OpenSshKeyWriter` (resident keys to OpenSSH key files). An sk key is a `PRIVATE_KEY` credential
-  recognised by its public key type; forwarded through the agent, `AgentKey.boundTo` gives it a
-  signer whose touch prompt names the host asking.
+  recognised by its public key type; forwarded through the agent, `AgentKey.signerFor` gives it a
+  signer whose touch prompt says who asks and what for.
 - `core/crypto/`: `CredentialVault`, `VaultCrypto` (Keystore: `ALIAS_DEFAULT`, `ALIAS_BIOMETRIC_WINDOWED`),
   `BiometricGate` + `PromptSequencer` (one prompt at a time, settle between prompts, retry a spurious cancel once),
   `CryptoProviders` (JCA order: platform first, Ed25519/X25519 pinned to BouncyCastle, BouncyCastle last).
@@ -247,7 +259,7 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
   Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, Key
   Exchange, Legacy Algorithms, Quantum-safe, the terminal settings Font, Cursor, Bell,
-  and (2026-12-24) Host, Session, File, Channel, Unused Keys, Key Handle, Secret, Columns × Rows.
+  and (2026-12-24) Host, Session, File, Channel, Unused Keys, Signature History, Git, Key Handle, Secret, Columns × Rows.
   Button labels capitalise every main word ("Copy Public Key"); titles, menu items and switches don't. The app's everyday objects stay lowercase: server,
   label, connection. Not in internal exception or log text, SQL, or text
   matched against a library's messages.

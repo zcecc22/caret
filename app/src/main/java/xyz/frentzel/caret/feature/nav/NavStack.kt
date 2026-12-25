@@ -21,6 +21,9 @@ sealed interface Screen : Serializable {
 
     data object Keys : Screen
 
+    /** One Key's [SignatureRecord][xyz.frentzel.caret.ssh.SignatureRecord]s, by its fingerprint. */
+    data class SignatureHistory(val fingerprint: String, val keyLabel: String) : Screen
+
     data object Settings : Screen
 }
 

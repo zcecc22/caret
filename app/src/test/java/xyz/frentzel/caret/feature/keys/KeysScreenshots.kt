@@ -27,6 +27,8 @@ import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.SignatureHistory
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.SampleData
@@ -76,7 +78,7 @@ class KeysScreenshots {
         compose.screenshot("keys") {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
             )
         }
     }
@@ -84,6 +86,7 @@ class KeysScreenshots {
     private fun key(label: String, publicKey: String) = CredentialEntity(
         type = CredentialType.PRIVATE_KEY.name, label = label, keystoreAlias = null, secretIv = null,
         secretCiphertext = null, passphraseIv = null, passphraseCiphertext = null, publicKeyText = publicKey, createdAt = 0,
+        confirmEachSignature = true,
     )
 
     @Test
@@ -93,7 +96,7 @@ class KeysScreenshots {
         compose.screenshot("keys-empty") {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
             )
         }
     }
@@ -108,7 +111,7 @@ class KeysScreenshots {
         compose.openedScreenshot(name, popup = popup, act = act) {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000),
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
             )
         }
     }
@@ -129,10 +132,27 @@ class KeysScreenshots {
     }
 
     @Test
-    fun signatureMenu() = withKeys("keys-signature-menu", popup = true) { onNodeWithText("Confirm Signatures").performClick() }
+    fun keyMenu() = withKeys("keys-key-menu", popup = true) { onNodeWithContentDescription("More for Laptop").performClick() }
 
     @Test
-    fun keyMenu() = withKeys("keys-key-menu", popup = true) { onNodeWithContentDescription("More for Laptop").performClick() }
+    fun history() {
+        val laptop = SshPublicKey.fromLine("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsbKkq83pb/TWyRqlRMn82CnWYydBhuy0ocTXobV7jI")!!
+        var now = java.time.LocalDateTime.of(2026, 12, 24, 18, 12).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val history = SignatureHistory(java.io.File.createTempFile("history", null).also { it.deleteOnExit() }) { now }
+        fun at(minutes: Int, purpose: String, by: String?, signed: Boolean = true, command: String? = null) {
+            now += minutes * 60_000L
+            history.record(laptop, purpose, by, signed, command)
+        }
+        at(0, "Authentication to alice@nas.lan:22", null)
+        at(4, "Git data", "nas.lan", command = "git rebase -S main")
+        at(1, "Git data", "nas.lan", command = "git rebase -S main")
+        at(2, "Authentication to github.com as git", "nas.lan", command = "git push github main")
+        at(900, "Unidentified data", "build.example.com", signed = false)
+        at(3, "Authentication to alice@nas.lan:22", null)
+        compose.screenshot("signature-history") {
+            SignatureHistoryScreen(history, laptop.sha256Fingerprint, "Laptop", onBack = {})
+        }
+    }
 
     @Test
     fun rename() = withKeys("dialog-rename-key") {

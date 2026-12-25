@@ -162,6 +162,22 @@ private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) 
         }
     }
 
+    override fun exec(command: String): SshStreams {
+        val session = ssh.startSession()
+        try {
+            val running = session.exec(command)
+            return object : SshStreams {
+                override val input: InputStream get() = running.inputStream
+                override val output: OutputStream get() = running.outputStream
+
+                override fun close() = IOUtils.closeQuietly(running, session)
+            }
+        } catch (t: Throwable) {
+            runCatching { session.close() }
+            throw t
+        }
+    }
+
     override fun close() = ssh.disconnect()
 
     private inner class SshjShell(

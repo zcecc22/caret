@@ -48,7 +48,7 @@ system keyboard, which the tests can't draw.
 <tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys-signature-menu.png" width="240" alt="Confirm Signatures: every time, or once per Host for a period"><br><sub>Confirm Signatures: every time, or once per Host for a period</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/signature-history.png" width="240" alt="Signature History: what a Key signed, for which Host and command"><br><sub>Signature History: what a Key signed, for which Host and command</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td></tr>
@@ -67,9 +67,14 @@ system keyboard, which the tests can't draw.
   `ssh-keygen`, imported from their key file or read off the key (resident keys), with the key's
   PIN for `verify-required` ones, asked before the tap. They can be forwarded through the agent
   too, a touch per signature.
-- Credentials encrypted with the Android Keystore, with optional biometric unlock, and optional
-  biometric confirmation of a key's signatures: every time, or once per host for a period you
-  pick (1 minute to 1 hour), which also ends when the screen turns off.
+- Credentials encrypted with the Android Keystore, with optional biometric unlock. A key asks for your
+  fingerprint before every signature, unless you turn that off for it.
+- You see what you sign. When a server uses your forwarded agent, the prompt shows the command it is
+  running, such as `git push`, and what the signature is for: a login, with the destination, user name and
+  host key, Git data, or data Caret can't identify. The destination is shown only when that host's own
+  signature proves it, which OpenSSH 8.9 or later on the server provides. The command is what the server
+  reports, and needs a `ps` that lists arguments (Linux, macOS and the BSDs, not BusyBox).
+- A history of what each key signed, when, for which host and command, kept only on the phone.
 - Passwords, Private Keys and PINs stay out of screenshots and recordings, other apps can't draw over
   Caret's dialogs, and on Android 13 or later the recent apps screen doesn't show the terminal.
 - Host key verification on first connect, with the fingerprint shown. A changed key blocks the
@@ -130,7 +135,8 @@ Then get it into Caret, either way:
 When you connect, Caret asks you to plug the key in or hold it against the phone, then to touch it.
 Keys made with `verify-required` ask for the PIN first, which goes to the key and is never stored.
 A key that needs your hand doesn't reconnect on its own: retry from the session. Forwarded through
-the agent, the key asks for a touch on each signature, and the prompt names the host asking.
+the agent, the key asks for a touch on each signature, and the prompt names the host asking and what
+for.
 
 ## Install
 
@@ -236,6 +242,9 @@ Caret also builds on:
 - **Security keys:** FIDO2 keys such as a YubiKey over USB and NFC, `ed25519-sk` and `ecdsa-sk`,
   resident keys read off the key, PIN for `verify-required` keys, and forwarding through the agent
   with a touch prompt that names the host asking.
+- **Agent forwarding you can judge:** each request is read before it is signed, so the prompt names the
+  destination (proven, through OpenSSH's session binding) or the purpose, with the command behind it.
+  Every request asks, and a history keeps what was signed.
 - **Certificates:** OpenSSH user certificates for RSA, ECDSA and Ed25519 keys, sent exactly as the
   CA signed them.
 - **Post-quantum and hardened crypto:** ML-KEM proven to negotiate, and `sntrup761x25519-sha512`

@@ -95,6 +95,12 @@ class TestSshServer(
     val passwordChecks = AtomicInteger()
     val shells = CopyOnWriteArrayList<TestShell>()
 
+    /** Commands run on a channel of their own, and what each prints: null refuses, [SILENCE] never ends. */
+    val commands = CopyOnWriteArrayList<String>()
+
+    @Volatile
+    var answerTo: String? = null
+
     @Volatile
     var hostKey: KeyPair = newEcKeyPair()
         private set
@@ -140,6 +146,11 @@ class TestSshServer(
                 } else {
                     authorizedKeys.any { KeyUtils.compareKeys(it, key) }
                 }
+            }
+            commandFactory = org.apache.sshd.server.command.CommandFactory { _, command ->
+                commands += command
+                val answer = answerTo ?: throw java.io.IOException("exec refused")
+                ProcessListing(answer)
             }
             agentFactory = ProxyAgentFactory()
             forwardingFilter = ForwardingFilter.asForwardingFilter(

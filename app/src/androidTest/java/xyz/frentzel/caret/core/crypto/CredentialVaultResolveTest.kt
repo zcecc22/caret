@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
-import xyz.frentzel.caret.core.db.entities.SignatureConfirmation
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
@@ -40,8 +39,8 @@ private class FakeCredentialDao : CredentialDao {
         rows[id]?.let { rows[id] = it.copy(label = label) }
     }
 
-    override suspend fun setSignatureConfirmation(id: Long, confirmation: SignatureConfirmation) {
-        rows[id]?.let { rows[id] = it.copy(confirmEachSignature = confirmation.confirms, signaturePeriodSeconds = confirmation.periodSeconds) }
+    override suspend fun setConfirmEachSignature(id: Long, confirm: Boolean) {
+        rows[id]?.let { rows[id] = it.copy(confirmEachSignature = confirm) }
     }
 
     override suspend fun delete(credential: CredentialEntity) {
@@ -129,5 +128,21 @@ class CredentialVaultResolveTest {
         }
 
         assertTrue(thrown.message, thrown.message!!.contains("another phone's hardware"))
+    }
+
+    @Test
+    fun storePrivateKey_confirmsSignatures_unlessASecurityKeyOrNoFingerprint() {
+        fun confirms(publicKey: String, canConfirm: Boolean): Boolean {
+            val dao = FakeCredentialDao()
+            val vault = CredentialVault(
+                VaultCrypto(), dao, BiometricGate(), KeyboardInteractiveGate(), SignatureGate(), canConfirm = { canConfirm },
+            )
+            return runBlocking {
+                dao.getById(vault.storePrivateKey("pem", null, publicKey, "k", requireBiometric = false, activity = null))!!
+            }.confirmEachSignature
+        }
+        assertEquals(true, confirms("ssh-ed25519 AAAA", canConfirm = true))
+        assertEquals(false, confirms("ssh-ed25519 AAAA", canConfirm = false))
+        assertEquals(false, confirms("sk-ssh-ed25519@openssh.com AAAA", canConfirm = true))
     }
 }

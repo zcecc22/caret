@@ -297,9 +297,20 @@ Private vulnerability reporting and alerts are on. `main` can't be force-pushed 
 pushed `v*` tag can't be moved or deleted: a failed release gets the next version number.
 
 ## Tier 38: see what you sign
-### [ ] T38.1 Read the request, prove the destination, and show both
+### [x] T38.1 Read the request, prove the destination, and show both
+Logins, Git data, other signed data, or unidentified. A login's destination is proven by OpenSSH's
+`session-bind@openssh.com`. Tested with the real `ssh`, `git` and `ssh-keygen`, and with forged,
+replayed and damaged requests. Needs a phone: how much of a long request the fingerprint prompt shows.
+### [x] T38.2 The command behind a request, and one Confirm Signatures switch (the user's, 2026-12-25)
+The prompt lists facts instead of a sentence: command, process, requesting Host, proven Host Key, Key.
+The command comes from the server's `ps` over the Session's connection. The approval periods are gone:
+Confirm Signatures is a switch, on for new Keys. The period column left the layout without a conversion.
+Needs a phone: how much of the prompt shows without scrolling, and the switch on the saved Key.
+
 ## Tier 39: Signature history
-### [ ] T39.1 A local history per Key
+### [x] T39.1 A local history per Key
+Filed under the Key's fingerprint, so nothing is passed through the connection code. A run of the same
+request takes one line.
 ## Tier 40: Secure Hardware Keys
 ### [ ] T40.1 Fingerprint enforced by the security chip
 ### [ ] T40.2 Share Proof, and a checker for it
@@ -308,7 +319,8 @@ pushed `v*` tag can't be moved or deleted: a failed release gets the next versio
 
 ## Proposed commits
 
-Not yet committed: nothing.
+Not yet committed:
+- `feat(agent): see the command and purpose behind each Signature, and a history` (T38, T39: one commit, they share files)
 
 Committed as:
 - `feat(security): keep secrets out of screenshots and block overlays on dialogs` (T36)

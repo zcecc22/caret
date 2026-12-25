@@ -57,6 +57,7 @@ open class SshConnection(
     onAgentForwardingRefused: () -> Unit = {},
     /** Whether a program on the server may set the Clipboard now (OSC 52). */
     private val mayWriteClipboard: () -> Boolean = { true },
+    private val signatureLog: SignatureLog = SignatureLog.None,
 ) : TerminalOutput() {
 
     // Made by connect(), which knows the server's CryptoPolicy. One per SshConnection: a reconnect
@@ -71,7 +72,7 @@ open class SshConnection(
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
-    private val agent = SessionAgent(this, scope, onAgentForwardingRefused)
+    private val agent = SessionAgent(this, scope, signatureLog, onAgentForwardingRefused)
 
     // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
@@ -200,6 +201,7 @@ open class SshConnection(
                     authMethod,
                     hostKeyVerifier,
                     signOwner = this@SshConnection,
+                    signatureLog = signatureLog,
                     checkOpen = ::ensureOpen,
                     onHopClient = { diallingHops += it },
                     tracer = tracer,
@@ -220,7 +222,7 @@ open class SshConnection(
                 // A disconnect() that ran while the chain was dialling may have missed the client
                 // that finished afterwards; chainResources is set by now, so this teardown reaches it.
                 ensureOpen()
-                val agentHandler = if (agentKeys.isEmpty()) null else agent.handlerFor(agentKeys.toList(), host)
+                val agentHandler = if (agentKeys.isEmpty()) null else agent.handlerFor(agentKeys.toList(), host, ssh::exec, hostKeyVerifier::nameOf)
                 val newShell = ssh.openShell(PtySpec("xterm-256color", cols, rows), agentHandler)
                 tracer.done(ConnectStep.SHELL)
                 shell = newShell

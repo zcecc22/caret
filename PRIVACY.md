@@ -49,8 +49,9 @@ Caret does not integrate any third-party analytics, advertising, or tracking SDK
 - **Network state**: to check open connections when the phone changes network, and to wait for one
   before reconnecting.
 - **Foreground service**: to keep SSH sessions running while the app is in the background.
-- **Notifications**: to show session status.
-- **Vibrate**: for the terminal bell.
+- **Notifications**: to show session status, a request to use one of your keys, and a terminal bell
+  rung in the background.
+- **Vibrate**: for the terminal bell while the app is on screen.
 - **NFC and USB**: to talk to a FIDO2 security key (such as a YubiKey) you tap against the phone
   or plug in, only while Caret is waiting for one to sign in or to read the keys stored on it.
   The key's PIN is sent to the key and never stored.

@@ -12,6 +12,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | You can prove that to someone else: the phone's certificates for the Key lead to Google's roots. | `tools/verify-key-proof`, `tools/test-verify-key-proof.py`, `HardwareKeyProofTest` |
 | With Require Fingerprint for Every Signature, the prompt unlocks one Signature and no more, and a Key is never made without the requirement you asked for. | `SignatureGateTest`, `HardwareKeyTest` (*emulator*) |
 | A Key asks before every Signature, unless you turned that off for it. No approval covers a second one. Turning it off needs your fingerprint. | `SignatureGateTest`, `ConfirmSignaturesTest`, `LiveServerSessionTest` |
+| While Caret is off the screen nothing is signed with a Key that asks. A request waits up to a minute for you to open Caret, and the usual prompt follows. The notification can't approve it, and leaves out the command. | `SignatureGateTest`, `SecurityKeyGateTest`, `SessionAlertsTest`, `LiveServerSessionTest` |
+| A server that asks again and again while Caret is off the screen has one request waiting, and makes a sound at most every five minutes. | `SessionAlertsTest` |
 | A request through the forwarded agent says what it is for. A destination is named only if that Host's own signature proves it, and data Caret can't identify is said to be unidentified. | `AgentRequestTest`, `OpenSshAgentTest` (the real `ssh` and `git`) |
 | Text a Host puts in a request or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest` |
 | Every use of a Key is in its Signature History, on this phone only. | `SignatureHistoryTest`, `LiveServerAuthTest`, `OpenSshAgentTest` |

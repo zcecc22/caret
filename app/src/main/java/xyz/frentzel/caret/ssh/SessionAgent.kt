@@ -13,12 +13,14 @@ import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
  * The agent one connection forwards: which Keys it offers, the channels the server opened to it, and
- * their end. [owner] is the connection, which Signature prompts are raised and cancelled for.
+ * their end. [owner] is the connection, which Signature prompts are raised and cancelled for, and
+ * [awayNotice] tells the user of one while Caret is off the screen.
  */
 internal class SessionAgent(
     private val owner: Any,
     private val scope: CoroutineScope,
     private val log: SignatureLog = SignatureLog.None,
+    private val awayNotice: (SignPrompt) -> AwayNotice? = { null },
     private val onRefused: () -> Unit,
 ) {
     // Read off the UI thread by the serve loops, so replaced and never changed in place.
@@ -89,8 +91,13 @@ internal class SessionAgent(
         // The channel can outlive end() by one request: nothing is signed after it.
         if (keys.isEmpty()) return null
         val text = listOfNotNull(asked.prompt.title, asked.prompt.subtitle, asked.prompt.description).joinToString("\n")
-        val signer = key.signerFor(owner, text)
-        val asking = if (approval == null) signer else gatedSigner(signer) { begun -> approval.gate.confirm(owner, asked.prompt.copy(unlocks = begun)) }
+        val away = awayNotice(asked.prompt)
+        val signer = key.signerFor(owner, text, away)
+        val asking = if (approval == null) {
+            signer
+        } else {
+            gatedSigner(signer) { begun -> approval.gate.confirm(owner, asked.prompt.copy(unlocks = begun), away) }
+        }
         return asking.recordedIn(log, asked.purpose, host, command)
     }
 

@@ -48,6 +48,8 @@ Key: laptop
   is named only when that host's own signature proves it.
 - **You approve each one.** New keys ask for your fingerprint every time, and no approval covers the
   next request. A key in the security chip can have the chip itself refuse to sign without it.
+- **You are told when one waits.** With Caret in the background, a request shows as a notification and
+  waits a minute for you to open Caret and answer it there.
 - **You can look back.** A history on the phone lists what each key was asked to sign.
 - **You choose what is offered.** Forwarding is off until you turn it on for a server, and then offers
   only the keys you pick.
@@ -174,6 +176,7 @@ before v0.17.0 have no proof.
   size. Its first key opens the sessions, search and close.
 - Inconsolata, JetBrains Mono, Fira Code, Source Code Pro, Roboto Mono or your own font file, each with
   Nerd Font icons.
+- A bell in the background becomes a notification that names the session and opens it.
 - One dark palette and next to no settings. Open sessions show a live preview on the home screen.
 - There is no SFTP and no port forwarding.
 

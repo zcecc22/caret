@@ -58,6 +58,10 @@ open class SshConnection(
     /** Whether a program on the server may set the Clipboard now (OSC 52). */
     private val mayWriteClipboard: () -> Boolean = { true },
     private val signatureLog: SignatureLog = SignatureLog.None,
+    /** Tells the user of a Signature a forwarded Key is asked for while Caret is off the screen. */
+    awayNotice: (SignPrompt) -> AwayNotice? = { null },
+    /** Shows a Bell rung while Caret is off the screen; false if it didn't, and the phone vibrates. */
+    ringAway: () -> Boolean = { false },
 ) : TerminalOutput() {
 
     // Made by connect(), which knows the server's CryptoPolicy. One per SshConnection: a reconnect
@@ -72,7 +76,7 @@ open class SshConnection(
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
-    private val agent = SessionAgent(this, scope, signatureLog, onAgentForwardingRefused)
+    private val agent = SessionAgent(this, scope, signatureLog, awayNotice, onAgentForwardingRefused)
 
     // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
@@ -342,7 +346,7 @@ open class SshConnection(
         if (::emulator.isInitialized) emulator.paste(text)
     }
 
-    private val bell = SessionBell(context)
+    private val bell = SessionBell(context, ringAway)
 
     override fun onBell() = bell.ring()
 

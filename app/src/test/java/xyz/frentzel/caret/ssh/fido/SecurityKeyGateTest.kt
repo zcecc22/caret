@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import xyz.frentzel.caret.testing.FakeAwayNotice
 import xyz.frentzel.caret.testing.waitFor
 
 class SecurityKeyGateTest {
@@ -107,5 +108,42 @@ class SecurityKeyGateTest {
                 continuation.resume(key)
             }
         }
+    }
+
+    private fun awayOperation(gate: SecurityKeyGate, owner: Any, notice: FakeAwayNotice, result: AtomicReference<Any?>) = thread {
+        result.set(runCatching { gate.withAuthenticator(owner, "Key", away = notice) { _, _ -> "signed" } }.fold({ it }, { it }))
+    }
+
+    @Test
+    fun `an operation started off the screen waits for Caret to open`() {
+        val notice = FakeAwayNotice()
+        val result = AtomicReference<Any?>()
+        val signing = awayOperation(gate, Any(), notice, result)
+        waitFor(message = "not waiting") { signing.state == Thread.State.TIMED_WAITING }
+        assertEquals(null, result.get())
+        SecurityKeyScreen(gate, SoftwareAuthenticator()).use {
+            signing.join(5_000)
+            assertEquals("signed", result.get())
+            assertEquals(listOf("begin", "end"), notice.events.toList())
+        }
+    }
+
+    @Test
+    fun `an operation nobody comes for times out`() {
+        val notice = FakeAwayNotice()
+        val result = AtomicReference<Any?>()
+        awayOperation(SecurityKeyGate(100), Any(), notice, result).join(5_000)
+        assertEquals(SecurityKeyRefusal.TIMED_OUT, (result.get() as SecurityKeyRefused).reason)
+        assertEquals(listOf("begin", "missed"), notice.events.toList())
+    }
+
+    @Test
+    fun `cancelling an operation that waits for the screen ends it`() {
+        val owner = Any()
+        val notice = FakeAwayNotice { gate.cancel(owner) }
+        val result = AtomicReference<Any?>()
+        awayOperation(gate, owner, notice, result).join(5_000)
+        assertEquals(SecurityKeyRefusal.CANCELLED, (result.get() as SecurityKeyRefused).reason)
+        assertEquals(listOf("begin", "end"), notice.events.toList())
     }
 }

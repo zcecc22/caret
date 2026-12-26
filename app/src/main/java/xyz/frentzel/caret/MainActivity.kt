@@ -30,17 +30,22 @@ import xyz.frentzel.caret.ssh.fido.YubiKeyDiscovery
 import xyz.frentzel.caret.ssh.refusalFor
 import xyz.frentzel.caret.ui.design.CaretTheme
 
+/** A notification was tapped. Not a data class: a second tap for the same Session is a new request. */
+internal class OpenSessions(val sessionId: Long?)
+
 class MainActivity : ComponentActivity() {
     companion object {
         /** Set on the notification's PendingIntent by buildNotification - see [handleIntent]. */
         const val EXTRA_OPEN_SESSIONS = "xyz.frentzel.caret.extra.OPEN_SESSIONS"
+        /** The Session a notification is about; without it, whichever was shown last. */
+        const val EXTRA_SESSION_ID = "xyz.frentzel.caret.extra.SESSION_ID"
         private const val TAG = "MainActivity"
     }
 
     private val notificationsAllowed = mutableStateOf(true)
 
     // Consumed by CaretApp, the only scope the navigation lives in.
-    private val openSessionsRequested = mutableStateOf(false)
+    private val openSessionsRequested = mutableStateOf<OpenSessions?>(null)
 
     // One request for all: two in a row, and Android drops the second without asking.
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -65,6 +70,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // Before the retries, so that the logins they make find a screen to ask on.
                 launch(start = CoroutineStart.UNDISPATCHED) { appContainer.signatureGate.serve(::approveSignature) }
+                appContainer.sessionAlerts.requestsSeen()
                 appContainer.sessionManager.retryWaiting()
             }
         }
@@ -90,7 +96,7 @@ class MainActivity : ComponentActivity() {
                 CaretApp(
                     container = appContainer,
                     openSessionsRequested = openSessionsRequested.value,
-                    onSessionsOpened = { openSessionsRequested.value = false },
+                    onSessionsOpened = { openSessionsRequested.value = null },
                     notificationsAllowed = notificationsAllowed.value,
                 )
             }
@@ -138,7 +144,7 @@ class MainActivity : ComponentActivity() {
     /** Cold start (via [onCreate]) and warm relaunch (via [onNewIntent]) both funnel through here. */
     private fun handleIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_SESSIONS, false) == true) {
-            openSessionsRequested.value = true
+            openSessionsRequested.value = OpenSessions(intent.getLongExtra(EXTRA_SESSION_ID, 0).takeIf { it > 0 })
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,7 @@ fun SessionsScreen(
     // still renders, falling back to the host portion of its own identity string.
     hosts: List<HostEntity> = emptyList(),
     initialSessionId: Long? = null,
+    timesOpened: Int = 0,
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     if (summaries.isEmpty()) {
@@ -91,15 +93,16 @@ fun SessionsScreen(
         requestedId = id
     }
 
-    // Keyed on [initialSessionId] instead of `Unit`: the terminal is not always torn down between
+    // Keyed on [timesOpened] instead of `Unit`: the terminal is not always torn down between
     // two requests, since `openTerminal` is idempotent when it is already on top, so a session
-    // opened while one is showing changes this parameter without recomposing the screen from
+    // opened while one is showing changes the parameters without recomposing the screen from
     // scratch. With `Unit` that request was silently dropped and the previous session stayed put.
     // Once per request: a rotation runs this again, and must not undo a switch made since.
-    var handledId by rememberSaveable { mutableStateOf(initialSessionId) }
-    LaunchedEffect(initialSessionId) {
-        if (handledId == initialSessionId) return@LaunchedEffect
-        handledId = initialSessionId
+    // A count, not the id: the user may have switched away from the session asked for again.
+    var handled by rememberSaveable { mutableIntStateOf(timesOpened) }
+    LaunchedEffect(timesOpened) {
+        if (handled == timesOpened) return@LaunchedEffect
+        handled = timesOpened
         selectSession(
             summaries.firstOrNull { it.id == initialSessionId }?.id ?: selectedId
         )

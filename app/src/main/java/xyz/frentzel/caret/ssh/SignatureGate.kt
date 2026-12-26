@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.frentzel.caret.core.crypto.ERROR_NEGATIVE_BUTTON
 import xyz.frentzel.caret.ssh.sign.JcaSigner
@@ -46,16 +47,29 @@ data class SignPrompt(
 /** A Key that asks before every Signature. */
 data class SignApproval(val gate: SignatureGate, val keyLabel: String)
 
+/** Tells the user that one request waits for them while Caret is off the screen. */
+interface AwayNotice {
+    /** False if it can't, or if this Session has one waiting already: the request is refused then. */
+    fun begin(): Boolean
+
+    /** Once after each [begin] that returned true. [missed]: nobody opened Caret in time. */
+    fun end(missed: Boolean)
+}
+
 internal class SignTarget(val owner: Any, val name: String, val log: SignatureLog = SignatureLog.None)
 
 /**
  * The blocking bridge, as in [KeyboardInteractiveGate], between sshj/agent IO threads that need a
- * signature and the foreground biometric prompt. [serve] runs only while MainActivity is started, so
- * with no screen [confirm] refuses at once rather than queueing a prompt nobody can see.
+ * signature and the foreground biometric prompt. [serve] runs only while MainActivity is started.
+ * With no screen, a request with an [AwayNotice] waits for one; any other is refused at once rather
+ * than queueing a prompt nobody can see.
  */
 class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
     private class Request(val owner: Any, val prompt: SignPrompt) {
         val result = CompletableDeferred<SignRefusal?>()
+
+        /** Completed once there is a screen to ask on. */
+        val arrived = CompletableDeferred<Unit>()
     }
 
     private val screens = AtomicInteger(0)
@@ -67,6 +81,7 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
     /** [prompter] approves, declines, or throws [SignatureRefused] with another reason. */
     suspend fun serve(prompter: suspend (SignPrompt) -> Boolean) {
         screens.incrementAndGet()
+        pending.forEach { it.arrived.complete(Unit) }
         try {
             for (request in inbox) {
                 if (request.result.isCompleted) continue
@@ -94,16 +109,22 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
             }
         } finally {
             screens.decrementAndGet()
-            pending.forEach { it.result.complete(SignRefusal.CANCELLED) }
+            // Not one that came as this screen went: it waits for the next.
+            pending.filter { it.arrived.isCompleted }.forEach { it.result.complete(SignRefusal.CANCELLED) }
         }
     }
 
-    /** Blocks the calling IO thread. Null means approved. */
-    fun confirm(owner: Any, prompt: SignPrompt): SignRefusal? {
+    /**
+     * Blocks the calling IO thread. Null means approved. With no screen, [away] says so to the user
+     * and the request waits for one, then gets the prompt's full time from there.
+     */
+    fun confirm(owner: Any, prompt: SignPrompt, away: AwayNotice? = null): SignRefusal? {
         val request = Request(owner, prompt)
-        if (screens.get() == 0) return SignRefusal.NO_SCREEN
+        if (screens.get() == 0 && away == null) return SignRefusal.NO_SCREEN
         pending.add(request)
         try {
+            if (screens.get() == 0) awaitScreen(request, away)?.let { return it }
+            request.arrived.complete(Unit)
             inbox.trySend(request)
             if (screens.get() == 0) request.result.complete(SignRefusal.NO_SCREEN)
             return runBlocking {
@@ -120,6 +141,25 @@ class SignatureGate(private val timeoutMs: Long = SIGN_CONFIRM_TIMEOUT_MS) {
             request.result.complete(SignRefusal.CANCELLED)
             pending.remove(request)
         }
+    }
+
+    /** Null once there is a screen, or the request was cancelled, which [confirm] then finds. */
+    private fun awaitScreen(request: Request, away: AwayNotice?): SignRefusal? {
+        if (away == null || !away.begin()) return SignRefusal.NO_SCREEN
+        var missed = false
+        try {
+            missed = screens.get() == 0 && runBlocking {
+                withTimeoutOrNull(timeoutMs) {
+                    select {
+                        request.arrived.onAwait { }
+                        request.result.onAwait { }
+                    }
+                }
+            } == null
+        } finally {
+            away.end(missed)
+        }
+        return if (missed) SignRefusal.TIMED_OUT else null
     }
 
     /** Releases every thread blocked in [confirm] for [owner], so closing a session strands none. */

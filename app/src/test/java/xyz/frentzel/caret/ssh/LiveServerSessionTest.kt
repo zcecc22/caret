@@ -56,8 +56,13 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
     private val trust = HostKeyAnswerer(gate)
     private val disconnects = CopyOnWriteArrayList<Boolean>()
     private val refusals = CopyOnWriteArrayList<Unit>()
+    private var away: xyz.frentzel.caret.testing.FakeAwayNotice? = null
+    private val announced = CopyOnWriteArrayList<SignPrompt>()
     private val connection by lazy {
-        SshConnection(scope, FakeContext(dir.root), backend, { disconnects += it }, { refusals += Unit })
+        SshConnection(
+            scope, FakeContext(dir.root), backend, { disconnects += it }, { refusals += Unit },
+            awayNotice = { prompt -> away?.also { announced += prompt } },
+        )
     }
 
     @After
@@ -287,6 +292,27 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         val identity = agent.identities.single().key
         val result = runCatching { agent.sign(null, identity, "ecdsa-sha2-nistp256", byteArrayOf(1, 2, 3)) }
         assertTrue("a declined signature must not be returned", result.isFailure)
+        screen.cancel()
+    }
+
+    @Test
+    fun `a signature asked for off the screen waits for Caret to open, and the Session stays up`() = runBlocking {
+        val notice = xyz.frentzel.caret.testing.FakeAwayNotice().also { away = it }
+        val signGate = SignatureGate()
+        val keyPair = newEcKeyPair()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", SignApproval(signGate, "phone key"))))
+        val agent = server.agentFor(server.awaitShell())
+        val identity = agent.identities.single().key
+        val data = byteArrayOf(1, 2, 3)
+        val signing = scope.async(Dispatchers.IO) { agent.sign(null, identity, "ecdsa-sha2-nistp256", data).value }
+        waitFor(message = "no notice") { notice.events.isNotEmpty() }
+        assertTrue("signed with nobody there", signing.isActive)
+        val asked = CopyOnWriteArrayList<SignPrompt>()
+        val screen = scope.launch { signGate.serve { asked += it; true } }
+        assertTrue(verifyEcdsa(keyPair.public, data, signing.await()))
+        assertEquals("told one thing and asked another", announced.toList(), asked.toList())
+        assertEquals(listOf("begin", "end"), notice.events.toList())
+        assertSessionWorks()
         screen.cancel()
     }
 

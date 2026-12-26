@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -53,6 +54,27 @@ class MainActivityTest {
             activity.recreate()
             compose.waitForIdle()
             terminal.assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `a notification opens the Session it is about, also after switching away from it`() {
+        openSession("127.0.0.1")
+        val second = openSession("127.0.0.2")
+        val third = openSession("127.0.0.3")
+        fun tap(id: Long) = Intent(app, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_SESSIONS, true).putExtra(MainActivity.EXTRA_SESSION_ID, id)
+        ActivityScenario.launch<MainActivity>(tap(second)).use { activity ->
+            compose.waitForIdle()
+            assertEquals(second, manager.shownSessionId)
+            compose.onNodeWithContentDescription("3 Sessions", substring = true).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("127.0.0.3").performClick()
+            compose.waitForIdle()
+            assertEquals(third, manager.shownSessionId)
+            activity.onActivity { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, tap(second)) }
+            compose.waitForIdle()
+            assertEquals(second, manager.shownSessionId)
         }
     }
 

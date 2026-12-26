@@ -143,6 +143,10 @@ class SessionManager(
     /** The session the user is looking at, if any. Set by the terminal screen while it is showing. */
     @Volatile
     var shownSessionId: Long? = null
+        set(value) {
+            field = value
+            if (value != null) sessionAlerts.bellSeen(value)
+        }
 
     private class Entry(
         val id: Long,
@@ -335,6 +339,8 @@ class SessionManager(
             // the user copied elsewhere, with nothing on screen to show for it.
             mayWriteClipboard = { shownSessionId == id },
             signatureLog = signatureLog,
+            awayNotice = { prompt -> entries[id]?.let { sessionAlerts.awayNotice(id, it.label, prompt) } },
+            ringAway = { entries[id]?.let { sessionAlerts.rang(id, it.label) } ?: false },
         )
 
     internal fun handleAgentForwardingRefused(id: Long) {

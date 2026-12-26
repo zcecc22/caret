@@ -1,5 +1,6 @@
 package xyz.frentzel.caret.ssh.fido
 
+import xyz.frentzel.caret.ssh.AwayNotice
 import xyz.frentzel.caret.ssh.sign.Der
 import xyz.frentzel.caret.ssh.sign.SshSigner
 import xyz.frentzel.caret.ssh.sign.sha256
@@ -57,6 +58,7 @@ class FidoSigner(
     private val label: String,
     private val owner: Any,
     private val key: SkKey,
+    private val away: AwayNotice? = null,
 ) : SshSigner {
     override val publicKey: SshPublicKey get() = key.publicKey
 
@@ -65,7 +67,7 @@ class FidoSigner(
     override fun sign(algorithm: String, data: ByteArray): ByteArray {
         require(algorithm == key.publicKey.type) { "${key.publicKey.type} cannot sign $algorithm" }
         val verifyRequired = key.flags and SK_FLAG_USER_VERIFICATION != 0
-        val result = gate.withAuthenticator(owner, label, pinFirst = verifyRequired) { authenticator, pin ->
+        val result = gate.withAuthenticator(owner, label, pinFirst = verifyRequired, away = away) { authenticator, pin ->
             sign(authenticator, sha256(data), pin)
         }
         val signature = if (algorithm == SK_ECDSA) Der.toSshEcdsa(result.signature) else result.signature

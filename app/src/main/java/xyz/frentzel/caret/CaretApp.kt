@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,7 +78,7 @@ import xyz.frentzel.caret.ui.design.readableInset
 @Composable
 internal fun CaretApp(
     container: AppContainer,
-    openSessionsRequested: Boolean,
+    openSessionsRequested: OpenSessions?,
     onSessionsOpened: () -> Unit,
     notificationsAllowed: Boolean,
 ) {
@@ -94,13 +95,15 @@ internal fun CaretApp(
     // Which session the terminal opens on. Recorded on every open: left on whatever was last tapped,
     // connecting to a second server showed the first, with the second running unseen behind it.
     var targetSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var timesOpened by rememberSaveable { mutableIntStateOf(0) }
     fun openTerminal(sessionId: Long) {
         targetSessionId = sessionId
+        timesOpened++
         push(Screen.Terminal)
     }
     LaunchedEffect(openSessionsRequested) {
-        if (openSessionsRequested) {
-            push(Screen.Terminal)
+        if (openSessionsRequested != null) {
+            openSessionsRequested.sessionId?.let(::openTerminal) ?: push(Screen.Terminal)
             onSessionsOpened()
         }
     }
@@ -183,6 +186,7 @@ internal fun CaretApp(
                 hosts = hosts.orEmpty(),
                 onNewSession = { navStack = emptyList() },
                 initialSessionId = targetSessionId,
+                timesOpened = timesOpened,
                 modifier = modifier,
             )
 
@@ -302,7 +306,7 @@ private fun NotificationsOffBanner(modifier: Modifier = Modifier) {
         ),
     ) {
         Text(
-            "Notifications are off, so running Sessions won't show a status. Tap to turn them on.",
+            "Notifications are off, so Caret can't show running Sessions, or tell you when one needs you. Tap to turn them on.",
             modifier = Modifier.padding(12.dp),
             style = MaterialTheme.typography.bodySmall,
         )

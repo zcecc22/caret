@@ -32,4 +32,14 @@ class SessionBellTest {
         bell.ring()
         assertEquals(true, vibrator.isVibrating)
     }
+
+    @Test
+    fun `a bell shown as a notification doesn't vibrate too`() {
+        val context = RuntimeEnvironment.getApplication()
+        var shown = 0
+        val bell = SessionBell(context) { shown++; true }
+        repeat(3) { bell.ring() }
+        assertEquals("a burst is one bell", 1, shown)
+        assertEquals(false, shadowOf(context.getSystemService(VibratorManager::class.java).defaultVibrator).isVibrating)
+    }
 }

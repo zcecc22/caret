@@ -62,10 +62,10 @@ internal class AgentKey(
      * The signer for one request. A security key gets its own, held by [owner], so ending forwarding
      * cancels a waiting touch, and whose prompt shows [request]: what the touch agrees to.
      */
-    fun signerFor(owner: Any, request: String): SshSigner {
+    fun signerFor(owner: Any, request: String, away: AwayNotice? = null): SshSigner {
         val access = securityKey ?: return signer
         val key = skKey ?: return signer
-        return FidoSigner(access.gate, request, owner, key)
+        return FidoSigner(access.gate, request, owner, key, away)
     }
 }
 

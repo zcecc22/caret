@@ -2,6 +2,7 @@ package xyz.frentzel.caret.ssh.fido
 
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
+import xyz.frentzel.caret.ssh.AwayNotice
 
 private const val SECURITY_KEY_TIMEOUT_MS = 60_000L
 
@@ -58,8 +60,8 @@ fun interface AuthenticatorSource {
  * The blocking bridge between threads that need a security key (sshj's auth thread signing, a
  * resident-key import) and the screen, as [xyz.frentzel.caret.ssh.SignatureGate] is for the
  * fingerprint prompt. MainActivity [serve]s it while started, supplying the USB/NFC discovery and
- * rendering [prompt]. With no screen, [withAuthenticator] refuses at once: a key can't be tapped on
- * a phone nobody is looking at.
+ * rendering [prompt]. With no screen, [withAuthenticator] waits for one if it has an [AwayNotice],
+ * and refuses at once otherwise: a key can't be tapped on a phone nobody is looking at.
  *
  * One operation at a time; a second waits for the first.
  */
@@ -106,6 +108,27 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         }
     }
 
+    /** Returns once there is a screen, or [operation] was cancelled, which [awaitTurn] then finds. */
+    private fun awaitScreen(operation: Operation, away: AwayNotice?) {
+        waiting += operation // before the notice, so a cancel meanwhile reaches it
+        try {
+            if (away == null || !away.begin()) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
+            var missed = false
+            try {
+                missed = turnLock.withLock {
+                    var left = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+                    while (source == null && !operation.cancelled.isCompleted && left > 0) left = turnChanged.awaitNanos(left)
+                    source == null && !operation.cancelled.isCompleted
+                }
+            } finally {
+                away.end(missed)
+            }
+            if (missed) throw SecurityKeyRefused(SecurityKeyRefusal.TIMED_OUT)
+        } finally {
+            waiting -= operation
+        }
+    }
+
     private fun endTurn() = turnLock.withLock {
         current = null
         turnChanged.signalAll()
@@ -113,7 +136,10 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
 
     /** Runs while a screen can show [prompt] and look for keys through [source]. */
     suspend fun serve(source: AuthenticatorSource) {
-        this.source = source
+        turnLock.withLock {
+            this.source = source
+            turnChanged.signalAll()
+        }
         try {
             awaitCancellation()
         } finally {
@@ -129,12 +155,18 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
      *
      * [pinFirst] asks for the PIN before looking for the key, and passes it to [block]: over NFC,
      * asking once connected means typing it while holding the key to the phone. It is wiped here
-     * afterwards.
+     * afterwards. [away] tells the user when there is no screen, and the operation waits for one.
      */
-    fun <T> withAuthenticator(owner: Any, label: String, pinFirst: Boolean = false, block: (Authenticator, CharArray?) -> T): T {
-        if (source == null) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
+    fun <T> withAuthenticator(
+        owner: Any,
+        label: String,
+        pinFirst: Boolean = false,
+        away: AwayNotice? = null,
+        block: (Authenticator, CharArray?) -> T,
+    ): T {
         val operation = Operation(owner)
         try {
+            if (source == null) awaitScreen(operation, away)
             if (!awaitTurn(operation)) throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()

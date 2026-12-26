@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +16,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.rules.ExternalResource
 import xyz.frentzel.caret.core.prefs.FakeSharedPreferences
 import xyz.frentzel.caret.service.SessionAlerts
+import xyz.frentzel.caret.ssh.AwayNotice
+import xyz.frentzel.caret.ssh.SignPrompt
 
 /**
  * Just enough of [Context] for the session code: a working prefs store, a [filesDir] for
@@ -39,8 +42,27 @@ internal class NoopSessionAlerts(
     override fun dropped(sessionId: Long, label: String) = Unit
     override fun reconnected(sessionId: Long, label: String) = Unit
     override fun forget(sessionId: Long) = Unit
+    override fun awayNotice(sessionId: Long, label: String, prompt: SignPrompt): AwayNotice = FakeAwayNotice(accepts = false)
+    override fun rang(sessionId: Long, label: String) = false
+    override fun bellSeen(sessionId: Long) = Unit
+    override fun requestsSeen() = Unit
     override fun notice(sessionId: Long, label: String, message: String) {
         notices += message
+    }
+}
+
+/** An [AwayNotice] that keeps what happened to it. */
+internal class FakeAwayNotice(private val accepts: Boolean = true, private val onBegin: () -> Unit = {}) : AwayNotice {
+    val events = CopyOnWriteArrayList<String>()
+
+    override fun begin(): Boolean {
+        events += "begin"
+        onBegin()
+        return accepts
+    }
+
+    override fun end(missed: Boolean) {
+        events += if (missed) "missed" else "end"
     }
 }
 

@@ -144,6 +144,11 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   It is the server's word: through `shownText`, always marked as reported, never used to decide.
 - Confirm Signatures is one switch per Key, on for new Keys: every Signature asks. No approval
   periods or timers (the user's call, 2026-12-25).
+- Off the screen, only a forwarded agent's request waits (`AwayNotice`: 60 seconds for Caret to open, then
+  the prompt's own 60); Caret's own logins are refused and retried when it opens. `SessionAlerts` posts
+  it: one waiting per Session, a sound at most every 5 minutes until Caret opens, no action to approve
+  from the notification, and never the command (it can hold a secret). A background Bell is a
+  notification under the same limit, and on screen a vibration. Each has its own channel, no setting.
 - A Secure Hardware Key may need a fingerprint for every Signature, enforced by the chip (off by
   default, fixed when generated; a fingerprint added to the phone ends the Key). It always asks:
   `gatedSigner` begins the signature, `SignPrompt.unlocks` carries it into the prompt, and only that
@@ -297,6 +302,8 @@ in OSV weekly (`tools/check-advisories.py`).
 
 ## Open checks
 There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISSUES.md`). Still to confirm:
+- On the phone: a request and a Bell with Caret in the background and the phone locked (the notification,
+  its sound, and the fingerprint prompt right after the tap), also with a chip-enforced Key.
 - On the phone: the chip-enforced fingerprint and Share Proof with a new test Key, a Session that
   dropped in the background asking at once when Caret opens, and a real YubiKey over USB and NFC.
 - A login with a Verification Code against OpenSSH with PAM.

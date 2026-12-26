@@ -21,6 +21,8 @@ import android.hardware.biometrics.BiometricPrompt
 import xyz.frentzel.caret.core.crypto.ERROR_NEGATIVE_BUTTON
 import xyz.frentzel.caret.ssh.sign.SshSigner
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.testing.FakeAwayNotice
+import xyz.frentzel.caret.testing.waitFor
 
 class SignatureGateTest {
     private val prompt = SignPrompt("t", "s")
@@ -230,5 +232,64 @@ class SignatureGateTest {
         var unlocks: Any? = "not asked"
         gatedSigner(FakeSigner()) { unlocks = it; null }.sign("ssh-ed25519", byteArrayOf(1))
         assertNull(unlocks)
+    }
+
+    @Test
+    fun `a request made off the screen waits for Caret to open, then asks`() = runBlocking {
+        val gate = SignatureGate()
+        val notice = FakeAwayNotice()
+        val asked = java.util.concurrent.CopyOnWriteArrayList<SignPrompt>()
+        val waiting = runBlockingAsync { gate.confirm(Any(), prompt, notice) }
+        waitFor(message = "no notice") { notice.events.isNotEmpty() }
+        assertEquals("signed before anyone was asked", true, waiting.isActive)
+        val serving = launch(Dispatchers.Default) { gate.serve { asked += it; true } }
+        assertNull(withTimeout(5_000) { waiting.await() })
+        assertEquals(listOf(prompt), asked.toList())
+        assertEquals(listOf("begin", "end"), notice.events.toList())
+        serving.cancelAndJoin()
+    }
+
+    @Test
+    fun `opening Caret approves nothing by itself`() = runBlocking {
+        val gate = SignatureGate()
+        val notice = FakeAwayNotice()
+        val waiting = runBlockingAsync { gate.confirm(Any(), prompt, notice) }
+        waitFor(message = "no notice") { notice.events.isNotEmpty() }
+        val serving = launch(Dispatchers.Default) { gate.serve { false } }
+        assertEquals(SignRefusal.DECLINED, withTimeout(5_000) { waiting.await() })
+        serving.cancelAndJoin()
+    }
+
+    @Test
+    fun `a request nobody comes for is refused, and never asked later`() = runBlocking {
+        val gate = SignatureGate(timeoutMs = 100)
+        val notice = FakeAwayNotice()
+        assertEquals(SignRefusal.TIMED_OUT, runBlockingAsync { gate.confirm(Any(), prompt, notice) }.await())
+        assertEquals(listOf("begin", "missed"), notice.events.toList())
+        val asked = java.util.concurrent.CopyOnWriteArrayList<SignPrompt>()
+        val serving = launch(Dispatchers.Default) { gate.serve { asked += it; true } }
+        while (gate.confirm(Any(), SignPrompt("later", "")) == SignRefusal.NO_SCREEN) delay(5)
+        assertEquals(listOf("later"), asked.map { it.title })
+        serving.cancelAndJoin()
+    }
+
+    @Test
+    fun `closing the Session ends a request that waits for the screen`() = runBlocking {
+        val gate = SignatureGate()
+        val owner = Any()
+        // Cancelled as early as it can be: while the user is only just being told.
+        val notice = FakeAwayNotice { gate.cancel(owner) }
+        assertEquals(SignRefusal.CANCELLED, withTimeout(5_000) { runBlockingAsync { gate.confirm(owner, prompt, notice) }.await() })
+        assertEquals(listOf("begin", "end"), notice.events.toList())
+        assertEquals(0, gate.waiting)
+    }
+
+    @Test
+    fun `a request that can't be announced is refused at once`() {
+        val notice = FakeAwayNotice(accepts = false)
+        val gate = SignatureGate()
+        assertEquals(SignRefusal.NO_SCREEN, gate.confirm(Any(), prompt, notice))
+        assertEquals(listOf("begin"), notice.events.toList())
+        assertEquals(0, gate.waiting)
     }
 }

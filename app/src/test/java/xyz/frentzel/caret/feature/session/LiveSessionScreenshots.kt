@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.ssh.AgentKey
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.ConnectionSpec
 import xyz.frentzel.caret.ssh.HostVerificationGate
@@ -118,7 +119,7 @@ class LiveSessionScreenshots {
         TerminalScheme.applyAsDefault()
         server.passwords["alice"] = "hunter2"
         val login = AuthMethod.Password("hunter2")
-        val prod = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", login, hostId = 1))
+        val prod = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", login, hostId = 1), listOf(xyz.frentzel.caret.testing.newEcKeyPair().let { AgentKey(it.private, it.public, "laptop") }))
         val pi = manager.openSession(ConnectionSpec("127.0.0.1", server.port, "alice", login, hostId = 2))
         // The screen starts only the tab it shows, at its measured size; the background one is
         // started here, as switching to it would. Pi's shell is the server's first, Production's second.

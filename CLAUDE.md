@@ -149,7 +149,12 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - A Git Signature's commit or tag (`ssh/GitContent.kt`) is read from the buffer file `ssh-keygen` names in
   the same `ps` list, and shown only if its hash is the one in the request. Its path goes into a shell
   command: `GIT_FILE` allows only characters that mean nothing there.
-- Installing Public Keys (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`) replaces
+- Stop Agent Forwarding (`SessionManager.stopForwarding`) keeps the Session, for good until a new one: it takes the Keys
+  away but closes no channel (`SessionAgent.stop`). A refused channel gets Caret's own message (`refuseChannel`):
+  sshj's lacks the language field, and OpenSSH ends the connection over it (`OpenSshStopForwardingTest`).
+- A Session's Signature History is `SignatureRecord.session`, in memory only: Session ids start over with the app.
+- Public Keys on servers (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`): `KeyEdit` adds or removes Keys, every other
+  byte kept (Files are "raw", a character per byte), or replaces
   `authorized_keys` with a saved Key or the File at an https URL, fetched by the phone and reviewed there
   (the user's call, 2026-12-26). The first connection stays open until a second login ran a command, or it puts the
   old File back. OpenWrt's Dropbear reads root's Keys from `/etc/dropbear`; Debian's has that folder too but

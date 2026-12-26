@@ -22,6 +22,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | A Security Key's PIN goes to the Security Key and is never stored. | `LiveServerSecurityKeyTest`, `SecurityKeyGateTest` |
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |
+| Stop Agent Forwarding takes the Keys back at once: a waiting request is refused, later ones get no Key, a reconnect doesn't forward again, and the Session stays open. | `LiveServerSessionTest`, `OpenSshStopForwardingTest` (the real `sshd`), `SessionManagerTest` |
+| Adding or removing one Key leaves every other byte of a server's File as it was. | `KeyChangesTest`, `LiveServerKeyInstallTest` |
 | Installing Public Keys shows every Key first, and refuses a File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
 | Before a server's Keys are replaced, Caret shows which go, come or change, with lines it can't read; if the File changed since, it stays. | `KeyChangesTest`, `LiveServerKeyInstallTest` (also the real `sshd`), `InstallKeysScreenTest` |
 | Installed Keys stay only if a second login works and gets a Shell; if it doesn't, the old File is put back over the first connection. Half a File is never installed. | `LiveServerKeyInstallTest` (also the real `sshd`) |
@@ -72,6 +74,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
   Agent Forwarding on, its administrator can ask your Keys to sign while you are connected. A Key that
   confirms its Signatures shows what each is for. One that doesn't signs without asking, and you only
   see it in the Signature History, which holds the last 500 requests and can be pushed out by more.
+- **What was signed before you stopped.** Stop Agent Forwarding ends further Signatures. A login already
+  approved stays open, and so does anything the server did with it.
 - **A server that lies about the command.** Caret asks the server which command is behind a request, by
   listing your processes there. A hacked server can answer anything. Trust the first line of the
   prompt, the proven destination, more than the command.
@@ -81,7 +85,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 - **A web server that hands out wrong Public Keys.** Whoever controls the address you install Keys from
   decides who gets in. Compare the Fingerprints before you replace anything.
 - **A server that lies about its Keys.** A check shows what the server says is in one File. A hacked server can
-  hide a Key, and one that also reads Keys from elsewhere lets those in too.
+  hide a Key, and one that also reads Keys from elsewhere lets those in too. Removing a Key doesn't end
+  connections it already opened.
 - **A login check that proves too little.** After installing Keys, Caret knows that its own login still
   works, not that every Key does. A server that also reads Keys from another file still accepts those.
   If the phone loses both connections between the change and the check, the new Keys stay, and the old

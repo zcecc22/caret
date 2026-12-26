@@ -55,6 +55,16 @@ class SignatureHistoryTest {
     }
 
     @Test
+    fun `a Session's Signatures are told apart while Caret runs, and not after`() {
+        val history = history()
+        history.forSession(1).record(laptop, "Git data", "nas", true)
+        history.forSession(2).record(laptop, "Git data", "nas", true)
+        history.record(laptop, "Git data", "nas", true)
+        assertEquals(listOf(null, 2L, 1L), history.load().map { it.session })
+        assertEquals(listOf(null, null, null), history().load().map { it.session })
+    }
+
+    @Test
     fun `a deleted Key's entries go, the others stay`() = runTest(UnconfinedTestDispatcher()) {
         val history = history()
         history.record(laptop, "a", null, true)

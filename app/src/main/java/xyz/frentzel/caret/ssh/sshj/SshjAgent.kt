@@ -4,6 +4,7 @@ import android.util.Log
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import net.schmizz.sshj.common.Message
 import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.connection.Connection
 import net.schmizz.sshj.connection.channel.OpenFailException
@@ -69,7 +70,7 @@ internal class AgentChannelOpener(
             val opened = AgentChannel(connection, recipient, window, maxPacket) { live.remove(it) }
             channel = opened
             if (live.size >= MAX_AGENT_CHANNELS) {
-                opened.reject(OpenFailException.Reason.RESOURCE_SHORTAGE, "")
+                connection.refuseChannel(recipient, OpenFailException.Reason.RESOURCE_SHORTAGE)
             } else {
                 live.add(opened)
                 // Hand off before confirming, and keep it that way: `confirm()` is what attaches the
@@ -83,9 +84,22 @@ internal class AgentChannelOpener(
             channel?.let(live::remove)
             if (recipient != NO_RECIPIENT) {
                 runCatching {
-                    connection.sendOpenFailure(recipient, OpenFailException.Reason.CONNECT_FAILED, "")
+                    connection.refuseChannel(recipient, OpenFailException.Reason.CONNECT_FAILED)
                 }
             }
         }
     }
+}
+
+/**
+ * sshj's own message lacks the language field (RFC 4254, 5.1), and a server may end the whole
+ * connection over that: OpenSSH does.
+ */
+private fun Connection.refuseChannel(recipient: Int, reason: OpenFailException.Reason) {
+    val packet = SSHPacket(Message.CHANNEL_OPEN_FAILURE)
+    packet.putUInt32(recipient.toLong() and 0xFFFFFFFFL)
+    packet.putUInt32(reason.code.toLong())
+    packet.putString("")
+    packet.putString("")
+    transport.write(packet)
 }

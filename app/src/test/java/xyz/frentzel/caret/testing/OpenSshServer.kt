@@ -30,6 +30,7 @@ class OpenSshServer(
     private val extraConfig: String = "",
     private val runCommands: Boolean = false,
     private val forceCommand: Boolean = true,
+    private val allowAgent: Boolean = false,
 ) : ExternalResource() {
     lateinit var dir: File
         private set
@@ -80,7 +81,7 @@ class OpenSshServer(
             |PubkeyAuthentication yes
             |${if (forceCommand) "ForceCommand ${script.path}" else ""}
             |AllowTcpForwarding yes
-            |AllowAgentForwarding no
+            |AllowAgentForwarding ${if (allowAgent) "yes" else "no"}
             |X11Forwarding no
             |PrintMotd no
             |LogLevel ERROR

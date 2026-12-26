@@ -64,6 +64,7 @@ import xyz.frentzel.caret.feature.host.duplicateHost
 import xyz.frentzel.caret.feature.keys.InstallKeysScreen
 import xyz.frentzel.caret.feature.keys.KeyInstalls
 import xyz.frentzel.caret.feature.keys.KeysScreen
+import xyz.frentzel.caret.feature.keys.SessionSignaturesScreen
 import xyz.frentzel.caret.feature.keys.SignatureHistoryScreen
 import xyz.frentzel.caret.feature.keys.checkOn
 import xyz.frentzel.caret.feature.keys.installOn
@@ -203,6 +204,7 @@ internal fun CaretApp(
                 initialSessionId = targetSessionId,
                 timesOpened = timesOpened,
                 onShown = { targetSessionId = it },
+                onSignatures = { id, name -> push(Screen.SessionSignatures(id, name)) },
                 modifier = modifier,
             )
 
@@ -234,11 +236,19 @@ internal fun CaretApp(
                         checkOn(host, asking, container.hostDao, container.credentialVault, container.keyInstaller)
                     }
                 },
-                onInstall = { targets, keys, signInWith ->
+                onInstall = { targets, edit, signInWith ->
                     installs.install(targets) { host, seen, asking ->
-                        installOn(host, seen, keys, signInWith, asking, container.hostDao, container.credentialDao, container.credentialVault, container.keyInstaller)
+                        installOn(host, seen, edit, signInWith, asking, container.hostDao, container.credentialDao, container.credentialVault, container.keyInstaller)
                     }
                 },
+                onBack = ::pop,
+                modifier = modifier,
+            )
+            is Screen.SessionSignatures -> SessionSignaturesScreen(
+                history = container.signatureHistory,
+                sessionId = current.sessionId,
+                sessionName = current.name,
+                credentialDao = container.credentialDao,
                 onBack = ::pop,
                 modifier = modifier,
             )

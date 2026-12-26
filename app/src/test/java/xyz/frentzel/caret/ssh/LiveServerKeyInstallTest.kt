@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +53,9 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     private fun spec(auth: AuthMethod) = ConnectionSpec("127.0.0.1", server.port, "root", auth, hostId = null)
 
     private fun fileOf(vararg keys: GeneratedKey) = AuthorizedKeys.parse(keys.joinToString("\n") { it.publicKeyLine })
+
+    private fun KeyInstaller.install(spec: ConnectionSpec, keys: AuthorizedKeys, newLogin: AuthMethod? = null, seen: KeyCheckResult.Found? = null) =
+        install(spec, keys.text.toRaw(), newLogin, seen)
 
     private fun authorizeOld() {
         keysFile.parentFile!!.mkdirs()
@@ -152,6 +156,42 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `one Key is added and removed again, and every other byte stays`() {
+        val before = "# r\u00e9mi\r\nssh-dss AAAA x\r\n".toByteArray(Charsets.ISO_8859_1) + "${old.publicKeyLine} \u00c5\n".toByteArray()
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeBytes(before)
+        fun change(action: KeyAction, auth: AuthMethod) = check(auth).let { seen ->
+            installer.install(spec(auth), KeyEdit(action, fileOf(new)).applyTo(seen.raw!!), seen = seen)
+        }
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = true), change(KeyAction.ADD, login(old)))
+        assertArrayEquals(before + "${new.publicKeyLine}\n".toByteArray(), keysFile.readBytes())
+        check(login(new)).close()
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = true), change(KeyAction.REMOVE, login(old)))
+        assertArrayEquals(before, keysFile.readBytes())
+    }
+
+    @Test
+    fun `the last Key can go too, and one be added again`() {
+        authorizeOld()
+        server.passwords["root"] = "pw"
+        val password = AuthMethod.Password("pw")
+        fun change(action: KeyAction) = check(password).let { installer.install(spec(password), KeyEdit(action, fileOf(old)).applyTo(it.raw!!), seen = it) }
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = false), change(KeyAction.REMOVE))
+        assertEquals("", keysFile.readText())
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = false), change(KeyAction.ADD))
+        assertEquals(old.publicKeyLine + "\n", keysFile.readText())
+    }
+
+    @Test
+    fun `the Key Caret signs in with can't be removed by accident`() {
+        authorizeOld()
+        val seen = check()
+        val failed = installer.install(spec(login(old)), KeyEdit(KeyAction.REMOVE, fileOf(old)).applyTo(seen.raw!!), seen = seen) as KeyInstallResult.Failed
+        assertTrue(failed.message, failed.message.startsWith("The old Keys are back."))
+        assertEquals(old.publicKeyLine + "\n", keysFile.readText())
+    }
+
+    @Test
     fun `a File that changed after the check stays`() {
         authorizeOld()
         val seen = check()
@@ -229,7 +269,7 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     fun `text from a startup file isn't taken for the server's Keys`() {
         authorizeOld()
         server.startupPrints = "Welcome! "
-        check().use { assertEquals(old.publicKeyLine + "\n", it.text) }
+        check().use { assertEquals(old.publicKeyLine + "\n", it.raw) }
     }
 
     @Test

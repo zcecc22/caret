@@ -493,7 +493,14 @@ class LiveSessionScrollTest {
     @Test
     fun `a flick stops when the program lets go of the mouse`() {
         val shell = session("\u001b[?1000h\u001b[?1006h")
-        val emulator = manager.summaries.value.first().connection.emulator
+        val connection = manager.summaries.value.first().connection
+        val emulator = connection.emulator
+        // Writes arrive in order, so whatever was sent before the mark is there once it is.
+        fun arrived(mark: String): String {
+            compose.runOnUiThread { mark.toByteArray().let { connection.write(it, 0, it.size) } }
+            waitFor(message = "$mark never arrived") { mark in shell.receivedText() }
+            return shell.receivedText()
+        }
         compose.mainClock.autoAdvance = false
         screen().performTouchInput {
             down(Offset(centerX, height * 0.2f))
@@ -503,10 +510,10 @@ class LiveSessionScrollTest {
         compose.mainClock.advanceTimeBy(100)
         val off = "\u001b[?1006l\u001b[?1000l".toByteArray()
         compose.runOnUiThread { emulator.append(off, off.size) }
-        val before = shell.count("\u001b[<64;")
+        val before = arrived("<off>")
         compose.mainClock.advanceTimeBy(2_000)
-        Thread.sleep(300)
-        assertTrue("the flick never started", before > 0)
-        assertEquals("sent to a program that didn't ask", 0, shell.count("\u001b[M") + shell.count("\u001b[<64;") - before)
+        val after = arrived("<end>")
+        assertTrue("the flick never started", "\u001b[<64;" in before)
+        assertEquals("sent to a program that didn't ask", "<end>", after.substringAfter("<off>"))
     }
 }

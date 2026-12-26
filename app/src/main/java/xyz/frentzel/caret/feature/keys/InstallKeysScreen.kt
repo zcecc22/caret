@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +44,13 @@ import xyz.frentzel.caret.feature.home.alphabetical
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.AuthorizedKey
 import xyz.frentzel.caret.ssh.AuthorizedKeys
+import xyz.frentzel.caret.ssh.KeyAction
 import xyz.frentzel.caret.ssh.KeyChanges
 import xyz.frentzel.caret.ssh.KeyCheckResult
+import xyz.frentzel.caret.ssh.KeyEdit
 import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.shownText
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.GroupedSection
@@ -57,8 +61,8 @@ import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.destructiveButtonColors
 
 /**
- * Compares the Keys that may sign in to the picked servers with one saved Key, or with those at a URL,
- * and replaces them. Only a server that was read can be changed: the user sees what goes first.
+ * Adds one Key, or those at a URL, to the picked servers, removes them, or makes them the only ones.
+ * One Key is a saved one, or one found on a server: a lost phone's is saved nowhere else. Only a server that was read can be changed: the user sees what goes first.
  */
 @Composable
 internal fun InstallKeysScreen(
@@ -67,7 +71,7 @@ internal fun InstallKeysScreen(
     hosts: List<HostEntity>,
     credentialDao: CredentialDao,
     onCheck: (targets: List<HostEntity>) -> Unit,
-    onInstall: (targets: List<HostEntity>, keys: AuthorizedKeys, signInWith: CredentialEntity?) -> Unit,
+    onInstall: (targets: List<HostEntity>, edit: KeyEdit, signInWith: CredentialEntity?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,19 +82,29 @@ internal fun InstallKeysScreen(
 
     var fromUrl by rememberSaveable { mutableStateOf(keyId == null) }
     var pickedKey by rememberSaveable { mutableStateOf(keyId) }
+    // The line of a Key found on a server, picked instead of a saved one.
+    var pickedFound by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickedAction by rememberSaveable { mutableStateOf<KeyAction?>(null) }
     var address by rememberSaveable { mutableStateOf(KeysUrlPreferences.get(context)) }
     var picked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var signIn by rememberSaveable { mutableStateOf(false) }
     // Not saved: it must not come back by itself after Android restarted Caret.
     var confirming by remember { mutableStateOf(false) }
 
-    val key = saved.firstOrNull { it.id == pickedKey }
-    val savedKeys = remember(key?.publicKeyText) { key?.publicKeyText?.let { runCatching { AuthorizedKeys.parse(it) }.getOrNull() } }
-    val keys = if (fromUrl) installs.fetched?.takeIf { it.first == address }?.second else savedKeys
+    // One Key never costs the others their access unless asked; the File at a URL is usually the whole list.
+    val action = pickedAction ?: if (fromUrl) KeyAction.REPLACE else KeyAction.ADD
+    val key = saved.firstOrNull { it.id == pickedKey && pickedFound == null }
+    val oneLine = pickedFound ?: key?.publicKeyText
+    val oneKey = remember(oneLine) { oneLine?.let { runCatching { AuthorizedKeys.parse(it) }.getOrNull() } }
+    val keys = if (fromUrl) installs.fetched?.takeIf { it.first == address }?.second else oneKey
+    val edit = remember(action, keys) { keys?.let { KeyEdit(action, it) } }
+    val savedBlobs = remember(credentials) { saved.mapNotNull { SshPublicKey.fromLine(it.publicKeyText.orEmpty()) }.toSet() }
+    val foundKeys = installs.progress.values.flatMap { it.found()?.keys?.keys.orEmpty() }
+        .distinctBy { it.key }.filter { it.key !in savedBlobs }.take(MAX_LISTED)
     val targets = hosts.alphabetical().filter { it.id in picked }
-    val canSignIn = !fromUrl && key?.hasSealedSecret() == true && targets.any { it.credentialId != key.id }
+    val canSignIn = !fromUrl && action != KeyAction.REMOVE && key?.hasSealedSecret() == true && targets.any { it.credentialId != key.id }
     val signInWith = key.takeIf { canSignIn && signIn }
-    val changes = if (keys == null) emptyMap() else targets.mapNotNull { host -> installs.progress[host.id].found()?.let { host to KeyChanges.between(it.keys, keys) } }.toMap()
+    val changes = if (edit == null) emptyMap() else targets.mapNotNull { host -> installs.progress[host.id].found()?.let { host to edit.changesTo(it.raw.orEmpty()) } }.toMap()
     // One that is up to date has nothing to replace, unless its login is to change.
     val replaceable = changes.filter { (host, change) -> !change.none || signInWith != null && host.credentialId != signInWith.id }
 
@@ -105,10 +119,14 @@ internal fun InstallKeysScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf("Saved Key" to false, "From a URL" to true).forEachIndexed { index, (label, url) ->
+                listOf("One Key" to false, "From a URL" to true).forEachIndexed { index, (label, url) ->
                     SegmentedButton(
                         selected = fromUrl == url,
-                        onClick = { fromUrl = url },
+                        onClick = {
+                            // Replacing everything, meant for a URL's list, must not carry over to one Key.
+                            if (fromUrl != url) pickedAction = null
+                            fromUrl = url
+                        },
                         enabled = !installs.running,
                         shape = SegmentedButtonDefaults.itemShape(index, 2),
                     ) { Text(label) }
@@ -140,7 +158,7 @@ internal fun InstallKeysScreen(
                     title = "Key",
                     value = {
                         Text(
-                            key?.let(::credentialLabel) ?: if (saved.isEmpty()) "No Keys yet" else "Pick a Key",
+                            key?.let(::credentialLabel) ?: keys?.keys?.singleOrNull()?.takeIf { pickedFound != null }?.name() ?: if (saved.isEmpty()) "No Keys yet" else "Pick a Key",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -151,7 +169,43 @@ internal fun InstallKeysScreen(
                         DropdownMenuItem(
                             text = { Text(credentialLabel(choice)) },
                             enabled = !installs.running,
-                            onClick = { pickedKey = choice.id; dismiss() },
+                            onClick = { pickedKey = choice.id; pickedFound = null; dismiss() },
+                        )
+                    }
+                    foundKeys.forEach { found ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("On a server: ${found.name()}")
+                                    MachineText(found.key.sha256Fingerprint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            enabled = !installs.running,
+                            onClick = { pickedFound = found.key.line(found.comment); dismiss() },
+                        )
+                    }
+                }
+                if (action == KeyAction.REMOVE && foundKeys.isEmpty()) Text(
+                    "To remove a Key that isn't saved here, such as a lost phone's, check the servers first. The Keys found there can then be picked too.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                KeyAction.entries.forEachIndexed { index, choice ->
+                    SegmentedButton(
+                        selected = action == choice,
+                        onClick = { pickedAction = choice },
+                        enabled = !installs.running,
+                        shape = SegmentedButtonDefaults.itemShape(index, KeyAction.entries.size),
+                    ) {
+                        Text(
+                            when (choice) {
+                                KeyAction.ADD -> "Add"
+                                KeyAction.REMOVE -> "Remove"
+                                KeyAction.REPLACE -> "Replace All"
+                            },
                         )
                     }
                 }
@@ -162,7 +216,7 @@ internal fun InstallKeysScreen(
             GroupedSection(
                 label = "Servers",
                 footer = "A check only reads the server user's authorized_keys File; on OpenWrt, root's in /etc/dropbear. " +
-                    "After replacing it, Caret signs in again, and puts the old File back if that fails.",
+                    "After changing it, Caret signs in again, and puts the old File back if that fails.",
             ) {
                 if (hosts.isEmpty()) GroupedRow("No servers yet")
                 if (hosts.size > 1) {
@@ -181,7 +235,7 @@ internal fun InstallKeysScreen(
                         picked = host.id in picked,
                         progress = installs.progress[host.id],
                         checking = installs.checking,
-                        keys = keys,
+                        edit = edit,
                         enabled = !installs.running,
                         onPick = { picked = if (it) picked + host.id else picked - host.id },
                     )
@@ -200,25 +254,25 @@ internal fun InstallKeysScreen(
 
             OutlinedButton(
                 onClick = { onCheck(targets) },
-                enabled = keys != null && targets.isNotEmpty() && !installs.running,
+                enabled = targets.isNotEmpty() && !installs.running,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (installs.checking) "Checking…" else "Check Servers") }
             Button(
                 onClick = { confirming = true },
                 enabled = replaceable.isNotEmpty() && !installs.running,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (installs.running && !installs.checking) "Installing…" else "Replace Keys") }
+            ) { Text(if (installs.running && !installs.checking) "Changing…" else action.button(many = fromUrl)) }
         }
     }
 
-    if (confirming && keys != null && replaceable.isNotEmpty()) {
+    if (confirming && edit != null && replaceable.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Replace the Keys on ${counted(replaceable.size, "server")}?") },
+            title = { Text("${action.button(many = fromUrl)} on ${counted(replaceable.size, "server")}?") },
             text = {
                 Text(
                     listOfNotNull(
-                        replaceable.entries.joinToString("\n") { (host, change) -> "${host.label ?: host.hostname}: ${change.summary()}" },
+                        replaceable.entries.joinToString("\n") { (host, change) -> "${host.label ?: host.hostname}: ${change.summary(action)}" },
                         "Removed Keys can't sign in through authorized_keys any more, for everyone who uses the same account."
                             .takeIf { replaceable.values.any { it.removals > 0 } },
                         "Not read, so not changed: ${targets.filter { it !in changes }.joinToString { it.label ?: it.hostname }}."
@@ -227,10 +281,11 @@ internal fun InstallKeysScreen(
                 )
             },
             confirmButton = {
-                TextButton(colors = destructiveButtonColors(), onClick = {
+                val colors = if (action == KeyAction.ADD) ButtonDefaults.textButtonColors() else destructiveButtonColors()
+                TextButton(colors = colors, onClick = {
                     confirming = false
-                    onInstall(replaceable.keys.toList(), keys, signInWith)
-                }) { Text("Replace") }
+                    onInstall(replaceable.keys.toList(), edit, signInWith)
+                }) { Text("Change ${counted(replaceable.size, "Server")}") }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
         )
@@ -242,12 +297,24 @@ private const val MAX_LISTED = 50
 
 private fun InstallProgress?.found() = (this as? InstallProgress.Checked)?.result as? KeyCheckResult.Found
 
-private fun KeyChanges.summary(): String = listOfNotNull(
+private fun KeyAction.button(many: Boolean) = when (this) {
+    KeyAction.ADD -> if (many) "Add Keys" else "Add Key"
+    KeyAction.REMOVE -> if (many) "Remove Keys" else "Remove Key"
+    KeyAction.REPLACE -> "Replace All Keys"
+}
+
+private fun KeyChanges.summary(action: KeyAction): String = listOfNotNull(
     "removes ${counted(removed.size, "Key")}".takeIf { removed.isNotEmpty() },
     "removes ${counted(unknownRemoved.size, "line")} Caret can't read".takeIf { unknownRemoved.isNotEmpty() },
     "adds ${counted(added.size, "Key")}".takeIf { added.isNotEmpty() },
     "changes the options of ${counted(changed.size, "Key")}".takeIf { changed.isNotEmpty() },
-).joinToString(", ").ifEmpty { "up to date" }
+).joinToString(", ").ifEmpty {
+    when (action) {
+        KeyAction.ADD -> "already there"
+        KeyAction.REMOVE -> "not there"
+        KeyAction.REPLACE -> "up to date"
+    }
+}
 
 /** Every change, what goes first: in words, and the machine text that proves which Key it is. */
 private fun KeyChanges.lines(): List<Pair<String, String>> =
@@ -288,23 +355,25 @@ private fun ServerRow(
     picked: Boolean,
     progress: InstallProgress?,
     checking: Boolean,
-    keys: AuthorizedKeys?,
+    edit: KeyEdit?,
     enabled: Boolean,
     onPick: (Boolean) -> Unit,
 ) {
     val found = progress.found()
-    val change = remember(found, keys) { if (found == null || keys == null) null else KeyChanges.between(found.keys, keys) }
+    val change = remember(found, edit) { if (found == null) null else edit?.changesTo(found.raw.orEmpty()) }
+    val limited = remember(found, edit) { found != null && edit?.leavesLimits(found.raw.orEmpty()) == true }
     val identity = "${host.username}@${host.hostname}" + if (host.port == 22) "" else ":${host.port}"
     val state = when (progress) {
         null -> null
         InstallProgress.Waiting -> "Waiting"
-        InstallProgress.Running -> if (checking) "Checking…" else "Installing…"
+        InstallProgress.Running -> if (checking) "Checking…" else "Changing…"
         is InstallProgress.Checked -> when (val result = progress.result) {
-            is KeyCheckResult.Found -> change?.let { "${it.summary().replaceFirstChar(Char::uppercase)}. File: ${result.path}" }
+            is KeyCheckResult.Found -> "${(change?.summary(edit!!.action) ?: "has ${counted(result.keys.keys.size, "Key")}").replaceFirstChar(Char::uppercase)}. " +
+                (if (limited) "Options in the File limit a Key that is already there. " else "") + "File: ${result.path}"
             is KeyCheckResult.Failed -> result.message
         }
         is InstallProgress.Done -> when (val result = progress.result) {
-            is KeyInstallResult.Installed -> "Installed in ${result.path}." +
+            is KeyInstallResult.Installed -> "Done. The Keys are in ${result.path}." +
                 if (result.withKey) "" else " Caret signs in with a Password here, so no Key was tested."
             is KeyInstallResult.Failed -> result.message
         }

@@ -30,6 +30,7 @@ import xyz.frentzel.caret.feature.host.deleteCredentialIfOrphaned
 import xyz.frentzel.caret.ssh.AuthorizedKeys
 import xyz.frentzel.caret.ssh.ConnectionSpec
 import xyz.frentzel.caret.ssh.KeyCheckResult
+import xyz.frentzel.caret.ssh.KeyEdit
 import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.KeyInstaller
 import xyz.frentzel.caret.ssh.resolveConnectionSpec
@@ -201,13 +202,13 @@ internal suspend fun checkOn(
 private fun unlockProblem(e: Exception) = if (e.isBiometricCancellation()) "You cancelled the unlock." else unlockFailureMessage(e)
 
 /**
- * Installs [keys] on [host] in place of those [seen]. With [signInWith], the check signs in with that Key, and the server uses
+ * Makes [edit] to the Keys [seen] on [host]. With [signInWith], the check signs in with that Key, and the server uses
  * it from then on; its old Password goes, as when it is replaced in the editor.
  */
 internal suspend fun installOn(
     host: HostEntity,
     seen: KeyCheckResult.Found,
-    keys: AuthorizedKeys,
+    edit: KeyEdit,
     signInWith: CredentialEntity?,
     activity: ComponentActivity?,
     hostDao: HostDao,
@@ -226,7 +227,7 @@ internal suspend fun installOn(
         return KeyInstallResult.Failed("Not changed. " + unlockProblem(e))
     }
     return withContext(NonCancellable) {
-        val result = withContext(Dispatchers.IO) { installer.install(spec, keys, newLogin, seen) }
+        val result = withContext(Dispatchers.IO) { installer.install(spec, edit.applyTo(seen.raw.orEmpty()), newLogin, seen) }
         if (result is KeyInstallResult.Installed && switchTo != null) {
             try {
                 // Read again: it may have been edited or deleted meanwhile.

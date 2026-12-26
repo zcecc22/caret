@@ -266,6 +266,32 @@ class SessionManagerTest {
     }
 
     @Test
+    fun stoppedForwarding_staysOffAfterAReconnect() {
+        val tempDir = createTempDir()
+        val manager = newManager(tempDir)
+        val connections = CopyOnWriteArrayList<FakeSshConnection>()
+        manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir)).also { connections += it }
+        }
+        val id = manager.openSession(spec(), oneKey())
+        fun connected(index: Int) {
+            waitUntil(message = "timed out waiting for connect() #$index") { connections.size > index && connections[index].connectStarted }
+            connections[index].connectGate.complete(Unit)
+            waitUntil(message = "timed out waiting for CONNECTED") { summaryOf(manager, id).status == SessionStatus.CONNECTED }
+        }
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        connected(0)
+        manager.stopForwarding(id)
+        assertFalse(summaryOf(manager, id).agentForwarding)
+        assertEquals(SessionStatus.CONNECTED, summaryOf(manager, id).status)
+        assertEquals(0, connections[0].disconnectCalls)
+        handleDisconnected(manager, id, clean = true)
+        manager.reconnectNow(id)
+        connected(1)
+        assertEquals(0, connections[1].agentKeysSeen?.size)
+    }
+
+    @Test
     fun agentMarker_returnsWhenAReconnectIsNotRefused() {
         val tempDir = createTempDir()
         val manager = newManager(tempDir)

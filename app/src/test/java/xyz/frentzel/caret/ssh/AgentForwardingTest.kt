@@ -94,7 +94,7 @@ class AgentForwardingTest {
     @Test
     fun serveLoopAnswersFailureAndStopsOnHostileLength() {
         val out = ByteArrayOutputStream()
-        serveAgent(ByteArrayInputStream(byteArrayOf(0x7f, -1, -1, -1)), out, keys)
+        serveAgent(ByteArrayInputStream(byteArrayOf(0x7f, -1, -1, -1)), out, { keys })
         assertArrayEquals(byteArrayOf(0, 0, 0, 1, 5), out.toByteArray())
     }
 
@@ -135,7 +135,7 @@ class AgentForwardingTest {
         writeAgentFrame(frames, byteArrayOf(17))
         writeAgentFrame(frames, byteArrayOf(11))
         val out = ByteArrayOutputStream()
-        serveAgent(ByteArrayInputStream(frames.toByteArray()), out, keys)
+        serveAgent(ByteArrayInputStream(frames.toByteArray()), out, { keys })
         assertEquals(12, out.toByteArray()[4 + 1 + 4].toInt())
     }
 

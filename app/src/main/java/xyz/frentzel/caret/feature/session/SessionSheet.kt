@@ -114,6 +114,8 @@ fun SessionSheet(
     onCloseSession: (Long) -> Unit,
     onNewSession: () -> Unit,
     onSearch: () -> Unit,
+    onStopForwarding: (Long) -> Unit,
+    onSignatures: (SessionItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -153,11 +155,25 @@ fun SessionSheet(
                 )
             }
             GroupedSection(label = "This Session") {
-                sessions.firstOrNull { it.id == selectedId }?.negotiated?.let { ConnectionRow(it) }
+                val selected = sessions.firstOrNull { it.id == selectedId }
+                selected?.negotiated?.let { ConnectionRow(it) }
                 GroupedRow(
                     title = "Search",
                     leading = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
                     onClick = { act(onSearch) },
+                )
+                if (selected != null) GroupedRow(
+                    title = "Signature History",
+                    leading = { Icon(painterResource(R.drawable.ic_sym_history), contentDescription = null) },
+                    onClick = { act { onSignatures(selected) } },
+                )
+                // The sheet stays: the row and the Session's agent marker going is the answer.
+                if (selected?.agentForwarding == true) GroupedRow(
+                    title = "Stop Agent Forwarding",
+                    supporting = "Takes your Keys back from this server and keeps the Session. To forward them again, connect from Servers.",
+                    supportingMaxLines = 3,
+                    leading = { Icon(painterResource(R.drawable.ic_key_off), contentDescription = null) },
+                    onClick = { onStopForwarding(selectedId) },
                 )
                 GroupedRow(
                     title = "Close Session",

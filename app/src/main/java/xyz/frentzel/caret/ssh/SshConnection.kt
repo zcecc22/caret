@@ -402,6 +402,9 @@ open class SshConnection(
         scope.launch(Dispatchers.IO) { releaseTransport() }
     }
 
+    /** The server can use none of the forwarded Keys from here on; the shell goes on. */
+    open fun stopForwarding() = agent.stop()
+
     private fun ensureOpen() {
         if (closing.get()) throw IOException("Connection closed while connecting")
     }

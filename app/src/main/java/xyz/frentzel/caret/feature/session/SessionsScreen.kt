@@ -54,6 +54,7 @@ fun SessionsScreen(
     timesOpened: Int = 0,
     /** The Session on the screen, also after a switch: the one to open on next time. */
     onShown: (Long) -> Unit = {},
+    onSignatures: (sessionId: Long, name: String) -> Unit = { _, _ -> },
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     if (summaries.isEmpty()) {
@@ -141,6 +142,8 @@ fun SessionsScreen(
                 onCloseSession = sessionManager::closeSession,
                 onNewSession = onNewSession,
                 onSearch = terminalView.search::show,
+                onStopForwarding = sessionManager::stopForwarding,
+                onSignatures = { onSignatures(it.id, it.name) },
                 onDismiss = { sheetOpen = false },
             )
         }

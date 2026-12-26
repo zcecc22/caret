@@ -170,6 +170,31 @@ class KeysScreenshots {
         }
     }
 
+    @Test
+    fun sessionSignatures() {
+        val credentials = SqliteCredentialDao(db)
+        runBlocking {
+            credentials.insert(key("Laptop", SampleData.ED25519))
+            credentials.insert(key("Deploy key", SampleData.ECDSA))
+        }
+        var now = java.time.LocalDateTime.of(2026, 12, 24, 18, 12).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val history = SignatureHistory(java.io.File.createTempFile("history", null).also { it.deleteOnExit() }) { now }
+        fun at(minutes: Int, key: String, purpose: String, by: String?, signed: Boolean = true, command: String? = null, session: Long = 1) {
+            now += minutes * 60_000L
+            history.forSession(session).record(SshPublicKey.fromLine(key)!!, purpose, by, signed, command)
+        }
+        at(0, SampleData.ED25519, "Authentication to alice@nas.lan:22", null)
+        at(1, SampleData.ED25519, "Unidentified data", "build.example.com", session = 2)
+        at(4, SampleData.ED25519, "Git commit", "nas.lan", command = "git commit -S -m wip")
+        at(2, SampleData.ECDSA, "Authentication to prod.example.com as deploy", "nas.lan", signed = false, command = "ssh deploy@prod.example.com")
+        compose.screenshot("session-signatures", beforeCapture = {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Deploy key", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Unidentified data", substring = true).assertDoesNotExist()
+        }) {
+            SessionSignaturesScreen(history, 1, "NAS", credentials, onBack = {})
+        }
+    }
+
     /** Two servers picked, one of them done. */
     private fun install(act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit, name: String?) {
         val credentials = SqliteCredentialDao(db)
@@ -206,7 +231,8 @@ class KeysScreenshots {
             waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("NAS").performClick()
             installs.progress[4] = read("/home/admin/.ssh/authorized_keys", "${SampleData.ECDSA} backup job\n")
-            onNodeWithText("Replace Keys").performScrollTo().performClick()
+            onNodeWithText("Replace All").performClick()
+            onNodeWithText("Replace All Keys").performScrollTo().performClick()
         },
     )
 

@@ -110,13 +110,15 @@ class InstallKeysScreenTest {
             if (shown) InstallKeysScreen(
                 installs = installs, keyId = startOn, hosts = hosts, credentialDao = db.credentialDao, onBack = {},
                 onCheck = { targets -> installs.check(targets) { host, asking -> checkOn(host, asking, db.hostDao, vault, installer) } },
-                onInstall = { targets, keys, signInWith ->
-                    installs.install(targets) { host, seen, asking -> installOn(host, seen, keys, signInWith, asking, db.hostDao, db.credentialDao, vault, installer) }
+                onInstall = { targets, edit, signInWith ->
+                    installs.install(targets) { host, seen, asking -> installOn(host, seen, edit, signInWith, asking, db.hostDao, db.credentialDao, vault, installer) }
                 },
             )
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Router").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    private fun act(action: String) = compose.onNodeWithText(action).performScrollTo().performClick()
 
     /** Lets the main thread run meanwhile, where the installation reports back. */
     private fun await(done: () -> Boolean) = compose.waitUntil(20_000) {
@@ -132,8 +134,8 @@ class InstallKeysScreenTest {
 
     private fun replace() {
         check()
-        compose.onNodeWithText("Replace Keys").performScrollTo().performClick()
-        compose.onNodeWithText("Replace").performClick()
+        compose.onNodeWithText("Replace All Keys").performScrollTo().performClick()
+        compose.onNodeWithText("Change 1 Server").performClick()
         await { !installs.running }
         compose.waitForIdle()
     }
@@ -143,11 +145,12 @@ class InstallKeysScreenTest {
     @Test
     fun `a saved Key goes on the server, which then signs in with it`() {
         show(keyId)
+        act("Replace All")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Router").performClick()
         compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
         replace()
-        compose.onNodeWithText("Installed in ${keysFile.path}.").assertExists()
+        compose.onNodeWithText("Done. The Keys are in ${keysFile.path}.").assertExists()
         assertEquals(key.publicKeyLine, keysFile.readText().trim())
         assertEquals(keyId, host().credentialId)
         await { server.openSessions == 0 }
@@ -160,16 +163,65 @@ class InstallKeysScreenTest {
         keysFile.parentFile!!.mkdirs()
         keysFile.writeText("${SampleData.ED25519} backup job\n")
         show(keyId)
+        act("Replace All")
         compose.onNodeWithText("Router").performClick()
-        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
         check()
         compose.onNodeWithText("Removes 1 Key, adds 1 Key. File: ${keysFile.path}").assertExists()
         compose.onNodeWithText("Removes backup job").assertExists()
         compose.onNodeWithText(SampleData.ED25519_FINGERPRINT, substring = true).assertExists()
         compose.onNodeWithText("Adds laptop").assertExists()
         assertEquals("${SampleData.ED25519} backup job\n", keysFile.readText())
-        compose.onNodeWithText("Replace Keys").performScrollTo().performClick()
+        compose.onNodeWithText("Replace All Keys").performScrollTo().performClick()
         compose.onNodeWithText("Router: removes 1 Key, adds 1 Key", substring = true).assertExists()
+    }
+
+    @Test
+    fun `one saved Key is added by default, and the others stay`() {
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText("${SampleData.ED25519} backup job\n")
+        show(keyId)
+        act("Router")
+        check()
+        compose.onNodeWithText("Adds 1 Key. File: ${keysFile.path}").assertExists()
+        act("Add Key")
+        compose.onNodeWithText("Router: adds 1 Key").assertExists()
+        compose.onNodeWithText("Change 1 Server").performClick()
+        await { !installs.running }
+        assertEquals("${SampleData.ED25519} backup job\n${key.publicKeyLine}\n", keysFile.readText())
+        check()
+        compose.onNodeWithText("Already there. File: ${keysFile.path}").assertExists()
+        compose.onNodeWithText("Add Key").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `replacing everything, chosen for a URL, isn't carried over to one Key`() {
+        show(null)
+        act("Replace All")
+        act("One Key")
+        compose.onNodeWithText("Add Key").assertExists()
+        compose.onNodeWithText("Replace All Keys").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a Key that is only on the servers can be picked there and removed`() {
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText("${SampleData.ED25519} lost phone\n${SampleData.ECDSA} laptop\n")
+        show(null)
+        act("One Key")
+        act("Remove")
+        act("Router")
+        check()
+        compose.onNodeWithText("Has 2 Keys. File: ${keysFile.path}").assertExists()
+        compose.onNodeWithText("Remove Key").assertIsNotEnabled()
+        act("Pick a Key")
+        compose.onNodeWithText("On a server: lost phone").performClick()
+        compose.onNodeWithText("Removes 1 Key. File: ${keysFile.path}").assertExists()
+        compose.onNodeWithText("Sign in with this Key from now on").assertDoesNotExist()
+        act("Remove Key")
+        compose.onNodeWithText("Change 1 Server").performClick()
+        await { !installs.running }
+        assertEquals("${SampleData.ECDSA} laptop\n", keysFile.readText())
     }
 
     @Test
@@ -177,13 +229,14 @@ class InstallKeysScreenTest {
         keysFile.parentFile!!.mkdirs()
         keysFile.writeText(key.publicKeyLine + "\n")
         show(keyId)
+        act("Replace All")
         compose.onNodeWithText("Router").performClick()
         check()
         compose.onNodeWithText("Up to date. File: ${keysFile.path}").assertExists()
-        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
         // Its login can still change.
         compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
-        compose.onNodeWithText("Replace Keys").assertIsEnabled()
+        compose.onNodeWithText("Replace All Keys").assertIsEnabled()
     }
 
     @Test
@@ -225,10 +278,11 @@ class InstallKeysScreenTest {
     @Test
     fun `left alone, the saved login stays`() {
         show(keyId)
+        act("Replace All")
         compose.onNodeWithText("Router").performClick()
         compose.onNodeWithText("Other").performClick()
         replace()
-        compose.onNodeWithText("Installed in ${keysFile.path}. Caret signs in with a Password here, so no Key was tested.").assertExists()
+        compose.onNodeWithText("Done. The Keys are in ${keysFile.path}. Caret signs in with a Password here, so no Key was tested.").assertExists()
         compose.onNodeWithText("Not checked. Could not reach the server", substring = true).assertExists()
         assertEquals(passwordId, host().credentialId)
     }
@@ -237,7 +291,7 @@ class InstallKeysScreenTest {
     fun `Keys from a URL are shown before they can be installed, and only for that URL`() {
         show(null)
         compose.onNodeWithText("Router").performClick()
-        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
         val field = compose.onNodeWithText("URL of an authorized_keys File")
         field.performTextReplacement("https://example.com/me.keys")
         installs.fetch("https://example.com/me.keys") { "${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n" }
@@ -247,7 +301,7 @@ class InstallKeysScreenTest {
         compose.onNodeWithText(SampleData.ED25519_FINGERPRINT, substring = true).assertExists()
         compose.onNodeWithText("Options: restrict", substring = true).assertExists()
         field.performTextReplacement("https://example.com/other.keys")
-        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
         field.performTextReplacement("https://example.com/me.keys")
         replace()
         assertEquals("${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n", keysFile.readText())

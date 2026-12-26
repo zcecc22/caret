@@ -28,13 +28,14 @@ class SessionSheetTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val sessions = listOf(
+    private var sessions by mutableStateOf(listOf(
         SessionItem(
             1, "Production", SessionStatus.CONNECTED,
+            agentForwarding = true,
             negotiated = Negotiated.of("mlkem768x25519-sha256", "ssh-ed25519", "chacha20-poly1305@openssh.com", "hmac-sha2-256-etm@openssh.com"),
         ),
         SessionItem(2, "Raspberry Pi", SessionStatus.FAILED),
-    )
+    ))
     private val events = mutableListOf<String>()
 
     private var open by mutableStateOf(true)
@@ -53,6 +54,7 @@ class SessionSheetTest {
                         sessions = sessions, selectedId = 1,
                         onSelect = { events += "select $it" }, onCloseSession = { events += "close $it" },
                         onNewSession = { events += "new" }, onSearch = { events += "search" },
+                        onStopForwarding = { events += "stop $it" }, onSignatures = { events += "signatures ${it.name}" },
                         onDismiss = { open = false; events += "dismiss" },
                     )
                 }
@@ -89,6 +91,18 @@ class SessionSheetTest {
         sheet()
         compose.onNodeWithText("Close Session").performClick()
         assertEquals(listOf("dismiss", "new", "dismiss", "search", "dismiss", "close 1"), events)
+    }
+
+    @Test
+    fun `forwarding stops with one tap and the sheet stays, and is only offered while it is on`() {
+        sheet()
+        compose.onNodeWithText("Stop Agent Forwarding").performClick()
+        assertEquals(listOf("stop 1"), events)
+        compose.onNodeWithText("Signature History").performClick()
+        assertEquals(listOf("stop 1", "dismiss", "signatures Production"), events)
+        sessions = sessions.map { it.copy(agentForwarding = false) }
+        sheet()
+        compose.onNodeWithText("Stop Agent Forwarding").assertDoesNotExist()
     }
 
     @Test

@@ -31,11 +31,11 @@ internal sealed interface KeyInstallResult {
 
 internal sealed interface KeyCheckResult {
     /**
-     * The [keys] in the file at [path], [text] as it was; null if there is no file. Its connection stays
+     * The [keys] in the file at [path], [raw] as it was (see [KeyEdit]); null if there is no file. Its connection stays
      * open for the replacement, so that needs one login less, until [close].
      */
-    class Found internal constructor(val path: String, internal val text: String?, private var login: Closeable?) : KeyCheckResult, Closeable {
-        val keys = CurrentKeys(text.orEmpty())
+    class Found internal constructor(val path: String, internal val raw: String?, private var login: Closeable?) : KeyCheckResult, Closeable {
+        val keys = CurrentKeys(raw.orEmpty().fromRaw())
 
         /** The connection, once: whoever takes it closes it. */
         @Synchronized
@@ -80,10 +80,10 @@ internal class KeyInstaller(
     }
 
     /**
-     * Blocks. [seen] is what the user agreed to replace: if the server's file is another by now, it
+     * Blocks. [raw] is the whole new file, as [KeyEdit.applyTo] makes it. [seen] is what the user agreed to replace: if the server's file is another by now, it
      * stays. [newLogin] is what the second login uses, if not the server's own.
      */
-    fun install(spec: ConnectionSpec, keys: AuthorizedKeys, newLogin: AuthMethod? = null, seen: KeyCheckResult.Found? = null): KeyInstallResult {
+    fun install(spec: ConnectionSpec, raw: String, newLogin: AuthMethod? = null, seen: KeyCheckResult.Found? = null): KeyInstallResult {
         val first = try {
             seen?.reusable() ?: signIn(spec, newLogin.takeIf { seen != null })
         } catch (e: Exception) {
@@ -97,11 +97,11 @@ internal class KeyInstaller(
                     return KeyInstallResult.Failed("Not changed. ${e.message}")
                 }
                 // Already the new Keys: another saved server for the same account got them first.
-                if (now != seen.path to seen.text && now != seen.path to keys.text) {
+                if (now != seen.path to seen.raw && now != seen.path to raw) {
                     return KeyInstallResult.Failed("Not changed. The File on the server is no longer the one you checked. Check it again.")
                 }
             }
-            replaceAndCheck(it, spec, keys, newLogin ?: spec.authMethod)
+            replaceAndCheck(it, spec, raw, newLogin ?: spec.authMethod)
         }
     }
 
@@ -127,24 +127,24 @@ internal class KeyInstaller(
     /** The file's path, and what is in it, or null without one. Throws with a message for the user. */
     private fun read(login: Login): Pair<String, String?> {
         val answer = try {
-            login.client.run(readCommand(login.dropbear))
+            login.client.runRaw(readCommand(login.dropbear))
         } catch (e: Exception) {
             throw IOException("The server didn't show its Keys.", e)
         }
         // The first such line is the command's, the last end too: what is between is the server's file, whatever it holds.
-        val start = Regex("(?m)^($KEYS_IN|$NO_KEYS_IN)(.*)\n").find(answer)
+        val start = Regex("(?:^|\n)($KEYS_IN|$NO_KEYS_IN)([^\n]*)\n").find(answer)
         val end = answer.lastIndexOf("\n$END\n")
         if (start == null || end < start.range.last) {
-            val reason = shownText(if (start == null) answer else answer.substring(start.range.last + 1))
+            val reason = shownText((if (start == null) answer else answer.substring(start.range.last + 1)).fromRaw())
             throw IOException(if (reason.isEmpty()) "The server didn't show its Keys." else "The server said: $reason")
         }
         val text = answer.substring(start.range.last + 1, maxOf(end, start.range.last + 1))
-        return shownText(start.groupValues[2]) to text.takeIf { start.groupValues[1] == KEYS_IN }
+        return shownText(start.groupValues[2].fromRaw()) to text.takeIf { start.groupValues[1] == KEYS_IN }
     }
 
-    private fun replaceAndCheck(first: Login, spec: ConnectionSpec, keys: AuthorizedKeys, login: AuthMethod): KeyInstallResult {
+    private fun replaceAndCheck(first: Login, spec: ConnectionSpec, raw: String, login: AuthMethod): KeyInstallResult {
         val dropbear = first.dropbear
-        val content = keys.text.toByteArray()
+        val content = raw.toByteArray(Charsets.ISO_8859_1)
         val answer = runCatching { first.client.run(installCommand(dropbear, content.size), content) }.getOrElse { "" }
         val said = answer.lines().map { it.trim() }
         val hadFile = said.any { it.startsWith(INSTALLED) }
@@ -216,7 +216,9 @@ internal class KeyInstaller(
 }
 
 /** What [command] prints once given [input]. A server that keeps it waiting loses the connection. */
-private fun SshClient.run(command: String, input: ByteArray = ByteArray(0)): String {
+private fun SshClient.run(command: String, input: ByteArray = ByteArray(0)): String = runRaw(command, input).fromRaw()
+
+private fun SshClient.runRaw(command: String, input: ByteArray = ByteArray(0)): String {
     val timer = Timer("key-install", true)
     timer.schedule(COMMAND_TIMEOUT_MS) { runCatching { close() } }
     try {
@@ -235,7 +237,7 @@ private fun SshClient.run(command: String, input: ByteArray = ByteArray(0)): Str
                 if (out.size() > MAX_ANSWER_BYTES) throw IOException("answer too long")
                 read = channel.input.read(buffer)
             }
-            out.toString("UTF-8")
+            out.toString("ISO-8859-1")
         }
     } finally {
         timer.cancel()

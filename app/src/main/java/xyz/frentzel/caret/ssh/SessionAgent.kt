@@ -29,6 +29,7 @@ internal class SessionAgent(
     @Volatile private var nameOf: (SshPublicKey) -> String? = { null }
     @Volatile private var commands: RemoteCommands? = null
     @Volatile private var active = false
+    @Volatile private var stopped = false
     private val jobs = ConcurrentHashMap.newKeySet<Job>()
     private val channels = ConcurrentHashMap.newKeySet<SshStreams>()
 
@@ -46,6 +47,8 @@ internal class SessionAgent(
         this.nameOf = nameOf
         commands = RemoteCommands(scope, exec)
         active = true
+        // Stopped while still connecting: nothing is offered then.
+        if (stopped) takeKeysBack()
         return object : AgentHandler {
             override fun open(channel: SshStreams) = serve(channel)
 
@@ -64,14 +67,13 @@ internal class SessionAgent(
             channels.remove(channel)
             throw IOException("agent forwarding has ended")
         }
-        val offered = keys
         // ponytail: no read timeout, so a channel the server opens and never writes to holds one IO
         // thread until disconnect; the backend's cap on agent channels bounds that. A read timeout
         // per client would time out the idle shell too, so the upgrade is a per-channel watchdog
         // that closes the channel.
         val job = scope.launch(Dispatchers.IO) {
             try {
-                serveAgent(channel.input, channel.output, offered, ::approve)
+                serveAgent(channel.input, channel.output, { keys }, ::approve)
             } finally {
                 // After end(), which has already queued this channel's close, it is no longer here.
                 if (channels.remove(channel)) runCatching { channel.close() }
@@ -99,7 +101,35 @@ internal class SessionAgent(
         } else {
             gatedSigner(signer) { begun -> approval.gate.confirm(owner, asked.prompt.copy(unlocks = begun), away) }
         }
-        return asking.recordedIn(log, asked.purpose, host, command)
+        return withheldAfterEnd(asking).recordedIn(log, asked.purpose, host, command)
+    }
+
+    /** The Keys can be taken back between the check above and the prompt, whose request cancelling then misses. */
+    private fun withheldAfterEnd(signer: SshSigner) = object : SshSigner by signer {
+        override fun sign(algorithm: String, data: ByteArray): ByteArray {
+            val signature = signer.sign(algorithm, data)
+            if (keys.isEmpty()) throw SignatureRefused(SignRefusal.CANCELLED)
+            return signature
+        }
+    }
+
+    /**
+     * The user took the Keys back, and the Session goes on: so, unlike [end], nothing is closed here.
+     * Data the server still sends on a closed channel could fail the whole connection. An open channel
+     * offers nothing any more, and a new one is turned away.
+     */
+    fun stop() {
+        stopped = true
+        takeKeysBack()
+    }
+
+    private fun takeKeysBack() {
+        active = false
+        val gate = keys.firstNotNullOfOrNull { it.signApproval }?.gate
+        val securityKeyGate = keys.firstNotNullOfOrNull { it.securityKey }?.gate
+        keys = emptyList()
+        gate?.cancel(owner)
+        securityKeyGate?.cancel(owner)
     }
 
     // Forget before cancelling, or a channel can arrive mid-teardown and start a loop nothing will
@@ -110,12 +140,7 @@ internal class SessionAgent(
     // on that channel, the library may fail the transport: harmless at teardown, and on the refusal path only a
     // server that opened a channel before refusing can trigger it, ending its own session.
     fun end() {
-        active = false
-        val gate = keys.firstNotNullOfOrNull { it.signApproval }?.gate
-        val securityKeyGate = keys.firstNotNullOfOrNull { it.securityKey }?.gate
-        keys = emptyList()
-        gate?.cancel(owner)
-        securityKeyGate?.cancel(owner)
+        takeKeysBack()
         jobs.forEach { it.cancel() }
         channels.toList().also { channels.clear() }.forEach { channel ->
             runCatching { channel.input.close() }

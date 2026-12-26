@@ -161,14 +161,15 @@ internal fun writeAgentFrame(output: OutputStream, payload: ByteArray) {
 internal fun serveAgent(
     input: InputStream,
     output: OutputStream,
-    keys: List<AgentKey>,
+    /** Read for each request: they can be taken back in between. */
+    keys: () -> List<AgentKey>,
     approve: (AgentKey, AgentRequest) -> SshSigner? = { key, _ -> key.signer },
 ) {
     val bindings = AgentBindings()
     try {
         while (true) {
             val request = readAgentFrame(input) ?: return
-            writeAgentFrame(output, answerAgentRequest(request, keys, approve, bindings))
+            writeAgentFrame(output, answerAgentRequest(request, keys(), approve, bindings))
         }
     } catch (e: Exception) {
         if (e !is EOFException) Log.d(LOG_TAG, "agent channel ended: ${e.javaClass.simpleName}")

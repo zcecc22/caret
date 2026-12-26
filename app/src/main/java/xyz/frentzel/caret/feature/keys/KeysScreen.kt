@@ -169,7 +169,7 @@ fun KeysScreen(
                     }
                     DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
                         if (hosts.isNotEmpty()) DropdownMenuItem(
-                            text = { Text("Check or install Keys") },
+                            text = { Text("Keys on servers") },
                             onClick = { moreMenuOpen = false; onInstall(null) },
                         )
                         if (unused) DropdownMenuItem(

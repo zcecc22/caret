@@ -217,6 +217,82 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `stopping the forwarding refuses the waiting request and every later one, and keeps the session`() = runBlocking {
+        val keyPair = newEcKeyPair()
+        val gate = SignatureGate(20_000)
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val screen = launch(Dispatchers.Default) { gate.serve { asked.countDown(); kotlinx.coroutines.awaitCancellation() } }
+        try {
+            connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", SignApproval(gate, "phone key"))))
+            val shell = server.awaitShell()
+            val agent = server.agentFor(shell)
+            val identity = agent.identities.single().key
+            val waiting = async(Dispatchers.IO) { runCatching { agent.sign(null, identity, "ecdsa-sha2-nistp256", ByteArray(8)) } }
+            assertTrue(asked.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            connection.stopForwarding()
+            assertTrue(waiting.await().isFailure)
+            assertEquals(0, gate.waiting)
+            // A program that keeps its channel, then one that opens its own.
+            val again = withContext(Dispatchers.IO) { runCatching { agent.identities.toList() } }
+            assertTrue("$again", again.getOrDefault(emptyList()).isEmpty())
+            val later = withContext(Dispatchers.IO) { runCatching { server.agentFor(shell).identities.toList() } }
+            assertTrue("$later", later.getOrDefault(emptyList()).isEmpty())
+            assertEquals(emptyList<Boolean>(), disconnects.toList())
+            assertEquals(1, server.openSessions)
+            shell.send("still here")
+            waitFor(message = "the shell went quiet") { "still here" in screenText() }
+        } finally {
+            screen.cancel()
+        }
+    }
+
+    @Test
+    fun `more programs than Caret serves at once are refused, and the session stays`() = runBlocking {
+        val keyPair = newEcKeyPair()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))
+        val shell = server.awaitShell()
+        withContext(Dispatchers.IO) { repeat(6) { runCatching { server.agentFor(shell).identities.toList() } } }
+        shell.send("still here")
+        waitFor(message = "the shell went quiet") { "still here" in screenText() }
+        assertEquals(1, server.openSessions)
+    }
+
+    @Test
+    fun `a request already past its last check gets no signature once forwarding stops`() = runBlocking {
+        val gate = SignatureGate(20_000)
+        val screen = launch(Dispatchers.Default) { gate.serve { true } }
+        lateinit var stopping: SshConnection
+        // Called between the check and the prompt, so stopping here is stopping right then.
+        stopping = SshConnection(scope, FakeContext(dir.root), backend, { disconnects += it }, {}, awayNotice = { stopping.stopForwarding(); null })
+        val asks = newEcKeyPair()
+        server.passwords["alice"] = "hunter2"
+        try {
+            stopping.connect(
+                "127.0.0.1", server.port, "alice", AuthMethod.Password("hunter2"), verifierIn(dir.root, this@LiveServerSessionTest.gate), cols = 80, rows = 24,
+                agentKeys = listOf(AgentKey(asks.private, asks.public, "asks", SignApproval(gate, "asks"))),
+            )
+            val agent = server.agentFor(server.awaitShell())
+            val identity = agent.identities.single().key
+            assertTrue(withContext(Dispatchers.IO) { runCatching { agent.sign(null, identity, "ecdsa-sha2-nistp256", ByteArray(8)) } }.isFailure)
+            assertEquals(1, server.openSessions)
+        } finally {
+            stopping.disconnect()
+            screen.cancel()
+        }
+    }
+
+    @Test
+    fun `forwarding stopped before the shell opens offers nothing`() = runBlocking {
+        val keyPair = newEcKeyPair()
+        connection.stopForwarding()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key")))
+        val shell = server.awaitShell()
+        val identities = withContext(Dispatchers.IO) { runCatching { server.agentFor(shell).identities.toList() } }
+        assertTrue(identities.getOrDefault(emptyList()).isEmpty())
+        assertEquals(1, server.openSessions)
+    }
+
+    @Test
     fun `a forwarded security key signs with a touch, and the signature verifies`() = runBlocking {
         val authenticator = xyz.frentzel.caret.ssh.fido.SoftwareAuthenticator()
         val skGate = xyz.frentzel.caret.ssh.fido.SecurityKeyGate(5_000)

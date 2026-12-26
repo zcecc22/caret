@@ -15,6 +15,9 @@ interface SignatureLog {
     /** [requestedBy] is the Host that asked through Agent Forwarding, or null for Caret's own login; [command] is what it said it was running. */
     fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String? = null)
 
+    /** This log, for what is signed over the Session [id]. */
+    fun forSession(id: Long): SignatureLog = this
+
     object None : SignatureLog {
         override fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String?) = Unit
     }
@@ -29,6 +32,8 @@ data class SignatureRecord(
     val signed: Boolean,
     val count: Int = 1,
     val command: String? = null,
+    /** The Session it was for, while Caret runs: ids start over with the app, so it isn't saved. */
+    val session: Long? = null,
 )
 
 /**
@@ -51,9 +56,17 @@ class SignatureHistory(
     @Synchronized
     fun load(): List<SignatureRecord> = state.value ?: read().also { state.value = it }
 
+    override fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String?) =
+        record(key, purpose, requestedBy, signed, command, session = null)
+
+    override fun forSession(id: Long) = object : SignatureLog {
+        override fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String?) =
+            record(key, purpose, requestedBy, signed, command, session = id)
+    }
+
     @Synchronized
-    override fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String?) {
-        val new = SignatureRecord(fingerprintOf(key), clock(), purpose, requestedBy, signed, command = command)
+    private fun record(key: SshPublicKey, purpose: String, requestedBy: String?, signed: Boolean, command: String?, session: Long?) {
+        val new = SignatureRecord(fingerprintOf(key), clock(), purpose, requestedBy, signed, command = command, session = session)
         val past = load()
         val last = past.firstOrNull()
         // One line for a run of the same request, or a script could push everything else out.

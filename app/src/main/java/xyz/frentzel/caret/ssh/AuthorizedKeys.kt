@@ -5,7 +5,9 @@ import xyz.frentzel.caret.ssh.wire.SshPublicKey
 private const val MAX_KEYS = 200
 
 /** One line of an `authorized_keys` file. [options] is what limits it, or null (`from="10.0.0.0/8"`, `restrict`). */
-internal data class AuthorizedKey(val key: SshPublicKey, val options: String?, val comment: String?)
+internal data class AuthorizedKey(val key: SshPublicKey, val options: String?, val comment: String?) {
+    fun line(): String = listOfNotNull(options, key.line(comment)).joinToString(" ")
+}
 
 /** A whole `authorized_keys` file: [text] as it goes on the server, and every Key it lets in. */
 internal class AuthorizedKeys private constructor(val text: String, val keys: List<AuthorizedKey>) {

@@ -21,7 +21,7 @@ preferences and the Android Keystore. None of it is sent to the developer or any
 - **Credentials** (passwords and private keys) you choose to save, encrypted with Android's
   hardware-backed Keystore. Access can be gated behind biometric authentication.
 - **Trusted host keys**, so a changed server key can be detected.
-- **Signature history**: for the last 500 uses of your keys, when, what for (such as the login or
+- **Signature history**: for the last 500 uses of your keys (shown by key, and by open session), when, what for (such as the login or
   "Git data"), which host asked, the command it reported and whether it was signed. Never the signed
   data. A command can contain whatever was typed into it, a secret included. Deleting a key
   deletes its entries, you can clear them yourself, and Android doesn't copy them to a new phone.

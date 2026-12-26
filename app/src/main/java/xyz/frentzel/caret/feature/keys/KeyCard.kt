@@ -104,7 +104,7 @@ internal fun KeyCard(
                             onClick = { menuOpen = false; onRename() },
                         )
                         if (fingerprint != null) DropdownMenuItem(
-                            text = { Text("Install on servers") },
+                            text = { Text("Add or remove on servers") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_sym_login), contentDescription = null) },
                             onClick = { menuOpen = false; onInstall() },
                         )

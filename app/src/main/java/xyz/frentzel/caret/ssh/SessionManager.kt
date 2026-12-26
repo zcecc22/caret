@@ -312,6 +312,18 @@ class SessionManager(
         publish()
     }
 
+    /**
+     * Takes the forwarded Keys back and keeps the Session: a waiting request is refused, and a reconnect
+     * doesn't forward them again.
+     */
+    fun stopForwarding(id: Long) {
+        val entry = entries[id] ?: return
+        // First, or a reconnect starting now would still be given them.
+        entry.agentKeys = emptyList()
+        entry.connection.stopForwarding()
+        publish()
+    }
+
     private fun Entry.prompters() = spec.prompters(label)
 
     private fun Entry.cancelQuestions() = prompters().forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
@@ -331,7 +343,7 @@ class SessionManager(
             // Only the session being looked at: one in the background could otherwise replace what
             // the user copied elsewhere, with nothing on screen to show for it.
             mayWriteClipboard = { shownSessionId == id },
-            signatureLog = signatureLog,
+            signatureLog = signatureLog.forSession(id),
             awayNotice = { prompt -> entries[id]?.let { sessionAlerts.awayNotice(id, it.label, prompt) } },
             ringAway = { entries[id]?.let { sessionAlerts.rang(id, it.label) } ?: false },
         )

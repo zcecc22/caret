@@ -136,6 +136,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - A Host Key is checked against every plain known_hosts line for that host, whatever its type: a
   known host presenting another type is a changed host (the OVERRIDE dialog), never a first
   connection. Overriding drops all its plain lines, never `@revoked` or `@cert-authority`.
+  A Host Certificate no CA line vouches for counts for nothing, as in OpenSSH: the Host Key in it is what
+  is asked about, shown and saved. Caret checks certificates itself (sshj's check is off), and writes no CA lines.
 - Secrets typed or generated in the server editor live in `HostEditors` (a `ViewModel`), never in
   saved instance state. Types that hold one redact `toString()`.
 - What a forwarded agent signs is read first (`ssh/AgentRequest.kt`) and everything in it is hostile

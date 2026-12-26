@@ -82,6 +82,9 @@ class SshPublicKey private constructor(blob: ByteArray, val type: String) {
     /** The certificate itself, or null for a plain key. */
     val certificate: SshCertificate? get() = if (isCertificate) SshCertificate.parse(bytes) else null
 
+    /** The key itself: for a certificate, the one it certifies. */
+    val bareKey: SshPublicKey get() = certificate?.key ?: this
+
     /** `type base64 [comment]`, one line, as in `authorized_keys`. */
     fun line(comment: String? = null): String =
         "$type ${Base64.getEncoder().encodeToString(bytes)}" + if (comment.isNullOrEmpty()) "" else " $comment"
@@ -242,6 +245,8 @@ class SshCertificate private constructor(
     val principals: List<String>,
     val validAfter: Long,
     val validBefore: Long,
+    /** Conditions a reader must refuse the certificate over if it doesn't know them; hosts have none defined. */
+    val hasCriticalOptions: Boolean,
     val signatureKey: SshPublicKey,
     /** Everything the CA signed: the certificate up to, not including, its signature. */
     val signedData: ByteArray,
@@ -277,7 +282,7 @@ class SshCertificate private constructor(
             }
             val validAfter = reader.uint64()
             val validBefore = reader.uint64()
-            reader.string() // critical options
+            val criticalOptions = reader.string()
             reader.string() // extensions
             reader.string() // reserved
             val signatureKey = SshPublicKey.fromBlob(reader.string())
@@ -286,7 +291,7 @@ class SshCertificate private constructor(
             reader.requireEnd()
             return SshCertificate(
                 type, SshPublicKey.fromBlob(inner.bytes()), serial, certType, keyId, principals,
-                validAfter, validBefore, signatureKey, signedData, signature,
+                validAfter, validBefore, criticalOptions.isNotEmpty(), signatureKey, signedData, signature,
             )
         }
 

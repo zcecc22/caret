@@ -32,6 +32,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 |---|---|
 | A server's Host Key is never trusted without your answer, and there is no "accept all". | `LiveServerHostKeyTest`, `HostKeyRevokeTest`, `tools/check-invariants.sh` |
 | A changed Host Key blocks the connection, also if the server presents a Key Type it never used before. | `LiveServerHostKeyTest` |
+| A server with a Host Certificate is known by the Host Key in it: the Fingerprint shown is the one the server's owner sees, and a renewed Certificate raises no false alarm. | `OpenSshHostCertificateTest` (the real `sshd`) |
 | The key exchange is post-quantum with every server that offers one Caret knows. | `OpenSshCryptoTest`, `LiveServerCryptoTest` |
 | Older algorithms are used only for servers where you allow them. | `LiveServerCryptoTest`, `SshjConfigTest` |
 

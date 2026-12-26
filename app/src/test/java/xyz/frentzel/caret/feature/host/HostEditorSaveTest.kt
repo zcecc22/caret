@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModelProvider
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -86,5 +88,22 @@ class HostEditorSaveTest {
         report.complete(Unit)
         compose.waitUntil(5_000) { closed > 0 }
         assertEquals(1, hosts.inserts.get())
+    }
+
+    /** It is a line of its own in a Signature's prompt, and one line everywhere else. */
+    @Test
+    fun `a label with a line break is saved as one line`() {
+        val vault = CredentialVault(VaultCrypto(), db.credentialDao, BiometricGate(), KeyboardInteractiveGate(), SignatureGate())
+        val form = HostEditorState(HostDraft(null, null.formFields())).apply {
+            label = " prod\nweb  server\n"
+            hostname = "prod.example.com"
+            username = "deploy"
+            pickAuthKind(AuthKind.KEYBOARD_INTERACTIVE, null)
+        }
+        val saved = runBlocking {
+            form.save(null, db.hostDao, db.credentialDao, vault, compose.activity)
+            db.hostDao.observeAll().first().single()
+        }
+        assertEquals("prod web server", saved.label)
     }
 }

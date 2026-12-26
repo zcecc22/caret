@@ -108,6 +108,8 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
         keyIdentityProvider = KeyIdentityProvider.EMPTY_KEYS_PROVIDER
         hostConfigEntryResolver = HostConfigEntryResolver.EMPTY
         serverKeyVerifier = org.apache.sshd.client.keyverifier.ServerKeyVerifier { _, _, key -> verifyHostKey(key) }
+        // Caret checks certificates itself: see SshjConfig.
+        CoreModuleProperties.ABORT_ON_INVALID_CERTIFICATE.set(this, false)
         CoreModuleProperties.HEARTBEAT_INTERVAL.set(this, Duration.ofSeconds(timings.keepAliveIntervalSec.toLong()))
         // A keepalive that expects a reply, as SshClient requires: MINA's default heartbeat is an
         // SSH_MSG_IGNORE that never notices a dead path. The reply wait is one interval, and the

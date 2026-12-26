@@ -37,7 +37,7 @@ internal suspend fun HostEditorState.save(
         createdAt = System.currentTimeMillis(),
     )
     val host = base.copy(
-        label = label.ifBlank { null },
+        label = label.trim().replace(Regex("\\s+"), " ").ifEmpty { null },
         // A space pasted or autocompleted at either end would make the server unreachable.
         hostname = hostname.trim(),
         port = checkNotNull(validPort(port)) { "Not a valid port: $port" },

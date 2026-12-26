@@ -41,6 +41,7 @@ class HostCertificateTrustTest {
         validBefore: Long = now + 60,
         signer: KeyPair = ca,
         namedCa: SshPublicKey = caKey,
+        criticalOptions: ByteArray = ByteArray(0),
     ): SshPublicKey {
         val type = "ssh-ed25519-cert-v01@openssh.com"
         // An ssh-ed25519 blob is string type, string key; the certificate carries just the key.
@@ -56,7 +57,7 @@ class HostCertificateTrustTest {
             .string(principalBytes)
             .uint64(validAfter)
             .uint64(validBefore)
-            .string(ByteArray(0)) // critical options
+            .string(criticalOptions)
             .string(ByteArray(0)) // extensions
             .string(ByteArray(0)) // reserved
             .string(namedCa.blob)
@@ -97,6 +98,40 @@ class HostCertificateTrustTest {
     fun `a certificate outside its validity window is refused`() {
         assertFalse("expired", line.trusts(certificate(validBefore = now), "db.example.org", now))
         assertFalse("not yet valid", line.trusts(certificate(validAfter = now + 1), "db.example.org", now))
+    }
+
+    @Test
+    fun `a certificate with a condition Caret doesn't know is refused`() {
+        val options = SshWireWriter().string("source-address").string("10.0.0.0/8").bytes()
+        assertFalse(line.trusts(certificate(criticalOptions = options), "db.example.org", now))
+    }
+
+    @Test
+    fun `a certificate the CA signed with SHA-1 is refused`() {
+        assumeTrue("ssh-keygen not installed", File("/usr/bin/ssh-keygen").canExecute())
+        val dir = Files.createTempDirectory("hostcert").toFile()
+        try {
+            fun run(vararg args: String) = check(ProcessBuilder("/usr/bin/ssh-keygen", "-q", *args).directory(dir).start().waitFor() == 0)
+            run("-t", "rsa", "-N", "", "-f", "ca")
+            run("-t", "ed25519", "-N", "", "-f", "host")
+            val entry = KnownHostsEntry.of(MARKER_CERT_AUTHORITY, "*.example.org", SshPublicKey.fromLine(File(dir, "ca.pub").readText())!!)
+            fun signedWith(algorithm: String): SshPublicKey {
+                run("-s", "ca", "-h", "-I", "host", "-t", algorithm, "-n", "db.example.org", "host.pub")
+                return SshPublicKey.fromLine(File(dir, "host-cert.pub").readText())!!
+            }
+            assertTrue(entry.trusts(signedWith("rsa-sha2-512"), "db.example.org"))
+            assertFalse(entry.trusts(signedWith("ssh-rsa"), "db.example.org"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `revoking a certificate revokes the key in it, renewed or bare`() {
+        val revoked = KnownHostsEntry.of(MARKER_REVOKED, "db.example.org", certificate())
+        assertTrue(revoked.revokes("db.example.org", certificate(validBefore = now + 120)))
+        assertTrue(revoked.revokes("db.example.org", hostKey))
+        assertFalse(revoked.revokes("db.example.org", SshPublicKey.of(ed25519().public)))
     }
 
     @Test

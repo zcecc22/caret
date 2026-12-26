@@ -61,6 +61,7 @@ internal fun AddKeyDialog(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var privateKey by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
     var pickError by remember { mutableStateOf<String?>(null) }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -69,6 +70,7 @@ internal fun AddKeyDialog(
                     runCatching { readKeyText(context.contentResolver, uri) }
                         .onSuccess { privateKey = it; pickError = null }
                         .onFailure { pickError = it.message }
+                    error = null
                 }
             }
         }
@@ -80,7 +82,6 @@ internal fun AddKeyDialog(
     var enforceFingerprint by rememberSaveable { mutableStateOf(false) }
     val hasBiometric = remember(context) { context.hasBiometric() }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
     val ecdsaPicked = algorithms.isNotEmpty() && algorithm == GeneratedKeyAlgorithm.ECDSA_P256
     val hardwareOn = ecdsaPicked && secureHardware
 
@@ -124,7 +125,7 @@ internal fun AddKeyDialog(
                     )
                     OutlinedTextField(
                         value = privateKey,
-                        onValueChange = { privateKey = it; pickError = null },
+                        onValueChange = { privateKey = it; pickError = null; error = null },
                         label = { Text("Or paste Private Key") },
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         minLines = 3,

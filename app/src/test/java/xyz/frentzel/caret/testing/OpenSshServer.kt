@@ -86,6 +86,10 @@ class OpenSshServer(
             |LogLevel ERROR
             |""".trimMargin() + extraConfig.trim().let { if (it.isEmpty()) "" else "$it\n" },
         )
+        start()
+    }
+
+    private fun start() {
         process = ProcessBuilder(SSHD, "-D", "-e", "-f", File(dir, "sshd_config").path)
             .redirectErrorStream(true)
             .redirectOutput(File(dir, "sshd.log"))
@@ -95,11 +99,27 @@ class OpenSshServer(
         }
     }
 
-    override fun after() {
+    private fun stop() {
         process?.let {
             it.destroy()
-            if (!it.waitFor(5, TimeUnit.SECONDS)) it.destroyForcibly()
+            if (!it.waitFor(5, TimeUnit.SECONDS)) it.destroyForcibly().waitFor()
         }
+    }
+
+    /** Restarts with a Certificate for the same Host Key, from a CA of its own; [options] go to `ssh-keygen -s`. */
+    fun certifyHost(vararg options: String) {
+        val ca = File(dir, "host_ca")
+        if (!ca.exists()) run(SSH_KEYGEN, "-q", "-t", "ed25519", "-N", "", "-C", "caret-test-ca", "-f", ca.path)
+        run(SSH_KEYGEN, "-q", "-s", ca.path, "-h", "-I", "caret-test-host", *options, File(dir, "host_key.pub").path)
+        val config = File(dir, "sshd_config")
+        val line = "HostCertificate ${dir.path}/host_key-cert.pub\n"
+        if (line !in config.readText()) config.appendText(line)
+        stop()
+        start()
+    }
+
+    override fun after() {
+        stop()
         if (::dir.isInitialized) dir.deleteRecursively()
     }
 

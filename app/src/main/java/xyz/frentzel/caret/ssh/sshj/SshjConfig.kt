@@ -64,6 +64,9 @@ internal fun sshjConfig(policy: CryptoPolicy): DefaultConfig {
         cipherFactories = algorithms.ciphers.pick(policy.ciphers)
         macFactories = algorithms.macs.pick(policy.macs)
         signWithSshSigners()
+        // Caret's own check (KnownHostsEntry.trusts). sshj's refuses the whole connection over a
+        // certificate that is out of date or for another name, where the key in it would do.
+        isVerifyHostKeyCertificates = false
         keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
     }
 }

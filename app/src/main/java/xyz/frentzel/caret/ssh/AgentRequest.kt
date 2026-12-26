@@ -184,7 +184,7 @@ private val PUBLISHED_HOST_KEYS = mapOf(
 
 /** The Host [key] belongs to: a published one, or one the user trusted. A key marked `@revoked` has no name. */
 internal fun hostNameOf(knownHosts: File, key: SshPublicKey): String? {
-    val entries = trustedHostLines(knownHosts).filter { it.key == key }
+    val entries = trustedHostLines(knownHosts).filter { it.key?.bareKey == key.bareKey }
     if (entries.any { it.isRevoked }) return null
     return PUBLISHED_HOST_KEYS[key.sha256Fingerprint]
         ?: entries.lastOrNull { it.isPlain && !it.isHashed }?.hostPatterns?.substringBefore(',')

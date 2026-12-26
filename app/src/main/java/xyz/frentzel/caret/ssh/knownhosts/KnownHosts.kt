@@ -12,6 +12,7 @@ import xyz.frentzel.caret.ssh.wire.SSH_ED25519
 import xyz.frentzel.caret.ssh.wire.SSH_RSA
 import xyz.frentzel.caret.ssh.wire.SshCertificate
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
+import xyz.frentzel.caret.ssh.wire.SshWireReader
 
 const val MARKER_REVOKED = "@revoked"
 const val MARKER_CERT_AUTHORITY = "@cert-authority"
@@ -53,10 +54,11 @@ class KnownHostsEntry private constructor(
      * signed for [hostname] that is valid at [nowEpochSeconds].
      *
      * The CA check is complete here, as OpenSSH makes it: a host certificate, not a user one; the
-     * CA's signature verifies; [hostname] is one of its principals, or it names none; the time is
-     * inside its window. Caret doesn't count on the SSH library having checked any of it.
+     * CA's signature verifies and isn't SHA-1; [hostname] is one of its principals, or it names none;
+     * the time is inside its window; it has no critical options. The SSH library checks none of it.
      *
-     * A certificate for a key a plain line already names is that same key, so it is trusted too.
+     * A certificate for a key a plain line already names is that same key, so it is trusted too. So is
+     * the key in a certificate a plain line names: Caret saved those itself until 0.19.1.
      */
     fun trusts(
         presented: SshPublicKey,
@@ -65,7 +67,7 @@ class KnownHostsEntry private constructor(
     ): Boolean = when {
         key == null || isRevoked -> false
         isCertAuthority -> presented.certificate?.let { certifiedBy(it, hostname, nowEpochSeconds) } == true
-        else -> presented == key || presented.certificate?.key == key
+        else -> presented.bareKey == key.bareKey
     }
 
     private fun certifiedBy(certificate: SshCertificate, hostname: String, now: Long): Boolean =
@@ -73,21 +75,21 @@ class KnownHostsEntry private constructor(
             certificate.isHostCertificate &&
             (certificate.principals.isEmpty() || hostname.lowercase() in certificate.principals.map { it.lowercase() }) &&
             certificate.isValidAt(now) &&
+            !certificate.hasCriticalOptions &&
+            SshWireReader(certificate.signature).utf8() != SSH_RSA &&
             verifySshSignature(key, certificate.signedData, certificate.signature)
 
     /** True if this `@revoked` line revokes [presented], its certified key, or the CA that signed it. */
     fun revokes(host: String, presented: SshPublicKey): Boolean {
         if (!isRevoked || !matchesHost(host)) return false
-        if (presented == key) return true
-        val certificate = presented.certificate ?: return false
-        return certificate.key == key || certificate.signatureKey == key
+        return presented.bareKey == key?.bareKey || presented.certificate?.signatureKey == key
     }
 
     /** The key types this line makes known for its host, for key exchange to prefer. */
     fun knownTypes(): List<String> = when {
         key == null || isRevoked -> emptyList()
         isCertAuthority -> CERTIFIED_HOST_KEY_TYPES
-        else -> listOf(key.type)
+        else -> listOf(key.keyType)
     }
 
     companion object {

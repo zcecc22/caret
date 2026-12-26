@@ -88,6 +88,7 @@ internal fun ServerFields(form: HostEditorState) {
         value = form.label,
         onValueChange = { form.label = it },
         label = { Text("Label (optional)") },
+        singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
 }

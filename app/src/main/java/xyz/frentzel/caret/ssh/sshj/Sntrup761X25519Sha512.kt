@@ -5,7 +5,6 @@ import java.math.BigInteger
 import java.security.SecureRandom
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.DisconnectReason
-import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.common.Message
 import net.schmizz.sshj.common.SSHPacket
 import net.schmizz.sshj.transport.Transport
@@ -109,21 +108,7 @@ internal class Sntrup761X25519Sha512 : KeyExchangeBase(SHA512()) {
         if (!verifier.verify(signature)) {
             throw TransportException(DisconnectReason.KEY_EXCHANGE_FAILED, "KeyExchange signature verification failed")
         }
-        verifyHostCertificate(trans, key, hostKeyBlob)
         return true
-    }
-
-    /** As sshj's own (package-private) KexHostKeyCertificateVerifier, which its other exchanges call. */
-    private fun verifyHostCertificate(trans: Transport, key: java.security.PublicKey, blob: ByteArray) {
-        if (key !is Certificate<*> || !trans.config.isVerifyHostKeyCertificates) return
-        val problem = try {
-            KeyType.CertUtils.verifyHostCertificate(blob, key, trans.remoteHost)
-        } catch (e: Exception) {
-            e.message ?: e.toString()
-        }
-        if (problem != null) {
-            throw TransportException(DisconnectReason.KEY_EXCHANGE_FAILED, "KeyExchange certificate check failed: $problem")
-        }
     }
 
     override fun putSharedSecret(buffer: Buffer.PlainBuffer) {

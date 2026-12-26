@@ -154,10 +154,11 @@ open class TofuKnownHostsVerifier(
             Log.w(TAG, "host key for $host is revoked by known_hosts")
             return false
         }
-        val applicable = snapshot.filter { it.appliesTo(key.type, host) }
-        if (applicable.any { it.trusts(key, hostname) }) return true
-        val known = applicable.isNotEmpty() || snapshot.any { it.isPlain && it.matchesHost(host) }
-        return if (known) hostKeyChangedAction(host, key) else hostKeyUnverifiableAction(host, key)
+        if (snapshot.any { it.matchesHost(host) && it.trusts(key, hostname) }) return true
+        val known = snapshot.any { it.appliesTo(key.type, host) || it.isPlain && it.matchesHost(host) }
+        // Without a CA to vouch for it a certificate counts for nothing, as in OpenSSH: the key in it is
+        // what is asked about and saved. Certificates are renewed; the key is what stays.
+        return if (known) hostKeyChangedAction(host, key.bareKey) else hostKeyUnverifiableAction(host, key.bareKey)
     }
 
     override fun nameOf(key: SshPublicKey): String? = hostNameOf(file, key)
@@ -195,7 +196,7 @@ open class TofuKnownHostsVerifier(
             // compared with anything.
             previousKeys = synchronized(entries) {
                 entries.filter { it.isPlain && it.matchesHost(hostname) }
-                    .mapNotNull { entry -> entry.key?.let { TrustedHostKey(it.type, it.sha256Fingerprint) } }.distinct()
+                    .mapNotNull { entry -> entry.key?.bareKey?.let { TrustedHostKey(it.type, it.sha256Fingerprint) } }.distinct()
             },
         )
         if (accepted) persist(hostname, key, revokeSuperseded = true)
@@ -280,7 +281,7 @@ internal fun trustedHostLines(file: File): List<KnownHostsEntry> = synchronized(
 /** Every line with a key, as a row; comments and lines that don't parse aren't shown. */
 fun listKnownHosts(file: File): List<KnownHostRow> = synchronized(knownHostsLock) {
     readKnownHosts(file).mapNotNull { entry ->
-        val key = entry.key ?: return@mapNotNull null
+        val key = entry.key?.bareKey ?: return@mapNotNull null
         KnownHostRow(
             line = entry.line,
             hostDisplay = if (entry.isHashed) "hashed Host" else entry.hostPatterns.orEmpty(),

@@ -50,4 +50,12 @@ class ResidentKeyImportTest {
         val rsa = mapOf(1 to 3, 3 to -257, -1 to ByteArray(256), -2 to ByteArray(3))
         assertNull(residentKeyOf(ResidentCredential("ssh:", ByteArray(16), rsa, null)))
     }
+
+    @Test
+    fun `a name with a line break stays on the Key's one line`() {
+        val cose = mapOf(1 to 1, 3 to -8, -1 to 6, -2 to ByteArray(32) { 7 })
+        val key = residentKeyOf(ResidentCredential("ssh:", ByteArray(16), cose, "me\nssh-ed25519 AAAA other"))!!
+        assertEquals(1, key.publicKeyLine.lines().size)
+        assertTrue(key.publicKeyLine.endsWith(" me ssh-ed25519 AAAA other"))
+    }
 }

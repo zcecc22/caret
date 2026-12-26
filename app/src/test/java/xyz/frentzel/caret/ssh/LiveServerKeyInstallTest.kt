@@ -132,6 +132,96 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         assertTrue(failed.message, "Username or Password" in failed.message)
     }
 
+    private fun check(auth: AuthMethod = login(old)) = installer.check(spec(auth)) as KeyCheckResult.Found
+
+    @Test
+    fun `a check reads the Keys and changes nothing, and the replacement needs no third login`() {
+        authorizeOld()
+        val before = "# mine\n\nssh-dss AAAA x\n${old.publicKeyLine}\ncaret-end\n"
+        keysFile.writeText(before)
+        check().use { seen ->
+            assertEquals(keysFile.path, seen.path)
+            assertEquals(listOf("old"), seen.keys.keys.map { it.comment })
+            assertEquals(listOf("ssh-dss AAAA x", "caret-end"), seen.keys.unknown)
+            assertEquals(before, keysFile.readText())
+            // The first login is over: only the check's own connection can still do it.
+            val result = installer.install(spec(AuthMethod.Password("wrong")), fileOf(old, new), login(new), seen)
+            assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = true), result)
+        }
+        assertEquals(fileOf(old, new).text, keysFile.readText())
+    }
+
+    @Test
+    fun `a File that changed after the check stays`() {
+        authorizeOld()
+        val seen = check()
+        keysFile.appendText(generateKeyPair(GeneratedKeyAlgorithm.ED25519, "colleague").publicKeyLine + "\n")
+        val now = keysFile.readText()
+        val failed = installer.install(spec(login(old)), fileOf(old, new), seen = seen) as KeyInstallResult.Failed
+        assertTrue(failed.message, "no longer the one you checked" in failed.message)
+        assertEquals(now, keysFile.readText())
+    }
+
+    @Test
+    fun `two saved servers for one account both end up with the new Keys`() {
+        authorizeOld()
+        val direct = check()
+        val again = check()
+        assertTrue(installer.install(spec(login(old)), fileOf(old, new), seen = direct) is KeyInstallResult.Installed)
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = true), installer.install(spec(login(old)), fileOf(old, new), seen = again))
+        assertEquals(fileOf(old, new).text, keysFile.readText())
+    }
+
+    @Test
+    fun `a check whose connection is gone signs in again`() {
+        authorizeOld()
+        val seen = check()
+        seen.close()
+        assertEquals(KeyInstallResult.Installed(keysFile.path, withKey = true), installer.install(spec(login(old)), fileOf(old, new), seen = seen))
+    }
+
+    @Test
+    fun `no File and an empty one are both no Keys, but not the same`() {
+        server.passwords["root"] = "pw"
+        val none = check(AuthMethod.Password("pw"))
+        assertTrue(none.keys.keys.isEmpty() && none.keys.unknown.isEmpty())
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText("")
+        val failed = installer.install(spec(AuthMethod.Password("pw")), fileOf(new), seen = none)
+        assertTrue("$failed", failed is KeyInstallResult.Failed)
+        assertEquals("", keysFile.readText())
+        check(AuthMethod.Password("pw")).use { assertTrue(it.keys.keys.isEmpty()) }
+    }
+
+    @Test
+    fun `a File that can't be read is an error, never no Keys`() {
+        server.passwords["root"] = "pw"
+        keysFile.mkdirs()
+        val failed = installer.check(spec(AuthMethod.Password("pw"))) as KeyCheckResult.Failed
+        assertTrue(failed.message, failed.message.startsWith("Not checked. The server said: cat: "))
+        server.home = null
+        val refused = installer.check(spec(AuthMethod.Password("pw"))) as KeyCheckResult.Failed
+        assertEquals("Not checked. The server didn't show its Keys.", refused.message)
+    }
+
+    @Test
+    fun `text from a startup file isn't taken for the server's Keys`() {
+        authorizeOld()
+        server.startupPrints = "Welcome! "
+        check().use { assertEquals(old.publicKeyLine + "\n", it.text) }
+    }
+
+    @Test
+    fun `OpenSSH shows its Keys`() {
+        File(openSsh.home, ".ssh/authorized_keys").apply { parentFile!!.mkdirs(); writeText(old.publicKeyLine + "\n") }
+        val spec = ConnectionSpec("127.0.0.1", openSsh.port, openSsh.user, login(old), hostId = null)
+        (installer.check(spec) as KeyCheckResult.Found).use { seen ->
+            assertEquals(listOf("old"), seen.keys.keys.map { it.comment })
+            val result = installer.install(spec, fileOf(old, new), seen = seen)
+            assertTrue("$result", result is KeyInstallResult.Installed)
+        }
+    }
+
     @Test
     fun `a rejected login changes nothing`() {
         authorizeOld()

@@ -155,6 +155,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   old File back. OpenWrt's Dropbear reads root's Keys from `/etc/dropbear`; Debian's has that folder too but
   reads `~/.ssh`, so being Dropbear isn't enough. The commands run in `sh -c '…'`: no single quote,
   backslash or exclamation mark in them. A change needs `LiveServerKeyInstallTest`.
+- Nothing is replaced unread (`ssh/KeyChanges`): `KeyInstaller.check` reads a server's File, the screen shows what goes,
+  comes or changes (a line Caret can't read counts as going), and `install` gets that `KeyCheckResult.Found` and stops if the File is another by then.
+  The check's connection waits up to 5 minutes for the replacement, so that is two logins, not three; whoever takes it closes it.
 - Confirm Signatures is one switch per Key, on for new Keys: every Signature asks. No approval
   periods or timers (the user's call, 2026-12-25).
 - Off the screen, only a forwarded agent's request waits (`AwayNotice`: 60 seconds for Caret to open, then

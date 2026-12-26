@@ -33,7 +33,7 @@ keys-add-menu|Adding a Key
 dialog-generate-key|Generating a Key
 dialog-import-key|Importing a Key
 keys-key-menu|A Key’s menu
-install-keys|Installing Public Keys on servers
+install-keys|Checking which Public Keys servers accept
 dialog-replace-keys|Replacing the Keys on servers
 signature-history|Signature History: what a Key signed, for which Host and command
 dialog-rename-key|Renaming a Key

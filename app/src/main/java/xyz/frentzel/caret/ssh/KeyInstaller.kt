@@ -8,13 +8,17 @@ import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 
 private const val COMMAND_TIMEOUT_MS = 30_000L
-private const val MAX_ANSWER_BYTES = 64 * 1024
+private const val MAX_ANSWER_BYTES = 256 * 1024
+private const val PROBE_TIMEOUT_MS = 5_000L
 
 private const val INSTALLED = "caret-installed "
 private const val INSTALLED_FIRST = "caret-installed-first "
 private const val UNCHANGED = "caret-unchanged"
 private const val RESTORED = "caret-restored"
 private const val WORKS = "caret-works"
+private const val KEYS_IN = "caret-keys "
+private const val NO_KEYS_IN = "caret-no-keys "
+private const val END = "caret-end"
 
 internal sealed interface KeyInstallResult {
     /** The Keys are in [path], and a new login worked and ran a command; [withKey] if it was one with a Key, not a Password. */
@@ -22,6 +26,26 @@ internal sealed interface KeyInstallResult {
 
     /** [message] says what state the server is in, and why. */
     data class Failed(val message: String) : KeyInstallResult
+}
+
+internal sealed interface KeyCheckResult {
+    /**
+     * The [keys] in the file at [path], [text] as it was; null if there is no file. Its connection stays
+     * open for the replacement, so that needs one login less, until [close].
+     */
+    class Found internal constructor(val path: String, internal val text: String?, private var login: Closeable?) : KeyCheckResult, Closeable {
+        val keys = CurrentKeys(text.orEmpty())
+
+        /** The connection, once: whoever takes it closes it. */
+        @Synchronized
+        internal fun takeLogin(): Closeable? = login.also { login = null }
+
+        override fun close() {
+            takeLogin()?.close()
+        }
+    }
+
+    data class Failed(val message: String) : KeyCheckResult
 }
 
 /**
@@ -38,18 +62,76 @@ internal class KeyInstaller(
     /** One per login, for the server shown under this name. */
     private val verifierFor: (label: String) -> TofuKnownHostsVerifier,
 ) {
-    /** Blocks. [newLogin] is what the second login uses, if not the server's own. */
-    fun install(spec: ConnectionSpec, keys: AuthorizedKeys, newLogin: AuthMethod? = null): KeyInstallResult {
-        val first = try {
+    /** Blocks. Reads the server's file and changes nothing. */
+    fun check(spec: ConnectionSpec): KeyCheckResult {
+        val login = try {
             Login(spec, spec.authMethod)
+        } catch (e: Exception) {
+            return KeyCheckResult.Failed("Not checked. ${e.message}")
+        }
+        val found = try {
+            read(login)
+        } catch (e: IOException) {
+            login.close()
+            return KeyCheckResult.Failed("Not checked. ${e.message}")
+        }
+        return KeyCheckResult.Found(found.first, found.second, login)
+    }
+
+    /**
+     * Blocks. [seen] is what the user agreed to replace: if the server's file is another by now, it
+     * stays. [newLogin] is what the second login uses, if not the server's own.
+     */
+    fun install(spec: ConnectionSpec, keys: AuthorizedKeys, newLogin: AuthMethod? = null, seen: KeyCheckResult.Found? = null): KeyInstallResult {
+        val first = try {
+            seen?.reusable() ?: Login(spec, spec.authMethod)
         } catch (e: Exception) {
             return KeyInstallResult.Failed("Not changed. ${e.message}")
         }
-        return first.use { replaceAndCheck(it, spec, keys, newLogin ?: spec.authMethod) }
+        return first.use {
+            if (seen != null) {
+                val now = try {
+                    read(it)
+                } catch (e: IOException) {
+                    return KeyInstallResult.Failed("Not changed. ${e.message}")
+                }
+                // Already the new Keys: another saved server for the same account got them first.
+                if (now != seen.path to seen.text && now != seen.path to keys.text) {
+                    return KeyInstallResult.Failed("Not changed. The File on the server is no longer the one you checked. Check it again.")
+                }
+            }
+            replaceAndCheck(it, spec, keys, newLogin ?: spec.authMethod)
+        }
+    }
+
+    /** The connection of the check, unless it died while the user was reading. */
+    private fun KeyCheckResult.Found.reusable(): Login? {
+        val login = takeLogin() as? Login ?: return null
+        if (login.client.probe(PROBE_TIMEOUT_MS)) return login
+        login.close()
+        return null
+    }
+
+    /** The file's path, and what is in it, or null without one. Throws with a message for the user. */
+    private fun read(login: Login): Pair<String, String?> {
+        val answer = try {
+            login.client.run(readCommand(login.dropbear))
+        } catch (e: Exception) {
+            throw IOException("The server didn't show its Keys.", e)
+        }
+        // The first such line is the command's, the last end too: what is between is the server's file, whatever it holds.
+        val start = Regex("(?m)^($KEYS_IN|$NO_KEYS_IN)(.*)\n").find(answer)
+        val end = answer.lastIndexOf("\n$END\n")
+        if (start == null || end < start.range.last) {
+            val reason = shownText(if (start == null) answer else answer.substring(start.range.last + 1))
+            throw IOException(if (reason.isEmpty()) "The server didn't show its Keys." else "The server said: $reason")
+        }
+        val text = answer.substring(start.range.last + 1, maxOf(end, start.range.last + 1))
+        return shownText(start.groupValues[2]) to text.takeIf { start.groupValues[1] == KEYS_IN }
     }
 
     private fun replaceAndCheck(first: Login, spec: ConnectionSpec, keys: AuthorizedKeys, login: AuthMethod): KeyInstallResult {
-        val dropbear = first.client.serverVersion.startsWith("dropbear", ignoreCase = true)
+        val dropbear = first.dropbear
         val content = keys.text.toByteArray()
         val answer = runCatching { first.client.run(installCommand(dropbear, content.size), content) }.getOrElse { "" }
         val said = answer.lines().map { it.trim() }
@@ -88,6 +170,7 @@ internal class KeyInstaller(
     /** A connected, signed-in client and its Jump Hosts. Failing, it throws with a message for the user. */
     private inner class Login(spec: ConnectionSpec, auth: AuthMethod) : Closeable {
         val client: SshClient = backend.newClient(policy = spec.policy)
+        val dropbear: Boolean get() = client.serverVersion.startsWith("dropbear", ignoreCase = true)
         private val hops: ProxyChainResources
 
         init {
@@ -168,6 +251,11 @@ private fun findFile(dropbear: Boolean): String =
             }
             ) +
         "if [ -L \"\$f\" ]; then f=\$(readlink -f \"\$f\"); fi; "
+
+/** Prints where the file is and all of it. An end that is missing means it couldn't be read. */
+internal fun readCommand(dropbear: Boolean): String = "sh -c '" + findFile(dropbear) +
+    "if [ -e \"\$f\" ]; then echo; echo \"$KEYS_IN\$f\"; cat \"\$f\" && echo && echo $END; " +
+    "else echo; echo \"$NO_KEYS_IN\$f\"; echo; echo $END; fi'"
 
 /** Reads the new file from its input, all [size] bytes or nothing, and swaps it in with one rename. */
 internal fun installCommand(dropbear: Boolean, size: Int): String = "sh -c '" + findFile(dropbear) +

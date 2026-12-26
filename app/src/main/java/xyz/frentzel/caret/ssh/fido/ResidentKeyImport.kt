@@ -1,5 +1,7 @@
 package xyz.frentzel.caret.ssh.fido
 
+import xyz.frentzel.caret.ssh.publicKeyComment
+
 // COSE key labels and values (RFC 9053) for the two key types OpenSSH supports.
 private const val COSE_KTY = 1
 private const val COSE_CRV = -1
@@ -54,7 +56,7 @@ fun downloadResidentKeys(gate: SecurityKeyGate, label: String): List<ResidentKey
 internal fun residentKeyOf(credential: ResidentCredential): ResidentKey? {
     if (!credential.rpId.startsWith(SSH_APPLICATION_PREFIX)) return null
     val publicKey = skPublicKeyOf(credential.publicKey, credential.rpId) ?: return null
-    val comment = credential.userName?.takeIf { it.isNotBlank() } ?: credential.rpId
+    val comment = publicKeyComment(credential.userName?.takeIf { it.isNotBlank() } ?: credential.rpId)
     return ResidentKey(
         application = credential.rpId,
         userName = credential.userName,

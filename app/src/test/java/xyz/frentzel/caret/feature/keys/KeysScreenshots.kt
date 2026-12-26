@@ -29,6 +29,7 @@ import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.HardwareKeyState
+import xyz.frentzel.caret.ssh.KeyCheckResult
 import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
@@ -175,7 +176,7 @@ class KeysScreenshots {
         runBlocking { credentials.insert(key("Laptop", SampleData.ED25519)) }
         val content: @androidx.compose.runtime.Composable () -> Unit = {
             InstallKeysScreen(
-                installs = installs, keyId = 1, hosts = SampleData.hosts, credentialDao = credentials, onInstall = { _, _, _ -> }, onBack = {},
+                installs = installs, keyId = 1, hosts = SampleData.hosts, credentialDao = credentials, onCheck = {}, onInstall = { _, _, _ -> }, onBack = {},
             )
         }
         if (name == null) compose.screenshot("install-keys", beforeCapture = { compose.act() }, content = content)
@@ -183,6 +184,8 @@ class KeysScreenshots {
     }
 
     private val installs = KeyInstalls()
+
+    private fun read(path: String, text: String) = InstallProgress.Checked(KeyCheckResult.Found(path, text, login = null))
 
     @Test
     fun installKeys() = install(
@@ -192,7 +195,7 @@ class KeysScreenshots {
             onNodeWithText("NAS").performClick()
             onNodeWithText("router.lan").performClick()
             installs.progress[4] = InstallProgress.Done(KeyInstallResult.Installed("/home/admin/.ssh/authorized_keys", withKey = true))
-            installs.progress[6] = InstallProgress.Running
+            installs.progress[6] = read("/etc/dropbear/authorized_keys", "${SampleData.ECDSA} backup job\n")
         },
     )
 
@@ -202,6 +205,7 @@ class KeysScreenshots {
         act = {
             waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("NAS").performClick()
+            installs.progress[4] = read("/home/admin/.ssh/authorized_keys", "${SampleData.ECDSA} backup job\n")
             onNodeWithText("Replace Keys").performScrollTo().performClick()
         },
     )

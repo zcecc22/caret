@@ -8,9 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.lang.ref.WeakReference
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.crypto.CredentialVault
@@ -24,6 +28,8 @@ import xyz.frentzel.caret.core.net.download
 import xyz.frentzel.caret.core.net.httpsUrl
 import xyz.frentzel.caret.feature.host.deleteCredentialIfOrphaned
 import xyz.frentzel.caret.ssh.AuthorizedKeys
+import xyz.frentzel.caret.ssh.ConnectionSpec
+import xyz.frentzel.caret.ssh.KeyCheckResult
 import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.KeyInstaller
 import xyz.frentzel.caret.ssh.resolveConnectionSpec
@@ -32,11 +38,15 @@ import xyz.frentzel.caret.ssh.resolveConnectionSpec
 internal sealed interface InstallProgress {
     data object Waiting : InstallProgress
     data object Running : InstallProgress
+    data class Checked(val result: KeyCheckResult) : InstallProgress
     data class Done(val result: KeyInstallResult) : InstallProgress
 }
 
+/** How long the connections of a check wait for the user's decision; after that, replacing signs in anew. */
+private const val KEEP_LOGINS_MS = 5 * 60_000L
+
 /**
- * The one installation of Public Keys at a time. It outlives its screen, because a server must not
+ * The one check or installation of Public Keys at a time. An installation outlives its screen, because a server must not
  * be left between its old Keys and the check of the new ones.
  */
 internal class KeyInstalls : ViewModel() {
@@ -61,6 +71,14 @@ internal class KeyInstalls : ViewModel() {
     val progress = mutableStateMapOf<Long, InstallProgress>()
     var running by mutableStateOf(false)
         private set
+    var checking by mutableStateOf(false)
+        private set
+    private var expiry: Job? = null
+
+    // Set when the screen is gone, which ends a check: it was only for looking.
+    private var left = false
+
+    private val found get() = progress.values.mapNotNull { ((it as? InstallProgress.Checked)?.result as? KeyCheckResult.Found) }
 
     fun fetch(address: String, get: (java.net.URL) -> String = ::download) {
         if (fetching) return
@@ -85,38 +103,110 @@ internal class KeyInstalls : ViewModel() {
     }
 
     /** One server after the other, so their questions come one at a time; one that fails doesn't stop the rest. */
-    fun start(targets: List<HostEntity>, install: suspend (HostEntity, ComponentActivity?) -> KeyInstallResult) {
+    fun check(targets: List<HostEntity>, check: suspend (HostEntity, ComponentActivity?) -> KeyCheckResult) {
         if (running || targets.isEmpty()) return
-        running = true
+        releaseLogins()
         progress.clear()
-        targets.forEach { progress[it.id] = InstallProgress.Waiting }
-        viewModelScope.launch {
-            try {
-                for (host in targets) {
-                    progress[host.id] = InstallProgress.Running
-                    progress[host.id] = InstallProgress.Done(install(host, activity))
-                }
-            } finally {
-                running = false
+        checking = true
+        run(targets) { host ->
+            // The connection it brings is kept or closed, also if this ends meanwhile.
+            withContext(NonCancellable) {
+                InstallProgress.Checked(check(host, activity)).also { progress[host.id] = it }
             }
         }
     }
 
-    /** Forgets what is done, unless it is still at work: its results then wait for the next visit. */
-    fun close() {
+    /** Only servers that were checked: each keeps its Keys unless they are still what [install] is given. */
+    fun install(targets: List<HostEntity>, install: suspend (HostEntity, KeyCheckResult.Found, ComponentActivity?) -> KeyInstallResult) {
         if (running) return
-        progress.clear()
+        val seen = targets.mapNotNull { host ->
+            ((progress[host.id] as? InstallProgress.Checked)?.result as? KeyCheckResult.Found)?.let { host to it }
+        }.toMap()
+        if (seen.isEmpty()) return
+        run(seen.keys.toList(), onEnd = { closeAll(seen.values) }) { host -> InstallProgress.Done(install(host, seen.getValue(host), activity)) }
+    }
+
+    private fun run(targets: List<HostEntity>, onEnd: () -> Unit = {}, work: suspend (HostEntity) -> InstallProgress) {
+        running = true
+        left = false
+        expiry?.cancel()
+        targets.forEach { progress[it.id] = InstallProgress.Waiting }
+        viewModelScope.launch {
+            try {
+                for (host in targets) {
+                    if (left && checking) break
+                    progress[host.id] = InstallProgress.Running
+                    progress[host.id] = work(host)
+                }
+            } finally {
+                val gone = left && checking || !isActive
+                running = false
+                checking = false
+                onEnd()
+                if (gone) {
+                    releaseLogins()
+                    progress.clear()
+                } else {
+                    expiry = viewModelScope.launch {
+                        delay(KEEP_LOGINS_MS)
+                        releaseLogins()
+                    }
+                }
+            }
+        }
+    }
+
+    /** What was read stays. */
+    private fun releaseLogins() {
+        expiry?.cancel()
+        closeAll(found)
+    }
+
+    // Closing talks to the network.
+    private fun closeAll(checks: Collection<KeyCheckResult.Found>) {
+        if (checks.isNotEmpty()) thread(name = "key-check-close") { checks.forEach { runCatching { it.close() } } }
+    }
+
+    override fun onCleared() = releaseLogins()
+
+    /** Forgets what is done. An installation still at work goes on, and its results wait for the next visit. */
+    fun close() {
+        left = true
         fetched = null
         fetchError = null
+        if (running) return
+        releaseLogins()
+        progress.clear()
     }
 }
 
+/** Reads the Keys of [host]; nothing changes. */
+internal suspend fun checkOn(
+    host: HostEntity,
+    activity: ComponentActivity?,
+    hostDao: HostDao,
+    credentialVault: CredentialVault,
+    installer: KeyInstaller,
+): KeyCheckResult {
+    val spec: ConnectionSpec = try {
+        resolveConnectionSpec(host, hostDao, credentialVault, activity)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return KeyCheckResult.Failed("Not checked. " + unlockProblem(e))
+    }
+    return withContext(Dispatchers.IO) { installer.check(spec) }
+}
+
+private fun unlockProblem(e: Exception) = if (e.isBiometricCancellation()) "You cancelled the unlock." else unlockFailureMessage(e)
+
 /**
- * Installs [keys] on [host]. With [signInWith], the check signs in with that Key, and the server uses
+ * Installs [keys] on [host] in place of those [seen]. With [signInWith], the check signs in with that Key, and the server uses
  * it from then on; its old Password goes, as when it is replaced in the editor.
  */
 internal suspend fun installOn(
     host: HostEntity,
+    seen: KeyCheckResult.Found,
     keys: AuthorizedKeys,
     signInWith: CredentialEntity?,
     activity: ComponentActivity?,
@@ -129,12 +219,14 @@ internal suspend fun installOn(
     val (spec, newLogin) = try {
         resolveConnectionSpec(host, hostDao, credentialVault, activity) to switchTo?.let { credentialVault.resolve(it.id, activity) }
     } catch (e: CancellationException) {
+        withContext(NonCancellable + Dispatchers.IO) { seen.close() }
         throw e
     } catch (e: Exception) {
-        return KeyInstallResult.Failed("Not changed. " + if (e.isBiometricCancellation()) "You cancelled the unlock." else unlockFailureMessage(e))
+        withContext(NonCancellable + Dispatchers.IO) { seen.close() }
+        return KeyInstallResult.Failed("Not changed. " + unlockProblem(e))
     }
     return withContext(NonCancellable) {
-        val result = withContext(Dispatchers.IO) { installer.install(spec, keys, newLogin) }
+        val result = withContext(Dispatchers.IO) { installer.install(spec, keys, newLogin, seen) }
         if (result is KeyInstallResult.Installed && switchTo != null) {
             try {
                 // Read again: it may have been edited or deleted meanwhile.

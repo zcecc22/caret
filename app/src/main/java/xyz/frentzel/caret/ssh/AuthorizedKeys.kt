@@ -25,9 +25,12 @@ internal class AuthorizedKeys private constructor(val text: String, val keys: Li
             return AuthorizedKeys(lines.dropLastWhile { it.isEmpty() }.joinToString("\n", postfix = "\n"), keys)
         }
 
-        private fun parseLine(line: String): AuthorizedKey? {
+        /** One line of a server's own file, or null if it isn't a Key. */
+        internal fun parseLine(line: String): AuthorizedKey? {
             // One line to Caret must be one line to the server.
             if (line.any { it.isISOControl() && it != '\t' }) return null
+            // sshd skips only spaces and tabs.
+            if (line.firstOrNull()?.isWhitespace() != false) return null
             keyOf(line)?.let { return AuthorizedKey(it, null, commentOf(line)) }
             val end = endOfOptions(line) ?: return null
             val rest = line.substring(end).trim(' ', '\t')

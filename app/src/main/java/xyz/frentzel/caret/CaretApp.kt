@@ -65,6 +65,7 @@ import xyz.frentzel.caret.feature.keys.InstallKeysScreen
 import xyz.frentzel.caret.feature.keys.KeyInstalls
 import xyz.frentzel.caret.feature.keys.KeysScreen
 import xyz.frentzel.caret.feature.keys.SignatureHistoryScreen
+import xyz.frentzel.caret.feature.keys.checkOn
 import xyz.frentzel.caret.feature.keys.installOn
 import xyz.frentzel.caret.feature.nav.Screen
 import xyz.frentzel.caret.feature.nav.isNavAtRoot
@@ -228,9 +229,14 @@ internal fun CaretApp(
                 keyId = current.keyId,
                 hosts = hosts.orEmpty(),
                 credentialDao = container.credentialDao,
+                onCheck = { targets ->
+                    installs.check(targets) { host, asking ->
+                        checkOn(host, asking, container.hostDao, container.credentialVault, container.keyInstaller)
+                    }
+                },
                 onInstall = { targets, keys, signInWith ->
-                    installs.start(targets) { host, asking ->
-                        installOn(host, keys, signInWith, asking, container.hostDao, container.credentialDao, container.credentialVault, container.keyInstaller)
+                    installs.install(targets) { host, seen, asking ->
+                        installOn(host, seen, keys, signInWith, asking, container.hostDao, container.credentialDao, container.credentialVault, container.keyInstaller)
                     }
                 },
                 onBack = ::pop,

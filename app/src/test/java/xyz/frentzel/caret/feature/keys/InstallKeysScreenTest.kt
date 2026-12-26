@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +46,7 @@ import xyz.frentzel.caret.testing.verifierIn
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
 import xyz.frentzel.caret.ssh.HostVerificationGate
+import xyz.frentzel.caret.ssh.KeyCheckResult
 import xyz.frentzel.caret.ssh.KeyInstaller
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
@@ -106,8 +109,9 @@ class InstallKeysScreenTest {
             val hosts by hostsFlow.collectAsState(emptyList())
             if (shown) InstallKeysScreen(
                 installs = installs, keyId = startOn, hosts = hosts, credentialDao = db.credentialDao, onBack = {},
+                onCheck = { targets -> installs.check(targets) { host, asking -> checkOn(host, asking, db.hostDao, vault, installer) } },
                 onInstall = { targets, keys, signInWith ->
-                    installs.start(targets) { host, asking -> installOn(host, keys, signInWith, asking, db.hostDao, db.credentialDao, vault, installer) }
+                    installs.install(targets) { host, seen, asking -> installOn(host, seen, keys, signInWith, asking, db.hostDao, db.credentialDao, vault, installer) }
                 },
             )
         }
@@ -120,7 +124,14 @@ class InstallKeysScreenTest {
         done()
     }
 
+    private fun check() {
+        compose.onNodeWithText("Check Servers").performScrollTo().performClick()
+        await { !installs.running }
+        compose.waitForIdle()
+    }
+
     private fun replace() {
+        check()
         compose.onNodeWithText("Replace Keys").performScrollTo().performClick()
         compose.onNodeWithText("Replace").performClick()
         await { !installs.running }
@@ -139,8 +150,76 @@ class InstallKeysScreenTest {
         compose.onNodeWithText("Installed in ${keysFile.path}.").assertExists()
         assertEquals(key.publicKeyLine, keysFile.readText().trim())
         assertEquals(keyId, host().credentialId)
+        await { server.openSessions == 0 }
         // Another server still signs in with that Password.
         assertEquals(passwordId, runBlocking { db.credentialDao.getById(passwordId) }?.id)
+    }
+
+    @Test
+    fun `what goes is shown before anything is replaced, and nothing can be replaced unread`() {
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText("${SampleData.ED25519} backup job\n")
+        show(keyId)
+        compose.onNodeWithText("Router").performClick()
+        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        check()
+        compose.onNodeWithText("Removes 1 Key, adds 1 Key. File: ${keysFile.path}").assertExists()
+        compose.onNodeWithText("Removes backup job").assertExists()
+        compose.onNodeWithText(SampleData.ED25519_FINGERPRINT, substring = true).assertExists()
+        compose.onNodeWithText("Adds laptop").assertExists()
+        assertEquals("${SampleData.ED25519} backup job\n", keysFile.readText())
+        compose.onNodeWithText("Replace Keys").performScrollTo().performClick()
+        compose.onNodeWithText("Router: removes 1 Key, adds 1 Key", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a server with the same Keys is up to date, and has nothing to replace`() {
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText(key.publicKeyLine + "\n")
+        show(keyId)
+        compose.onNodeWithText("Router").performClick()
+        check()
+        compose.onNodeWithText("Up to date. File: ${keysFile.path}").assertExists()
+        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        // Its login can still change.
+        compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
+        compose.onNodeWithText("Replace Keys").assertIsEnabled()
+    }
+
+    @Test
+    fun `leaving after a check lets its connections go`() {
+        show(keyId)
+        compose.onNodeWithText("Router").performClick()
+        check()
+        assertEquals(1, server.openSessions)
+        installs.close()
+        assertTrue(installs.progress.isEmpty())
+        await { server.openSessions == 0 }
+    }
+
+    @Test
+    fun `a check left behind ends without taking the Keys of the next visit`() {
+        val host = runBlocking { db.hostDao.getById(hostId)!! }
+        val answer = kotlinx.coroutines.CompletableDeferred<KeyCheckResult>()
+        installs.check(listOf(host, host.copy(id = 99))) { _, _ -> answer.await() }
+        await { installs.progress[hostId] == InstallProgress.Running }
+        installs.close()
+        installs.fetch("https://example.com/me.keys") { SampleData.ED25519 }
+        await { installs.fetched != null }
+        answer.complete(KeyCheckResult.Failed("late"))
+        await { !installs.running }
+        assertTrue(installs.progress.isEmpty())
+        assertEquals("https://example.com/me.keys", installs.fetched?.first)
+        installs.close()
+        assertNull(installs.fetched)
+    }
+
+    @Test
+    fun `all servers are picked at once`() {
+        show(keyId)
+        compose.onNodeWithText("All servers").performClick()
+        check()
+        assertEquals(2, installs.progress.size)
     }
 
     @Test
@@ -150,7 +229,7 @@ class InstallKeysScreenTest {
         compose.onNodeWithText("Other").performClick()
         replace()
         compose.onNodeWithText("Installed in ${keysFile.path}. Caret signs in with a Password here, so no Key was tested.").assertExists()
-        compose.onNodeWithText("Not changed. Could not reach the server", substring = true).assertExists()
+        compose.onNodeWithText("Not checked. Could not reach the server", substring = true).assertExists()
         assertEquals(passwordId, host().credentialId)
     }
 
@@ -188,7 +267,7 @@ class InstallKeysScreenTest {
     @Test
     fun `without a server it says so`() {
         compose.setContent {
-            if (shown) InstallKeysScreen(installs, null, emptyList(), db.credentialDao, onInstall = { _, _, _ -> }, onBack = {})
+            if (shown) InstallKeysScreen(installs, null, emptyList(), db.credentialDao, onCheck = {}, onInstall = { _, _, _ -> }, onBack = {})
         }
         compose.onNodeWithText("No servers yet").assertExists()
     }

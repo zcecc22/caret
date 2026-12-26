@@ -20,9 +20,17 @@ import org.junit.rules.ExternalResource
  * With [runCommands] a command does run, but with [home] as its home folder, whose
  * `.ssh/authorized_keys` signs in as well.
  *
+ * `ForceCommand` wins over a Key's own `command=`. To test that option, turn [forceCommand] off, and
+ * then give every Key a `command=` ([sessionCommand], or a harmless one): one without gets the user's
+ * real shell and home folder.
+ *
  * [extraConfig] goes at the end of `sshd_config`, for example a `KexAlgorithms` line.
  */
-class OpenSshServer(private val extraConfig: String = "", private val runCommands: Boolean = false) : ExternalResource() {
+class OpenSshServer(
+    private val extraConfig: String = "",
+    private val runCommands: Boolean = false,
+    private val forceCommand: Boolean = true,
+) : ExternalResource() {
     lateinit var dir: File
         private set
 
@@ -30,6 +38,9 @@ class OpenSshServer(private val extraConfig: String = "", private val runCommand
         private set
 
     val home: File get() = File(dir, "home")
+
+    /** The script every session runs. */
+    val sessionCommand: String get() = File(dir, "session.sh").path
 
     val user: String = checkNotNull(System.getProperty("user.name"))
 
@@ -44,7 +55,7 @@ class OpenSshServer(private val extraConfig: String = "", private val runCommand
         run(SSH_KEYGEN, "-q", "-t", "ed25519", "-N", "", "-C", "caret-test-host", "-f", File(dir, "host_key").path)
         File(dir, "authorized_keys").writeText("")
         home.mkdir()
-        val script = File(dir, "session.sh")
+        val script = File(sessionCommand)
         script.writeText(
             """
             |#!/bin/sh
@@ -67,7 +78,7 @@ class OpenSshServer(private val extraConfig: String = "", private val runCommand
             |PasswordAuthentication no
             |KbdInteractiveAuthentication no
             |PubkeyAuthentication yes
-            |ForceCommand ${script.path}
+            |${if (forceCommand) "ForceCommand ${script.path}" else ""}
             |AllowTcpForwarding yes
             |AllowAgentForwarding no
             |X11Forwarding no

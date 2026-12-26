@@ -24,7 +24,9 @@ class AuthorizedKeysTest {
         fun refusal(text: String) = runCatching { AuthorizedKeys.parse(text) }.exceptionOrNull()?.message.orEmpty()
         assertEquals("There are no Public Keys in it.", refusal(""))
         assertEquals("There are no Public Keys in it.", refusal("# nothing yet\n"))
-        listOf("<!DOCTYPE html>", "ssh-ed25519 AAAA", "command=\"unclosed ${SampleData.ECDSA}", "a b ${SampleData.ECDSA}", "x\u0000 ${SampleData.ECDSA}")
+        listOf("<!DOCTYPE html>", "ssh-ed25519 AAAA", "command=\"unclosed ${SampleData.ECDSA}", "a b ${SampleData.ECDSA}", "x\u0000 ${SampleData.ECDSA}",
+            // sshd ends the options at a space or tab only, so it reads no Key here.
+            "no-pty\u2003${SampleData.ECDSA}", "no-pty \u00A0${SampleData.ECDSA}")
             .forEach { assertTrue(it, refusal("${SampleData.ED25519}\n$it\n").startsWith("Line 2 is not a Public Key")) }
         assertTrue(refusal((SampleData.ED25519 + "\n").repeat(201)).startsWith("There are more than"))
     }

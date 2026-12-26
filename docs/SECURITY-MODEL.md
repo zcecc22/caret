@@ -23,7 +23,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |
 | Installing Public Keys shows every Key first, and refuses a File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
-| Installed Keys stay only if a second login works; if it doesn't, the old File is put back over the first connection. Half a File is never installed. | `LiveServerKeyInstallTest` (also the real `sshd`) |
+| Installed Keys stay only if a second login works and gets a Shell; if it doesn't, the old File is put back over the first connection. Half a File is never installed. | `LiveServerKeyInstallTest` (also the real `sshd`) |
 | Errors about a Private Key never quote it. | `KeyFormatsContractTest` |
 
 ## The connection

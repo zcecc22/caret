@@ -14,9 +14,10 @@ private const val INSTALLED = "caret-installed "
 private const val INSTALLED_FIRST = "caret-installed-first "
 private const val UNCHANGED = "caret-unchanged"
 private const val RESTORED = "caret-restored"
+private const val WORKS = "caret-works"
 
 internal sealed interface KeyInstallResult {
-    /** The Keys are in [path], and a new login worked; [withKey] if it was one with a Key, not a Password. */
+    /** The Keys are in [path], and a new login worked and ran a command; [withKey] if it was one with a Key, not a Password. */
     data class Installed(val path: String, val withKey: Boolean) : KeyInstallResult
 
     /** [message] says what state the server is in, and why. */
@@ -25,8 +26,9 @@ internal sealed interface KeyInstallResult {
 
 /**
  * Replaces the `authorized_keys` of a server's user. The connection that did it stays open until a
- * second login has worked; if that fails, for whatever reason, it puts the old file back. So a wrong
- * Key, a file the server doesn't read, or a dropped network can't lock the user out.
+ * second login has worked and run a command: a Key can be let in with options that leave it no Shell.
+ * If that fails, for whatever reason, it puts the old file back. So a wrong Key, a file the server
+ * doesn't read, or a dropped network can't lock the user out.
  */
 internal class KeyInstaller(
     private val backend: SshBackend,
@@ -62,13 +64,18 @@ internal class KeyInstaller(
             val reason = shownText(said.filter { it != UNCHANGED }.joinToString(" "))
             return KeyInstallResult.Failed("Not changed. " + if (reason.isEmpty()) "The server couldn't write the File." else "The server said: $reason")
         }
-        val failure = runCatching { Login(spec, login).close() }.exceptionOrNull()
+        val failure = runCatching {
+            Login(spec, login).use {
+                val works = runCatching { WORKS in it.client.run("echo; echo $WORKS").lines().map(String::trim) }.getOrDefault(false)
+                if (!works) throw IOException("The login worked, but got no Shell: options of the Key may forbid it.")
+            }
+        }.exceptionOrNull()
         if (failure == null) {
             runCatching { first.client.run(forgetCommand(dropbear)) }
             return KeyInstallResult.Installed(path, withKey = login is AuthMethod.PrivateKey || login is AuthMethod.HardwareKey)
         }
         val restored = runCatching { RESTORED in first.client.run(restoreCommand(dropbear, hadFile)).lines().map { it.trim() } }.getOrDefault(false)
-        val why = "Caret couldn't sign in again. ${failure.message}"
+        val why = "Caret couldn't use the new login. ${failure.message}"
         return KeyInstallResult.Failed(
             when {
                 restored -> "The old Keys are back. $why"

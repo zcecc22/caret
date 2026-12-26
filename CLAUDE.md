@@ -149,7 +149,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   command: `GIT_FILE` allows only characters that mean nothing there.
 - Installing Public Keys (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`) replaces
   `authorized_keys` with a saved Key or the File at an https URL, fetched by the phone and reviewed there
-  (the user's call, 2026-12-26). The first connection stays open until a second login worked, or it puts the
+  (the user's call, 2026-12-26). The first connection stays open until a second login ran a command, or it puts the
   old File back. OpenWrt's Dropbear reads root's Keys from `/etc/dropbear`; Debian's has that folder too but
   reads `~/.ssh`, so being Dropbear isn't enough. The commands run in `sh -c '…'`: no single quote,
   backslash or exclamation mark in them. A change needs `LiveServerKeyInstallTest`.

@@ -30,7 +30,8 @@ internal class AuthorizedKeys private constructor(val text: String, val keys: Li
             if (line.any { it.isISOControl() && it != '\t' }) return null
             keyOf(line)?.let { return AuthorizedKey(it, null, commentOf(line)) }
             val end = endOfOptions(line) ?: return null
-            val rest = line.substring(end).trim()
+            val rest = line.substring(end).trim(' ', '\t')
+            if (rest.firstOrNull()?.isWhitespace() != false) return null
             return keyOf(rest)?.let { AuthorizedKey(it, line.substring(0, end), commentOf(rest)) }
         }
 
@@ -39,7 +40,7 @@ internal class AuthorizedKeys private constructor(val text: String, val keys: Li
 
         private fun commentOf(text: String) = text.split(Regex("\\s+"), limit = 3).getOrNull(2)
 
-        /** The first space outside quotes, as sshd reads it: `\"` doesn't end a quote. */
+        /** The first space or tab outside quotes, and no other blank, as sshd reads it: `\"` doesn't end a quote. */
         private fun endOfOptions(line: String): Int? {
             var quoted = false
             var i = 0
@@ -47,7 +48,7 @@ internal class AuthorizedKeys private constructor(val text: String, val keys: Li
                 when {
                     line[i] == '\\' && line.getOrNull(i + 1) == '"' -> i++
                     line[i] == '"' -> quoted = !quoted
-                    !quoted && line[i].isWhitespace() -> return i
+                    !quoted && (line[i] == ' ' || line[i] == '\t') -> return i
                 }
                 i++
             }

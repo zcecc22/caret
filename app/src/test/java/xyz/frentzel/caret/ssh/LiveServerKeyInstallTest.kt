@@ -25,6 +25,7 @@ import xyz.frentzel.caret.testing.verifierIn
 class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     @get:Rule val server = TestSshServer()
     @get:Rule val openSsh = OpenSshServer(runCommands = true)
+    @get:Rule val keyCommands = OpenSshServer(runCommands = true, forceCommand = false)
     @get:Rule val dir = TemporaryFolder()
 
     private val gate = HostVerificationGate()
@@ -190,7 +191,8 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         server.commands.clear()
         server.setVersion("dropbear_2024.86")
         installer.install(spec(login(old)), fileOf(old))
-        assertTrue(server.commands.isNotEmpty() && server.commands.all { "/etc/dropbear" in it })
+        val onFiles = server.commands.filter { "authorized_keys" in it }
+        assertTrue(onFiles.isNotEmpty() && onFiles.all { "/etc/dropbear" in it })
     }
 
     @Test
@@ -202,5 +204,17 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         val failed = installer.install(spec.copy(authMethod = login(new)), AuthorizedKeys.parse(SampleData.ED25519)) as KeyInstallResult.Failed
         assertTrue(failed.message, failed.message.startsWith("The old Keys are back."))
         assertEquals(new.publicKeyLine, file.readText().trim())
+    }
+
+    /** It signs in, so only trying to use the login shows it. */
+    @Test
+    fun `a Key whose options leave it no Shell is taken back`() {
+        val before = "command=\"${keyCommands.sessionCommand}\" ${old.publicKeyLine}\n"
+        val file = File(keyCommands.home, ".ssh/authorized_keys").apply { parentFile!!.mkdirs(); writeText(before) }
+        val spec = ConnectionSpec("127.0.0.1", keyCommands.port, keyCommands.user, login(old), hostId = null)
+        val limited = AuthorizedKeys.parse("restrict,command=\"echo backups only\" ${new.publicKeyLine}")
+        val failed = installer.install(spec, limited, login(new))
+        assertTrue("$failed", failed is KeyInstallResult.Failed && failed.message.startsWith("The old Keys are back."))
+        assertEquals(before, file.readText())
     }
 }

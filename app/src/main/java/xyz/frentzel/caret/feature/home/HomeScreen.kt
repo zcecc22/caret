@@ -39,6 +39,7 @@ import xyz.frentzel.caret.feature.host.hostDeleteBlockReason
 import xyz.frentzel.caret.feature.session.sessionDisplayName
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.ssh.SessionSummary
+import xyz.frentzel.caret.ssh.sessionLabel
 import xyz.frentzel.caret.ui.design.AlertDialog
 import xyz.frentzel.caret.ui.design.EmptyState
 import xyz.frentzel.caret.ui.design.GroupedSection
@@ -189,7 +190,9 @@ fun HomeScreen(
                 }
                 items(servers, key = { host -> "host-${host.id}" }) { host ->
                     // One that ended can still be listed beside a live one: the live one is meant.
-                    val sessions = liveSessions.filter { it.hostId == host.id }
+                    // One to the address it had before an edit isn't: a tap goes where the tile says.
+                    val address = sessionLabel(host.username, host.hostname, host.port)
+                    val sessions = liveSessions.filter { it.hostId == host.id && it.label == address }
                     val session = sessions.firstOrNull { it.status in TRANSITIONAL_OR_LIVE } ?: sessions.firstOrNull()
                     HostTile(
                         displayName = host.label ?: host.hostname,

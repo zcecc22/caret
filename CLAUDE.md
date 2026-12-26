@@ -189,6 +189,11 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   Reconnect delays grow (2 s to 30 s) across drops too, and start over only once a connection has
   lasted 30 s. A change to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
   reset, stalled connect) on both backends. `tools/bakeoff.sh` compares the backends over many runs.
+- A manual retry goes through `ServerConnector.reconnect`: the server as it is saved now, with only those of the
+  Session's Keys the server still forwards, never an added one. Automatic reconnects keep the old
+  spec: they must never prompt. `SessionManager` writes an entry's status and its `generation` check
+  under the entry's lock, and copies a concurrent collection with `ArrayList(...)`, not `toList()`,
+  which throws if the only element goes meanwhile.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 
@@ -327,6 +332,8 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
   its sound, and the fingerprint prompt right after the tap), also with a chip-enforced Key.
 - On the phone: the chip-enforced fingerprint and Share Proof with a new test Key, a Session that
   dropped in the background asking at once when Caret opens, and a real YubiKey over USB and NFC.
+- On an Android 17 phone: with the local network permission refused, a local server's failure says so, and
+  Allow Access asks, or opens the system settings once Android has stopped asking.
 - Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and from a URL on the phone.
 - A login with a Verification Code against OpenSSH with PAM.
 - A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`

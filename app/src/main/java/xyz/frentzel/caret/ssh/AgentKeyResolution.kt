@@ -12,16 +12,16 @@ import xyz.frentzel.caret.ssh.port.KeyFormats
  * agent matches blobs by exact bytes and refuses `*-cert-v01@openssh.com`, so a certificate-form
  * public key would be advertised and then never signable.
  */
-internal fun KeyFormats.agentKeyFrom(auth: AuthMethod, label: String): AgentKey =
+internal fun KeyFormats.agentKeyFrom(auth: AuthMethod, label: String, credentialId: Long? = null): AgentKey =
     when (auth) {
         is AuthMethod.PrivateKey -> {
             val decoded = decode(auth.privateKeyPem, auth.passphrase)
             AgentKey(
                 signerOf(decoded, auth, owner = null), label, auth.signApproval, auth.securityKey,
-                (decoded as? DecodedKey.SecurityKey)?.key,
+                (decoded as? DecodedKey.SecurityKey)?.key, credentialId,
             )
         }
-        is AuthMethod.HardwareKey -> AgentKey(signerFor(auth), label, auth.signApproval)
+        is AuthMethod.HardwareKey -> AgentKey(signerFor(auth), label, auth.signApproval, credentialId = credentialId)
         is AuthMethod.Password, is AuthMethod.KeyboardInteractive ->
             error("Only key credentials can be offered to an agent")
     }
@@ -32,4 +32,4 @@ internal suspend fun KeyFormats.resolveAgentKeys(
     credentialVault: CredentialVault,
     activity: ComponentActivity,
 ): List<AgentKey> =
-    keys.map { agentKeyFrom(credentialVault.resolve(it.id, activity), credentialLabel(it)) }
+    keys.map { agentKeyFrom(credentialVault.resolve(it.id, activity), credentialLabel(it), it.id) }

@@ -175,8 +175,10 @@ before v0.17.0 have no proof.
   allow them. The session sheet shows what was negotiated.
 - Jump hosts (ProxyJump), also several in a row.
 - Dropped connections reconnect on their own, and stop when the server refuses the login or its host key
-  changes. A connection that silently died is noticed within a minute, and at once when the phone changes
-  network. A failed one shows which step failed.
+  changes, with a notification that says so. A connection that silently died is noticed within a minute, and
+  at once when the phone changes network. A failed one shows which step failed, and Retry uses the server's
+  settings as they are now.
+- Paste an `ssh` command or `ssh://` address into Hostname, and the port and username are filled in too.
 - A session that must survive drops needs tmux or screen on the server: Caret opens a plain login shell.
 
 ### Terminal

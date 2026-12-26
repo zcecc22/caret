@@ -33,6 +33,13 @@ enum class CryptoPolicy(
     );
 
     companion object {
+        private val legacyOnly = (LEGACY.keyExchange + LEGACY.ciphers + LEGACY.macs).toSet() -
+            (MODERN.keyExchange + MODERN.ciphers + MODERN.macs).toSet()
+
+        /** Whether allowing legacy algorithms adds one of [offered], what a server listed where nothing matched. */
+        fun legacyHelps(policy: CryptoPolicy, offered: Collection<String>): Boolean =
+            policy != LEGACY && offered.any { it in legacyOnly }
+
         fun of(allowLegacy: Boolean): CryptoPolicy = if (allowLegacy) LEGACY else MODERN
     }
 }
@@ -90,5 +97,8 @@ data class Negotiated(val kex: String, val hostKey: String, val cipher: String, 
     }
 }
 
-/** Key exchange found nothing both sides accept: the server needs algorithms the policy leaves out. */
-class SshNegotiationFailed(message: String, cause: Throwable?) : IOException(message, cause)
+/**
+ * Key exchange found nothing both sides accept. [legacyHelps]: the server offered something that
+ * [CryptoPolicy.LEGACY] accepts and the policy in use doesn't.
+ */
+class SshNegotiationFailed(message: String, cause: Throwable?, val legacyHelps: Boolean) : IOException(message, cause)

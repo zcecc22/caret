@@ -19,6 +19,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | Text a Host puts in a request, a commit or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest`, `GitContentTest` |
 | Every use of a Key is in its Signature History, on this phone only. | `SignatureHistoryTest`, `LiveServerAuthTest`, `OpenSshAgentTest` |
 | A forwarded agent offers only the Keys you picked for that server, and never sends a Private Key. | `AgentForwardingTest`, `AgentKeyResolutionTest` |
+| Retrying a Session never forwards a Key you have since deselected or deleted, or one it didn't forward before, and a Key you have since set to confirm its Signatures asks. | `MainActivityTest` |
 | A Security Key's PIN goes to the Security Key and is never stored. | `LiveServerSecurityKeyTest`, `SecurityKeyGateTest` |
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |

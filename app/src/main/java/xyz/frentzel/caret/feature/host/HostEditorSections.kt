@@ -48,8 +48,12 @@ internal fun ServerFields(form: HostEditorState) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = form.hostname,
-            onValueChange = { form.hostname = it },
+            onValueChange = form::enterHostname,
             label = { Text("Hostname") },
+            isError = !isHostname(form.hostname),
+            supportingText = if (isHostname(form.hostname)) null else {
+                { Text("Enter only a Hostname or IP address") }
+            },
             keyboardOptions =
                 KeyboardOptions(
                     keyboardType = KeyboardType.Uri,

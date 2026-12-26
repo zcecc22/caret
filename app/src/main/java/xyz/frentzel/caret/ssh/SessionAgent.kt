@@ -142,7 +142,7 @@ internal class SessionAgent(
     fun end() {
         takeKeysBack()
         jobs.forEach { it.cancel() }
-        channels.toList().also { channels.clear() }.forEach { channel ->
+        ArrayList(channels).also { channels.clear() }.forEach { channel ->
             runCatching { channel.input.close() }
             scope.launch(Dispatchers.IO) { runCatching { channel.close() } }
         }

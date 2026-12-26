@@ -49,7 +49,7 @@ class SessionsScreenRestoreTest {
         val second = open("beta.invalid")
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            CaretTheme { SessionsScreen(sessionManager = manager, onNewSession = {}, initialSessionId = first) }
+            CaretTheme { SessionsScreen(sessionManager = manager, onNewSession = {}, onReconnect = {}, initialSessionId = first) }
         }
         compose.waitForIdle()
         assertEquals(first, manager.shownSessionId)

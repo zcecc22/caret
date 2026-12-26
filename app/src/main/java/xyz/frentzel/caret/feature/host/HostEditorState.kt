@@ -138,6 +138,17 @@ internal class HostEditorState(draft: HostDraft) {
     /** A save in flight: a second tap on Save would otherwise insert the new server twice. */
     var saving by mutableStateOf(false)
 
+    /** More than a character at once was pasted: an address or `ssh` command then fills in all it names. */
+    fun enterHostname(text: String) {
+        // What changed, not how much longer it got: a paste can replace something longer.
+        val before = text.commonPrefixWith(hostname).length
+        val after = text.drop(before).commonSuffixWith(hostname.drop(before)).length
+        val pasted = if (text.length - before - after > 1) parsePastedAddress(text) else null
+        hostname = pasted?.hostname ?: text
+        pasted?.port?.let { port = it }
+        pasted?.username?.let { username = it }
+    }
+
     fun fields() = HostFormFields(
         label, hostname, port, username, color, agentForwarding, agentKeyIds, proxyJumpHostId, allowLegacyAlgorithms,
     )
@@ -186,7 +197,7 @@ internal class HostEditorState(draft: HostDraft) {
             }
 
     fun canSave(loginKeyIds: List<Long>): Boolean =
-        !saving && hostname.isNotBlank() && username.isNotBlank() && validPort(port) != null &&
+        !saving && hostname.isNotBlank() && isHostname(hostname) && username.isNotBlank() && validPort(port) != null &&
             (keepExistingCredential ||
                 when (authKind) {
                     AuthKind.PASSWORD -> password.isNotEmpty()

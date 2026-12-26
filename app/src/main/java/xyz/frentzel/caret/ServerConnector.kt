@@ -10,6 +10,8 @@ import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.ui.offeredAgentKeys
 import xyz.frentzel.caret.ssh.AgentKey
+import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.SignApproval
 import xyz.frentzel.caret.ssh.resolveAgentKeys
 import xyz.frentzel.caret.ssh.resolveConnectionSpec
 
@@ -57,6 +59,40 @@ internal class ServerConnector(
                 if (!e.isBiometricCancellation()) onError(title, unlockFailureMessage(e))
             }
         }.invokeOnCompletion { connecting -= host.id }
+    }
+
+    /** Sessions being retried, until their Credential is unlocked. Main thread only. */
+    private val retrying = mutableSetOf<Long>()
+
+    /**
+     * Retries an ended Session with its server as it is saved now, so a corrected Password or setting
+     * counts. Of the Keys it forwarded, one the server no longer forwards, or that was deleted, is left
+     * out, and one set to confirm Signatures since asks; none is added. If the Credential can't be unlocked, the Session stays as it was.
+     */
+    fun reconnect(sessionId: Long) {
+        val summary = container.sessionManager.summaries.value.firstOrNull { it.id == sessionId } ?: return
+        if (summary.status != SessionStatus.FAILED && summary.status != SessionStatus.DISCONNECTED) return
+        val hostId = summary.hostId ?: return container.sessionManager.reconnectNow(sessionId)
+        if (!retrying.add(sessionId)) return
+        scope.launch {
+            try {
+                // Deleted since: the Session can still be retried as it was, without the Keys.
+                val host = container.hostDao.getById(hostId)
+                val spec = host?.let { resolveConnectionSpec(it, container.hostDao, container.credentialVault, activity) }
+                val forwarded = offeredAgentKeys(host, host?.agentKeyIds.orEmpty(), container.credentialDao::getById).associateBy { it.id }
+                container.sessionManager.reconnectNow(sessionId, spec) { key ->
+                    forwarded[key.credentialId]?.let { saved ->
+                        if (saved.confirmEachSignature && key.signApproval == null) {
+                            key.asking(SignApproval(container.signatureGate, key.label))
+                        } else key
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!e.isBiometricCancellation()) onError("Couldn't unlock Credential", unlockFailureMessage(e))
+            }
+        }.invokeOnCompletion { retrying -= sessionId }
     }
 
     /** A Key that can't be unlocked costs the forwarding, never the connection. */

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,8 @@ internal fun FailedSessionCard(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     trace: ConnectTrace? = null,
+    /** Set if Android's local network permission is what is missing. */
+    onAllowLocalNetwork: (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier.widthIn(max = 420.dp),
@@ -49,6 +52,9 @@ internal fun FailedSessionCard(
         ) {
             Text("Couldn't connect", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
             if (trace?.target != null) ConnectChecklist(trace, error) else Text(error, style = MaterialTheme.typography.bodyMedium)
+            if (onAllowLocalNetwork != null) {
+                OutlinedButton(onClick = onAllowLocalNetwork, modifier = Modifier.fillMaxWidth()) { Text("Allow Access") }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

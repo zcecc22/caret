@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
 import java.net.ConnectException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import xyz.frentzel.caret.ssh.fido.SecurityKeyFailed
@@ -55,8 +56,10 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
             }
         // The library lists both sides' algorithms, which says nothing to most people; the fix is a
         // setting on the server, so name it.
-        e.causes().any { it is SshNegotiationFailed } ->
+        e.causes().any { it is SshNegotiationFailed && it.legacyHelps } ->
             "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings."
+        e.causes().any { it is SshNegotiationFailed } ->
+            "The server offers no algorithms Caret supports, not even with Allow Legacy Algorithms."
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".
         e is ConnectException -> "Could not reach the server: nothing accepted a connection on that Host and port."
@@ -64,6 +67,30 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
         e is SocketTimeoutException -> "The server did not respond in time."
         else -> e.message ?: "Connection failed"
     }
+
+internal const val LOCAL_NETWORK_BLOCKED =
+    "Android is blocking Caret from the local network, where this server is. Allow access to devices on it, then retry."
+
+/**
+ * Whether a missing local network permission can be the cause: the first machine, the only one dialled
+ * from the phone itself, didn't answer. Refusing the connection is an answer.
+ */
+internal fun mayBeLocalNetworkBlock(e: Throwable, trace: ConnectTrace?): Boolean =
+    trace?.hops?.firstOrNull()?.steps?.get(ConnectStep.REACH) == StepState.FAILED &&
+        e.causes().any { it is SocketTimeoutException || it is SocketException } &&
+        e.causes().none { it.message?.contains("refused", ignoreCase = true) == true }
+
+/** Why reconnecting stopped, for a notification: fixed wording, so nothing a server sent gets there. */
+internal fun Throwable.stopReason(): String = when {
+    causes().any { it is SecurityKeyRefused || it is SecurityKeyFailed } -> "Signing in needs your Security Key."
+    causes().any { it is HardwareKeyLost } -> "The Key can't be used any more."
+    signRefusal() == SignRefusal.DECLINED -> "You refused the Signature."
+    signRefusal() == SignRefusal.TIMED_OUT -> "The fingerprint prompt timed out."
+    signRefusal() != null -> "Android couldn't check your fingerprint."
+    causes().any { it is SshHostKeyRejected } -> "The server's Host Key wasn't accepted."
+    causes().any { it is SshNegotiationFailed } -> "The server offers no algorithms Caret accepts."
+    else -> "Signing in failed."
+}
 
 /**
  * Whether trying the same connection again can only fail the same way: the user refused or ignored

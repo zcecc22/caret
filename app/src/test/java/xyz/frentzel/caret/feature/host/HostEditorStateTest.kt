@@ -107,4 +107,37 @@ class HostEditorStateTest {
     fun `text that is no Certificate is refused`() {
         assertEquals("Not an OpenSSH Certificate", certificateProblem("hello", null))
     }
+
+    @Test
+    fun `a pasted ssh command fills in the address, and typing doesn't`() {
+        val form = newForm()
+        form.enterHostname("ssh -p 2222 deploy@prod.example.com")
+        assertEquals(listOf("prod.example.com", "2222", "deploy"), listOf(form.hostname, form.port, form.username))
+        // Pasting only a name leaves the rest as it was.
+        form.enterHostname("staging.example.com")
+        assertEquals(listOf("staging.example.com", "2222", "deploy"), listOf(form.hostname, form.port, form.username))
+
+        val typed = newForm()
+        "a@b".indices.forEach { typed.enterHostname("a@b".take(it + 1)) }
+        assertEquals("a@b", typed.hostname)
+        assertEquals("", typed.username)
+    }
+
+    @Test
+    fun `a command pasted over a longer Hostname is read too`() {
+        val form = newForm()
+        form.enterHostname("a-long-name.internal.example.com")
+        form.enterHostname("ssh -p 23 bob@nas")
+        assertEquals(listOf("nas", "23", "bob"), listOf(form.hostname, form.port, form.username))
+    }
+
+    @Test
+    fun `a command left in Hostname can't be saved`() {
+        val form = newForm().apply { username = "alice"; password = "x" }
+        form.enterHostname("ssh -J bastion prod")
+        assertEquals("ssh -J bastion prod", form.hostname)
+        assertFalse(form.canSave(emptyList()))
+        form.enterHostname("prod")
+        assertTrue(form.canSave(emptyList()))
+    }
 }

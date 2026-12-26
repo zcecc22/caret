@@ -21,11 +21,15 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.net.NetworkMonitor
+import xyz.frentzel.caret.core.net.localNetworkBlocked
+import xyz.frentzel.caret.core.net.resolvesLocal
 import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.ssh.port.Negotiated
+import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.SshBackend
 
 /** The known_hosts file every Session trusts. */
@@ -78,6 +82,8 @@ data class SessionSummary(
     val agentForwarding: Boolean = false,
     /** How far the failed attempt got; set only while [status] is FAILED. */
     val trace: ConnectTrace? = null,
+    /** The attempt failed because Android keeps Caret off the local network, which only the user can change. */
+    val localNetworkBlocked: Boolean = false,
     /** What the target's key exchange settled on; set only while [status] is CONNECTED. */
     val negotiated: Negotiated? = null,
     /**
@@ -125,6 +131,10 @@ class SessionManager(
     @VisibleForTesting
     internal var reconnectInitialDelayMs: Long = RECONNECT_INITIAL_DELAY_MS
 
+    /** Whether Android's missing permission can be why this address didn't answer; a test seam. */
+    @VisibleForTesting
+    internal var networkBlocked: (host: String) -> Boolean = { localNetworkBlocked(context) && resolvesLocal(it) }
+
     /** How long a connection must last for a drop to be retried at once again; a test seam. */
     @VisibleForTesting
     internal var stableAfterMs: Long = STABLE_AFTER_MS
@@ -149,14 +159,16 @@ class SessionManager(
 
     private class Entry(
         val id: Long,
-        val spec: ConnectionSpec,
-        val label: String,
+        // Replaced, with the label, by a manual retry of a saved server: see reconnectNow.
+        @Volatile var spec: ConnectionSpec,
+        @Volatile var label: String,
         // Outlives a drop so a reconnect re-forwards without asking again, and dies with
         // the tab. Not on [spec], which the background resolver builds too.
         @Volatile var agentKeys: List<AgentKey>,
         @Volatile var connection: SshConnection,
         @Volatile var status: SessionStatus,
         @Volatile var error: String? = null,
+        @Volatile var localNetworkBlocked: Boolean = false,
         // The last connection's screen, kept while a new one is dialled: see SessionSummary.screen.
         @Volatile var lastScreen: TerminalEmulator? = null,
         // Published as SessionSummary.connectedAtElapsedRealtime: see that field's doc for why the
@@ -206,7 +218,7 @@ class SessionManager(
         entries[id] = Entry(
             id,
             spec,
-            "${spec.username}@${spec.hostname}:${spec.port}",
+            spec.label,
             agentKeys.toList(),
             connection,
             SessionStatus.CONNECTING,
@@ -255,15 +267,22 @@ class SessionManager(
     }
 
     /**
-     * Manual retry for a session sitting in DISCONNECTED or FAILED.
+     * Manual retry for a session sitting in DISCONNECTED or FAILED. [freshSpec] is the saved server as
+     * it is now, so what the user just corrected in its settings is what is dialled. Of the Keys this
+     * Session forwards, only those [stillForwarded] returns stay; none is ever added.
      */
-    fun reconnectNow(id: Long) {
+    internal fun reconnectNow(id: Long, freshSpec: ConnectionSpec? = null, stillForwarded: (AgentKey) -> AgentKey? = { it }) {
         val entry = entries[id] ?: return
         // Claimed under the lock, before the coroutine starts: a second tap in that window would
         // otherwise see FAILED still and start a second connection.
         synchronized(entry) {
             if (entry.status == SessionStatus.CONNECTING || entry.status == SessionStatus.RECONNECTING || entry.status == SessionStatus.CONNECTED) return
             entry.status = SessionStatus.CONNECTING
+            if (freshSpec != null) {
+                entry.spec = freshSpec
+                entry.label = freshSpec.label
+            }
+            entry.agentKeys = entry.agentKeys.mapNotNull(stillForwarded)
         }
         publish()
         entry.retryDelayMs = reconnectInitialDelayMs
@@ -301,6 +320,8 @@ class SessionManager(
      */
     fun closeSession(id: Long) {
         val entry = entries.remove(id) ?: return
+        // An attempt still unwinding says nothing more, or an alert could outlive the tab.
+        synchronized(entry) { entry.generation.incrementAndGet() }
         sessionAlerts.forget(id)
         entry.backoffJob?.cancel()
         entry.agentKeys = emptyList()
@@ -308,7 +329,7 @@ class SessionManager(
         hostVerificationGate.cancelSession(id)
         signApprovalsOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
         securityKeysOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
-        entry.cancelQuestions()
+        cancelQuestions(entry.spec.prompters(entry.label))
         publish()
     }
 
@@ -319,18 +340,16 @@ class SessionManager(
     fun stopForwarding(id: Long) {
         val entry = entries[id] ?: return
         // First, or a reconnect starting now would still be given them.
-        entry.agentKeys = emptyList()
+        synchronized(entry) { entry.agentKeys = emptyList() }
         entry.connection.stopForwarding()
         publish()
     }
 
-    private fun Entry.prompters() = spec.prompters(label)
-
-    private fun Entry.cancelQuestions() = prompters().forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
+    private fun cancelQuestions(prompters: List<Pair<Prompter, String>>) = prompters.forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
 
     /** The persistent notification's "disconnect all" action, and used when the user explicitly wants a clean slate. */
     fun disconnectAll() {
-        entries.keys.toList().forEach { closeSession(it) }
+        entries.keys.forEach { closeSession(it) }
     }
 
     private fun newConnection(id: Long): SshConnection =
@@ -362,19 +381,22 @@ class SessionManager(
     // Unguarded, that write lands after the DISCONNECTED one and overwrites it, leaving a dead
     // session showing connected forever with no reader and no backoff.
     //
-    // Reasoned from the code, not reproduced: hitting the window needs sub-millisecond timing that
-    // typing `exit` into a connected shell doesn't exercise. myGeneration is snapshotted before
+    // myGeneration is snapshotted before
     // connect(); handleDisconnected() bumps it, so the promotion only lands if nothing intervened.
+    // Both hold the entry's lock over the bump or the check and what they write after it.
     //
     // [retry] is one of reconnectWithBackoff's: the session stays RECONNECTING throughout, unless
     // another try would be pointless. It is one long wait to the user, not a failure per attempt.
     private suspend fun attemptConnect(entry: Entry, retry: Boolean = false) {
         val size = entry.lastSize ?: return
+        val spec = entry.spec
+        val prompters = spec.prompters(entry.label)
         val myGeneration = entry.generation.incrementAndGet()
         entry.status = if (retry) SessionStatus.RECONNECTING else SessionStatus.CONNECTING
         if (!retry) entry.error = null
         entry.agentRefused = false
         entry.retryPointless = false
+        entry.localNetworkBlocked = false
         // A reconnect is a new connection, so its uptime starts over instead of counting through
         // the gap: see SessionSummary.connectedAtElapsedRealtime.
         entry.connectedAtElapsedRealtime = null
@@ -390,36 +412,38 @@ class SessionManager(
         )
         // Re-labelled on every attempt (including reconnects), since cancel() below clears it - see
         // KeyboardInteractiveGate.label's doc.
-        entry.prompters().forEach { (prompter, asking) -> keyboardInteractiveGate.label(prompter, asking) }
+        prompters.forEach { (prompter, asking) -> keyboardInteractiveGate.label(prompter, asking) }
         // Read fresh on every attempt, so a Settings edit made while disconnected applies on reconnect.
         val profile = TerminalProfilePreferences.get(context)
         try {
             entry.connection.connect(
-                entry.spec.hostname,
-                entry.spec.port,
-                entry.spec.username,
-                entry.spec.authMethod,
+                spec.hostname,
+                spec.port,
+                spec.username,
+                spec.authMethod,
                 knownHosts,
                 size.cols,
                 size.rows,
                 cellWidthPx = size.cellWidthPx,
                 cellHeightPx = size.cellHeightPx,
-                hops = entry.spec.proxyHops,
+                hops = spec.proxyHops,
                 agentKeys = entry.agentKeys,
-                policy = entry.spec.policy,
+                policy = spec.policy,
             )
             if (discardIfClosed(entry)) return
-            if (entry.generation.get() == myGeneration) {
-                entry.status = SessionStatus.CONNECTED
-                entry.connectedOnce = true
-                entry.lastScreen = null
-                entry.error = null
-                // Same generation guard as the status write it accompanies: a stale attempt that
-                // loses the CONNECTED race must not leave a connect instant behind either, or a
-                // dead session would show a running clock.
-                entry.connectedAtElapsedRealtime = SystemClock.elapsedRealtime()
-                // No-ops unless this session was reported dropped, so a first connect stays quiet.
-                sessionAlerts.reconnected(entry.id, entry.label)
+            synchronized(entry) {
+                if (entry.generation.get() == myGeneration) {
+                    entry.status = SessionStatus.CONNECTED
+                    entry.connectedOnce = true
+                    entry.lastScreen = null
+                    entry.error = null
+                    // Same generation guard as the status write it accompanies: a stale attempt that
+                    // loses the CONNECTED race must not leave a connect instant behind either, or a
+                    // dead session would show a running clock.
+                    entry.connectedAtElapsedRealtime = SystemClock.elapsedRealtime()
+                    // No-ops unless this session was reported dropped, so a first connect stays quiet.
+                    sessionAlerts.reconnected(entry.id, entry.label)
+                }
             }
             // The terminal may have been resized while this connected (keyboard, rotation), and
             // resize() does nothing before the emulator exists.
@@ -431,17 +455,25 @@ class SessionManager(
             // This coroutine was cancelled: closed, or replaced by a newer attempt that speaks for
             // the entry now. A cancellation from inside the connection is a failure like any other.
             currentCoroutineContext().ensureActive()
-            // Only the current attempt speaks for the entry: a stale one failing late must not stop
-            // the reconnect loop that replaced it (retryPointless) or take its agent keys away.
-            if (entry.generation.get() == myGeneration) {
-                entry.retryPointless = e.makesRetryPointless()
-                val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
-                if (droppedKeys) entry.agentKeys = emptyList()
-                if (!retry || entry.retryPointless) {
-                    entry.status = SessionStatus.FAILED
-                    // On the error line the user is reading: a notice here can sit behind the keyboard.
-                    entry.error = describeConnectFailure(e, entry.failedLogin()) +
-                            if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
+            // Looks a name up, so not under the lock, and only for a failure it can explain.
+            val blocked = !retry && mayBeLocalNetworkBlock(e, entry.connection.connectTrace) &&
+                withContext(Dispatchers.IO) { networkBlocked(spec.proxyHops.firstOrNull()?.hostname ?: spec.hostname) }
+            synchronized(entry) {
+                // Only the current attempt speaks for the entry: a stale one failing late must not stop
+                // the reconnect loop that replaced it (retryPointless) or take its agent keys away.
+                if (entry.generation.get() == myGeneration) {
+                    entry.retryPointless = e.makesRetryPointless()
+                    val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
+                    if (droppedKeys) entry.agentKeys = emptyList()
+                    if (!retry || entry.retryPointless) {
+                        entry.status = SessionStatus.FAILED
+                        entry.localNetworkBlocked = blocked
+                        // On the error line the user is reading: a notice here can sit behind the keyboard.
+                        entry.error = (if (blocked) LOCAL_NETWORK_BLOCKED else describeConnectFailure(e, entry.failedLogin())) +
+                                if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
+                        // The notification still says it is reconnecting.
+                        if (retry) sessionAlerts.stopped(entry.id, entry.label, e.stopReason())
+                    }
                 }
             }
         } finally {
@@ -449,7 +481,7 @@ class SessionManager(
             knownHosts.cancel()
             // Same reasoning, for the keyboard-interactive prompt dialog: see
             // KeyboardInteractiveGate's class doc.
-            entry.cancelQuestions()
+            cancelQuestions(prompters)
         }
         publish()
     }
@@ -462,25 +494,29 @@ class SessionManager(
 
     private fun handleDisconnected(id: Long, clean: Boolean) {
         val entry = entries[id] ?: return
-        entry.generation.incrementAndGet() // invalidate any attemptConnect() still unwinding for this connection - see its comment
-        // Not connected any more, so there is no uptime to show: see SessionSummary
-        // .connectedAtElapsedRealtime. attemptConnect() clears this too, but a drop that never gets
-        // as far as a retry (a clean exit) has no attemptConnect() coming.
-        val connectedAt = entry.connectedAtElapsedRealtime
-        if (connectedAt != null && SystemClock.elapsedRealtime() - connectedAt >= stableAfterMs) {
-            entry.retryDelayMs = reconnectInitialDelayMs
+        synchronized(entry) {
+            if (entries[id] !== entry) return // closed meanwhile
+            entry.generation.incrementAndGet() // invalidate any attemptConnect() still unwinding for this connection - see its comment
+            // Not connected any more, so there is no uptime to show: see SessionSummary
+            // .connectedAtElapsedRealtime. attemptConnect() clears this too, but a drop that never gets
+            // as far as a retry (a clean exit) has no attemptConnect() coming.
+            val connectedAt = entry.connectedAtElapsedRealtime
+            if (connectedAt != null && SystemClock.elapsedRealtime() - connectedAt >= stableAfterMs) {
+                entry.retryDelayMs = reconnectInitialDelayMs
+            }
+            entry.connectedAtElapsedRealtime = null
+            if (clean) {
+                entry.status = SessionStatus.DISCONNECTED
+                entry.error = null
+                sessionAlerts.forget(id)
+            } else {
+                entry.status = SessionStatus.RECONNECTING
+                entry.error = "Connection lost, reconnecting"
+                sessionAlerts.dropped(id, entry.label)
+            }
         }
-        entry.connectedAtElapsedRealtime = null
-        if (clean) {
-            entry.status = SessionStatus.DISCONNECTED
-            entry.error = null
-            sessionAlerts.forget(id)
-            publish()
-        } else {
-            entry.status = SessionStatus.RECONNECTING
-            entry.error = "Connection lost, reconnecting"
-            sessionAlerts.dropped(id, entry.label)
-            publish()
+        publish()
+        if (!clean) {
             // Cancel any backoff loop already in flight before starting a new one. Without this, a
             // connection that drops again mid-reconnect fires this path a second time while the
             // first loop is still retrying, and nothing else deduplicates the two.
@@ -570,7 +606,8 @@ class SessionManager(
     @Synchronized
     private fun publish() {
         _summaries.value =
-            entries.values.sortedBy { it.id }
+            // A copy first: sortedBy throws if the only session is closed while it copies.
+            ArrayList(entries.values).sortedBy { it.id }
                 .map {
                     SessionSummary(
                         it.id,
@@ -582,6 +619,7 @@ class SessionManager(
                         it.spec.hostId,
                         it.status == SessionStatus.CONNECTED && it.agentKeys.isNotEmpty() && !it.agentRefused,
                         if (it.status == SessionStatus.FAILED) it.connection.connectTrace else null,
+                        it.status == SessionStatus.FAILED && it.localNetworkBlocked,
                         if (it.status == SessionStatus.CONNECTED) it.connection.negotiated else null,
                         it.connection.emulatorOrNull ?: it.lastScreen,
                     )

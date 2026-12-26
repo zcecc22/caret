@@ -91,7 +91,7 @@ internal fun PublicKey.sshBlob(): ByteArray = ByteArrayBuffer().also { it.putRaw
 
 internal fun SshPublicKey.toMina(): PublicKey = ByteArrayBuffer(blob).rawPublicKey
 
-private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) : SshClient {
+private class MinaClient(private val timings: SshTimings, private val policy: CryptoPolicy) : SshClient {
     @Volatile private var signer: SshSigner? = null
     @Volatile private var prompter: Prompter? = null
     @Volatile private var agentHandler: AgentHandler? = null
@@ -175,8 +175,8 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
         session = s
         val events = s.waitFor(EnumSet.of(ClientSession.ClientSessionEvent.WAIT_AUTH, ClientSession.ClientSessionEvent.CLOSED), timings.kexTimeoutMs.toLong())
         if (hostKeyRefused) throw SshHostKeyRejected("Host key not accepted for $host:$port", null)
-        if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events && negotiationFailed(s)) {
-            throw SshNegotiationFailed("No algorithm in common with $host:$port", null)
+        if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events) {
+            unmatched(s)?.let { throw SshNegotiationFailed("No algorithm in common with $host:$port", null, CryptoPolicy.legacyHelps(policy, it)) }
         }
         if (ClientSession.ClientSessionEvent.WAIT_AUTH !in events) throw IOException("Key exchange with $host:$port failed: $events")
     }
@@ -233,12 +233,12 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
         }
 
     // MINA closes the session on a failed negotiation and keeps the reason only in its log; the
-    // proposals it exchanged show it: some category with nothing in common.
-    private fun negotiationFailed(s: ClientSession): Boolean =
-        KexProposalOption.VALUES.filter { it != KexProposalOption.C2SLANG && it != KexProposalOption.S2CLANG }.any { option ->
+    // proposals it exchanged show it: some category with nothing in common. Returns what the server listed there.
+    private fun unmatched(s: ClientSession): Set<String>? =
+        KexProposalOption.VALUES.filter { it != KexProposalOption.C2SLANG && it != KexProposalOption.S2CLANG }.firstNotNullOfOrNull { option ->
             val ours = s.clientKexProposals[option]?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
             val theirs = s.serverKexProposals[option]?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
-            ours.isNotEmpty() && theirs.isNotEmpty() && (ours intersect theirs).isEmpty()
+            theirs.takeIf { ours.isNotEmpty() && theirs.isNotEmpty() && (ours intersect theirs).isEmpty() }
         }
 
     override val serverVersion: String get() = session?.serverVersion.orEmpty().removePrefix("SSH-2.0-")

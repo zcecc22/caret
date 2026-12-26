@@ -41,6 +41,9 @@ internal class NoopSessionAlerts(
 ) : SessionAlerts(context, inForeground = { false }) {
     override fun dropped(sessionId: Long, label: String) = Unit
     override fun reconnected(sessionId: Long, label: String) = Unit
+    override fun stopped(sessionId: Long, label: String, reason: String) {
+        notices += "stopped: $reason"
+    }
     override fun forget(sessionId: Long) = Unit
     override fun awayNotice(sessionId: Long, label: String, prompt: SignPrompt): AwayNotice = FakeAwayNotice(accepts = false)
     override fun rang(sessionId: Long, label: String) = false

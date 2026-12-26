@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -65,5 +67,18 @@ class FailedSessionCardTest {
         compose.onNodeWithContentDescription("Sign in, failed").assertExists()
         compose.onNodeWithContentDescription("Open Shell, not reached").assertExists()
         compose.onNodeWithText("Authentication failed").assertExists()
+    }
+
+    @Test
+    fun `Allow Access is offered only when the local network permission is missing`() {
+        var allow by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        var asked = 0
+        compose.setContent {
+            CaretTheme { FailedSessionCard(error = "x", onRetry = {}, onClose = {}, onAllowLocalNetwork = allow) }
+        }
+        compose.onNodeWithText("Allow Access").assertDoesNotExist()
+        allow = { asked++ }
+        compose.onNodeWithText("Allow Access").performClick()
+        assertEquals(1, asked)
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.core.net.rememberLocalNetworkRequest
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.terminal.TerminalViewStates
@@ -46,6 +47,7 @@ import xyz.frentzel.caret.ui.design.EmptyState
 fun SessionsScreen(
     sessionManager: SessionManager,
     onNewSession: () -> Unit,
+    onReconnect: (sessionId: Long) -> Unit,
     modifier: Modifier = Modifier,
     // SessionSummary carries a hostId, not the host row. A session whose host can't be resolved
     // still renders, falling back to the host portion of its own identity string.
@@ -75,6 +77,7 @@ fun SessionsScreen(
     }
 
     val activity = LocalActivity.current as ComponentActivity
+    val allowLocalNetwork = rememberLocalNetworkRequest(activity)
     val views = remember(activity) { ViewModelProvider(activity)[TerminalViewStates::class.java] }
     LaunchedEffect(summaries) { views.keepOnly(summaries.mapTo(mutableSetOf()) { it.id }) }
 
@@ -164,7 +167,8 @@ fun SessionsScreen(
                 FailedSessionCard(
                     error = error,
                     trace = current.trace,
-                    onRetry = { sessionManager.reconnectNow(current.id) },
+                    onRetry = { onReconnect(current.id) },
+                    onAllowLocalNetwork = allowLocalNetwork.takeIf { current.localNetworkBlocked },
                     onClose = { sessionManager.closeSession(current.id) },
                     // Above the key row, so the session key stays reachable.
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),

@@ -67,6 +67,20 @@ open class SessionAlerts(
             title = "$label disconnected",
             body = "Connection lost, reconnecting…",
             autoDismissMs = null,
+            whileAlerted = true,
+        )
+    }
+
+    /** Reconnecting ended without a connection: replaces what [dropped] said. */
+    open fun stopped(sessionId: Long, label: String, reason: String) {
+        if (sessionId !in alerted) return
+        alert(
+            notificationId(sessionId),
+            sessionId,
+            title = "$label stopped reconnecting",
+            body = "$reason Tap to open the Session.",
+            autoDismissMs = null,
+            whileAlerted = true,
         )
     }
 
@@ -205,8 +219,10 @@ open class SessionAlerts(
         }
     }
 
-    private fun alert(id: Int, sessionId: Long, title: String, body: String, autoDismissMs: Long?) {
+    /** [whileAlerted]: not if the Session was closed, or came back, before the main thread got here. */
+    private fun alert(id: Int, sessionId: Long, title: String, body: String, autoDismissMs: Long?, whileAlerted: Boolean = false) {
         scope.launch {
+            if (whileAlerted && sessionId !in alerted) return@launch
             val manager =
                 context.getSystemService(NotificationManager::class.java) ?: return@launch
             if (inForeground()) {

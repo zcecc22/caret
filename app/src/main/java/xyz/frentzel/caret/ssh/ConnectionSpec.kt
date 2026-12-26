@@ -21,7 +21,12 @@ data class ConnectionSpec(
     val allowLegacyAlgorithms: Boolean = false,
 ) {
     val policy: CryptoPolicy get() = CryptoPolicy.of(allowLegacyAlgorithms)
+
+    val label: String get() = sessionLabel(username, hostname, port)
 }
+
+/** What a Session is called: always with its port, which can be all that tells two apart. */
+internal fun sessionLabel(username: String, hostname: String, port: Int) = "$username@$hostname:$port"
 
 /** The keyboard-interactive prompters of these logins, Jump Hosts included, and who asks; [label] is the target. */
 internal fun ConnectionSpec.prompters(label: String): List<Pair<Prompter, String>> = buildList {

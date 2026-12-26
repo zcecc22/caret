@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,9 +18,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import xyz.frentzel.caret.core.crypto.CredentialType
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
+import xyz.frentzel.caret.ssh.AgentKey
 import xyz.frentzel.caret.ssh.AuthMethod
 import xyz.frentzel.caret.ssh.ConnectionSpec
+import xyz.frentzel.caret.ssh.ProxyHop
+import xyz.frentzel.caret.ssh.SessionManager
+import xyz.frentzel.caret.ssh.SessionStatus
+import xyz.frentzel.caret.ssh.SshConnection
+import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.HostKeyCheck
+import xyz.frentzel.caret.ssh.sign.JcaSigner
+import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.testing.waitFor
 
@@ -123,4 +136,94 @@ class MainActivityTest {
             waitFor(message = "no second Session") { compose.waitForIdle(); opened.size == 2 }
         }
     }
+
+    /** Records what it is told to dial, and connects until it is told to end. */
+    private class RecordedConnection(app: CaretApplication, val dialled: MutableList<RecordedConnection>, val ended: (Boolean) -> Unit) :
+        SshConnection(CoroutineScope(SupervisorJob()), app, app.container.sshBackend, ended) {
+        var port = 0
+        var keys = emptyList<String>()
+        var asking = emptyList<String>()
+
+        override suspend fun connect(
+            host: String, port: Int, username: String, authMethod: AuthMethod, hostKeyVerifier: HostKeyCheck, cols: Int, rows: Int,
+            cellWidthPx: Int, cellHeightPx: Int, hops: List<ProxyHop>, agentKeys: List<AgentKey>, policy: CryptoPolicy,
+        ) {
+            this.port = port
+            keys = agentKeys.map { it.label }
+            asking = agentKeys.filter { it.signApproval != null }.map { it.label }
+            dialled += this
+        }
+    }
+
+    /** Retry used to dial the server as it was when the Session was opened, and forward what was picked then. */
+    @Test
+    fun `Retry uses the server as it is saved now, and never forwards a Key it no longer does`() {
+        val dao = app.container.hostDao
+        val (host, ids) = runBlocking {
+            val vault = app.container.credentialVault
+            val login = vault.storeKeyboardInteractive(null)
+            val ids = List(3) { app.container.credentialDao.insert(storedKey("key$it")) }
+            val row = HostEntity(hostname = "127.0.0.1", label = "nas", port = 1, username = "alice", credentialId = login, createdAt = 0,
+                agentForwarding = true, agentKeyIds = ids)
+            row.copy(id = dao.insert(row)) to ids
+        }
+        val pair = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        val signer = JcaSigner(pair.private, SshPublicKey.of(pair.public))
+        val dialled = java.util.concurrent.CopyOnWriteArrayList<RecordedConnection>()
+        val end: (Long) -> Unit = { id ->
+            SessionManager::class.java.getDeclaredMethod("handleDisconnected", Long::class.java, Boolean::class.java)
+                .apply { isAccessible = true }.invoke(manager, id, true)
+        }
+        manager.connectionFactory = { id -> RecordedConnection(app, dialled) { if (it) end(id) } }
+
+        ActivityScenario.launch(MainActivity::class.java).use { activity ->
+            lateinit var connector: ServerConnector
+            activity.onActivity {
+                connector = ServerConnector(app.container, it, kotlinx.coroutines.MainScope(), {}) { title, message -> error("$title: $message") }
+            }
+            val spec = ConnectionSpec("127.0.0.1", 1, "alice", AuthMethod.Password("old"), hostId = host.id)
+            val id = manager.openSession(spec, ids.mapIndexed { i, key -> AgentKey(signer, "key$i", credentialId = key) })
+            manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+            fun connected(times: Int): RecordedConnection {
+                waitFor(message = "never dialled $times times") {
+                    compose.waitForIdle()
+                    dialled.size == times && manager.summaries.value.single().status == SessionStatus.CONNECTED
+                }
+                return dialled.last()
+            }
+            fun retry() {
+                end(id)
+                activity.onActivity { connector.reconnect(id) }
+            }
+            assertEquals(listOf("key0", "key1", "key2"), connected(1).keys)
+
+            // One deselected, one deleted, and the port changed.
+            runBlocking {
+                app.container.credentialDao.delete(app.container.credentialDao.getById(ids[2])!!)
+                dao.update(host.copy(port = 2, agentKeyIds = listOf(ids[0], ids[2])))
+            }
+            retry()
+            assertEquals(2 to listOf("key0"), connected(2).run { port to keys })
+
+            assertEquals(emptyList<String>(), dialled.last().asking)
+
+            // Picked again: only a new connection forwards it. The other is to ask from now on.
+            runBlocking {
+                dao.update(host.copy(port = 2, agentKeyIds = ids.take(2)))
+                app.container.credentialDao.setConfirmEachSignature(ids[0], true)
+            }
+            retry()
+            assertEquals(listOf("key0"), connected(3).keys)
+            assertEquals("Confirm Signatures was turned on since", listOf("key0"), dialled.last().asking)
+
+            runBlocking { dao.delete(dao.getById(host.id)!!) }
+            retry()
+            assertEquals("a deleted server forwards nothing", 2 to emptyList<String>(), connected(4).run { port to keys })
+        }
+    }
+
+    private fun storedKey(label: String) = CredentialEntity(
+        type = CredentialType.PRIVATE_KEY.name, label = label, publicKeyText = null, keystoreAlias = "a",
+        secretIv = byteArrayOf(1), secretCiphertext = byteArrayOf(1), passphraseIv = null, passphraseCiphertext = null, createdAt = 0,
+    )
 }

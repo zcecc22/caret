@@ -138,6 +138,17 @@ class LiveServerResilienceTest(backendName: String) : EachBackend(backendName) {
         assertTrue(server.shells.isEmpty())
     }
 
+    @Test
+    fun `a local server that never answers is explained when Android blocks the local network`() {
+        val asked = mutableListOf<String>()
+        manager.networkBlocked = { asked += it; true }
+        val id = open(port = link.stalledPort)
+        waitFor(timeoutMs = 10_000, message = "never failed") { summary(id).status == SessionStatus.FAILED }
+        assertEquals(LOCAL_NETWORK_BLOCKED, summary(id).error)
+        assertTrue(summary(id).localNetworkBlocked)
+        assertEquals(listOf("127.0.0.1"), asked)
+    }
+
     private companion object {
         val FAST = SshTimings(connectTimeoutMs = 2_000, keepAliveIntervalSec = 1, keepAliveMaxMissed = 3)
     }

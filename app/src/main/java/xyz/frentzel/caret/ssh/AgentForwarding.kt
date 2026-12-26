@@ -50,10 +50,15 @@ internal class AgentKey(
     val signApproval: SignApproval? = null,
     val securityKey: SecurityKeyAccess? = null,
     private val skKey: SkKey? = null,
+    /** The saved Key this is, so a retry can tell whether its server still forwards it. */
+    val credentialId: Long? = null,
 ) {
     /** A software key, as tests and callers with a JCA pair build it. */
     constructor(privateKey: PrivateKey, publicKey: PublicKey, label: String, signApproval: SignApproval? = null) :
         this(JcaSigner(privateKey, SshPublicKey.of(publicKey)), label, signApproval)
+
+    /** This Key, asking before every Signature from now on. */
+    fun asking(approval: SignApproval) = AgentKey(signer, label, approval, securityKey, skKey, credentialId)
 
     val blob: ByteArray get() = signer.publicKey.blob
     val keyType: String get() = signer.publicKey.type

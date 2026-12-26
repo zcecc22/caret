@@ -419,7 +419,7 @@ open class SshConnection(
         runCatching { client?.close() }
         // After `ssh` itself, per ProxyChainResources.disconnect's ordering. A no-op with no hops.
         runCatching { chainResources.disconnect() }
-        diallingHops.toList().forEach { runCatching { it.close() } }
+        diallingHops.forEach { runCatching { it.close() } }
     }
 
 }

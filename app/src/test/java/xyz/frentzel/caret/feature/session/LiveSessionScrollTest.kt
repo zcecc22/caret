@@ -107,7 +107,7 @@ class LiveSessionScrollTest {
         compose.setContent {
             CaretTheme {
                 CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
-                    SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = listOf(host), initialSessionId = id)
+                    SessionsScreen(sessionManager = manager, onNewSession = {}, onReconnect = {}, hosts = listOf(host), initialSessionId = id)
                 }
             }
         }

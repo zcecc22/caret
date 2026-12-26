@@ -140,4 +140,24 @@ class SessionAlertsTest {
         alerts.forget(NAS)
         assertEquals(emptyList<Notification>(), shown())
     }
+
+    @Test
+    fun `when reconnecting stops, the notification says so and why, until the Session is back`() {
+        alerts.dropped(NAS, "alice@nas:22")
+        assertEquals("Connection lost, reconnecting…", shown().single().text(Notification.EXTRA_TEXT))
+        alerts.stopped(NAS, "alice@nas:22", "Signing in failed.")
+        val stopped = shown().single()
+        assertEquals("alice@nas:22 stopped reconnecting", stopped.title)
+        assertEquals("Signing in failed. Tap to open the Session.", stopped.text(Notification.EXTRA_TEXT))
+        alerts.reconnected(NAS, "alice@nas:22")
+        assertEquals("alice@nas:22 reconnected", shown().single().title)
+    }
+
+    @Test
+    fun `a Session closed before its alert is posted leaves none`() {
+        kotlin.concurrent.thread { alerts.dropped(NAS, "alice@nas:22") }.join()
+        alerts.forget(NAS)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(emptyList<Notification>(), shown())
+    }
 }

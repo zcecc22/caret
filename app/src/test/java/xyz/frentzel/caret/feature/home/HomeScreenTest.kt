@@ -87,4 +87,24 @@ class HomeScreenTest {
         compose.onNodeWithText("admin@nas.local").performClick()
         assertEquals(listOf(2L), opened)
     }
+
+    @Test
+    fun `a server moved to another address isn't taken for its Session at the old one`() {
+        val connection = SshConnection(CoroutineScope(SupervisorJob()), RuntimeEnvironment.getApplication(), testBackend)
+        val old = SessionSummary(
+            id = 1, label = "admin@old.local:22", status = SessionStatus.CONNECTED, error = null, connection = connection,
+            connectedAtElapsedRealtime = null, hostId = 2,
+        )
+        compose.setContent {
+            CaretTheme {
+                HomeScreen(
+                    hosts = hosts, liveSessions = listOf(old),
+                    onConnectSaved = { connected += it.hostname }, onOpenSession = { error("opened the old address") },
+                    onAddHost = {}, onEditHost = {}, onDeleteHost = {},
+                )
+            }
+        }
+        compose.onNodeWithText("admin@nas.local").performClick()
+        assertEquals(listOf("nas.local"), connected)
+    }
 }

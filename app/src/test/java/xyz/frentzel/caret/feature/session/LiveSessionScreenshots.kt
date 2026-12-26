@@ -141,7 +141,7 @@ class LiveSessionScreenshots {
 
     private fun shot(name: String, prod: Long, beforeCapture: () -> Unit) =
         compose.screenshot(name, beforeCapture = beforeCapture) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, onReconnect = {}, hosts = hosts, initialSessionId = prod)
         }
 
     @Test
@@ -181,7 +181,7 @@ class LiveSessionScreenshots {
         compose.screenshot("terminal-failed", beforeCapture = {
             waitFor(message = "the session never failed") { status(id) == SessionStatus.FAILED }
         }) {
-            SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = id)
+            SessionsScreen(sessionManager = manager, onNewSession = {}, onReconnect = {}, hosts = hosts, initialSessionId = id)
         }
     }
 
@@ -203,7 +203,7 @@ class LiveSessionScreenshots {
         val prod = twoSessions()
         compose.setContent {
             CaretTheme {
-                SessionsScreen(sessionManager = manager, onNewSession = {}, hosts = hosts, initialSessionId = prod)
+                SessionsScreen(sessionManager = manager, onNewSession = {}, onReconnect = {}, hosts = hosts, initialSessionId = prod)
             }
         }
         print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")

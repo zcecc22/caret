@@ -204,6 +204,60 @@ class SessionManagerTest {
         waitUntil(message = "manager coroutines never finished") { job.children.none { it.isActive } }
     }
 
+    /** Runs [first] and [second] at the same moment on two threads, and returns what either threw. */
+    private fun together(first: () -> Unit, second: () -> Unit): List<Throwable> {
+        val thrown = CopyOnWriteArrayList<Throwable>()
+        val barrier = java.util.concurrent.CyclicBarrier(2)
+        listOf(first, second).map { body ->
+            kotlin.concurrent.thread {
+                barrier.await()
+                runCatching(body).onFailure { thrown += (it as? java.lang.reflect.InvocationTargetException)?.targetException ?: it }
+            }
+        }.forEach { it.join() }
+        return thrown
+    }
+
+    /** The check that the attempt is still the current one and the status it writes have to be one step. */
+    @Test
+    fun aDropAsTheConnectionSucceeds_neverLeavesItConnected() {
+        val tempDir = createTempDir()
+        val manager = newManager(tempDir)
+        lateinit var fake: FakeSshConnection
+        manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir)).also { fake = it }
+        }
+        repeat(3_000) { round ->
+            val id = manager.openSession(spec())
+            manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+            waitUntil(message = "never dialled") { fake.connectStarted }
+            val started = fake
+            together({ started.connectGate.complete(Unit) }, {
+                repeat(round % 40) { Thread.onSpinWait() }
+                handleDisconnected(manager, id, clean = true)
+            })
+            awaitManagerIdle(manager)
+            assertEquals("round $round", SessionStatus.DISCONNECTED, summaryOf(manager, id).status)
+            assertEquals("round $round", null, summaryOf(manager, id).connectedAtElapsedRealtime)
+            manager.closeSession(id)
+        }
+    }
+
+    /** Kotlin copies a collection of one by taking its first element, which is gone if it was just closed. */
+    @Test
+    fun closingTheOnlySessionWhileItsStatusIsPublished_throwsNothing() {
+        val tempDir = createTempDir()
+        val context = FakeContext(tempDir)
+        val manager = newManager(tempDir)
+        manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), context)
+        }
+        repeat(20_000) { round ->
+            val id = manager.openSession(spec())
+            val thrown = together({ manager.closeSession(id) }, { manager.disconnectAll(); manager.stopForwarding(id) })
+            assertEquals("round $round", emptyList<Throwable>(), thrown)
+        }
+    }
+
     @Test
     fun aStaleAttemptFailingLate_leavesTheAgentKeysAlone() {
         val tempDir = createTempDir()

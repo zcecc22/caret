@@ -44,7 +44,7 @@ private const val KEEPALIVE_REQUEST = "keepalive@openssh.com"
 private const val SSHJ_EXHAUSTED_MESSAGE = "Exhausted available authentication methods"
 
 // sshj's wording when the two algorithm lists share nothing (a plain TransportException, no reason
-// code). Kept to raise SshNegotiationFailed, which points the user at Allow Legacy Algorithms.
+// code), followed by "[ours] and [theirs]". Kept to raise SshNegotiationFailed, which points the user at Allow Legacy Algorithms.
 private const val SSHJ_NO_SETTLEMENT_MESSAGE = "Unable to reach a settlement"
 
 /** [hierynomus/sshj](https://github.com/hierynomus/sshj) behind Caret's port. */
@@ -54,7 +54,7 @@ internal object SshjBackend : SshBackend {
     override val keyFormats: KeyFormats = SshjKeyFormats
 }
 
-private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) : SshClient {
+private class SshjClient(private val timings: SshTimings, private val policy: CryptoPolicy) : SshClient {
     private val ssh = SSHClient(sshjConfig(policy))
 
     @Volatile override var negotiated: Negotiated? = null
@@ -88,10 +88,12 @@ private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) 
                 it is TransportException && it.disconnectReason == DisconnectReason.HOST_KEY_NOT_VERIFIABLE
             }
             if (refused) throw SshHostKeyRejected(e.message ?: "Host key not accepted", e)
-            val noSettlement = generateSequence<Throwable>(e) { it.cause }.take(10).any {
-                it.message?.startsWith(SSHJ_NO_SETTLEMENT_MESSAGE) == true
+            val noSettlement = generateSequence<Throwable>(e) { it.cause }.take(10).mapNotNull { it.message }
+                .firstOrNull { it.startsWith(SSHJ_NO_SETTLEMENT_MESSAGE) }
+            if (noSettlement != null) {
+                val offered = noSettlement.substringAfter("] and [", "").substringBefore(']').split(',').map { it.trim() }
+                throw SshNegotiationFailed(noSettlement, e, CryptoPolicy.legacyHelps(policy, offered))
             }
-            if (noSettlement) throw SshNegotiationFailed(e.message ?: "No common algorithm", e)
             throw e
         }
     }

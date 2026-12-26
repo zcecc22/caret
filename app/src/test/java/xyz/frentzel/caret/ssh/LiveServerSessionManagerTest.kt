@@ -38,11 +38,12 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
 
     private val gate = HostVerificationGate()
     private val questions = KeyboardInteractiveGate()
+    private val notices = java.util.concurrent.CopyOnWriteArrayList<String>()
     private var acceptChangedKeys = true
     private val trust = HostKeyAnswerer(gate) { !it.isMismatch || acceptChangedKeys }
     private val manager by lazy {
         val context = FakeContext(dir.root)
-        SessionManager(context, gate, questions, NoopSessionAlerts(context), backend)
+        SessionManager(context, gate, questions, NoopSessionAlerts(context, notices), backend)
             .apply { reconnectInitialDelayMs = 20 }
     }
 
@@ -205,5 +206,29 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
         Thread.sleep(500)
         assertEquals(asked, trust.seen.count { it.isMismatch })
         assertEquals(1, asked)
+    }
+
+    @Test
+    fun `when a reconnect is refused for good, the user is told it stopped`() {
+        val id = open()
+        awaitStatus(id, SessionStatus.CONNECTED)
+        server.passwords["alice"] = "changed"
+        server.dropAllSessions()
+        awaitStatus(id, SessionStatus.FAILED)
+        assertEquals(listOf("stopped: Signing in failed."), notices)
+    }
+
+    /** Retry used to dial with what the server was saved as when the Session was opened. */
+    @Test
+    fun `a retry signs in with the settings it is given`() {
+        server.passwords["alice"] = "corrected"
+        val wrong = ConnectionSpec("127.0.0.1", server.port, "alice", AuthMethod.Password("typo"), hostId = 1)
+        val id = manager.openSession(wrong)
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        awaitStatus(id, SessionStatus.FAILED)
+        assertTrue("a first connection's failure is no notification", notices.isEmpty())
+        manager.reconnectNow(id, wrong.copy(hostname = "localhost", authMethod = AuthMethod.Password("corrected")))
+        awaitStatus(id, SessionStatus.CONNECTED)
+        assertEquals("alice@localhost:${server.port}", manager.summaries.value.single().label)
     }
 }

@@ -40,6 +40,9 @@ class LiveServerCryptoTest(backendName: String) : EachBackend(backendName) {
         macs = listOf("hmac-sha2-256"),
     )
 
+    @get:Rule
+    val ancientServer = TestSshServer(keyExchange = listOf("diffie-hellman-group1-sha1"))
+
     private val password = AuthMethod.Password("hunter2")
 
     private fun run(server: TestSshServer, policy: CryptoPolicy = CryptoPolicy.MODERN) =
@@ -71,7 +74,17 @@ class LiveServerCryptoTest(backendName: String) : EachBackend(backendName) {
     @Test
     fun `a server with only older algorithms is refused by the modern policy`() {
         oldServer.withAlice()
-        assertThrows(SshNegotiationFailed::class.java) { run(oldServer) }
+        val failure = assertThrows(SshNegotiationFailed::class.java) { run(oldServer) }
+        assertTrue(failure.legacyHelps)
+    }
+
+    @Test
+    fun `a server too old even for the legacy policy doesn't point at it`() {
+        ancientServer.withAlice()
+        for (policy in CryptoPolicy.entries) {
+            val failure = assertThrows(SshNegotiationFailed::class.java) { run(ancientServer, policy) }
+            assertFalse("$policy", failure.legacyHelps)
+        }
     }
 
     @Test

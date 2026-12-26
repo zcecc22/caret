@@ -23,8 +23,9 @@ data class TerminalLink(
 }
 
 // A practical subset in place of a ~30-scheme table: a match only ever goes to Intent.ACTION_VIEW,
-// so any RFC 3986-shaped scheme is enough to be worth offering "Open" on.
-private val URL_PATTERN: Pattern = Pattern.compile("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s<>"'`]+""")
+// so any RFC 3986-shaped scheme is enough to be worth offering "Open" on. Its length is bounded, or
+// a screen full of letters is searched to its end from each of them, on the main thread.
+private val URL_PATTERN: Pattern = Pattern.compile("""[a-zA-Z][a-zA-Z0-9+.-]{0,30}://[^\s<>"'`]+""")
 
 // Loose: octets aren't range-checked. A false positive makes a non-address tappable, which Copy or
 // a failed Open recovers from; a missed real IP is worse for a feature that exists to tap the IP

@@ -89,6 +89,7 @@ internal fun SignInFields(
             } else null,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         )
         AuthKind.IMPORT_KEY -> ImportKeyFields(form, keyFormats, activity)
@@ -166,6 +167,8 @@ private fun ImportKeyFields(form: HostEditorState, keyFormats: KeyFormats, activ
         onValueChange = { form.enterPassphrase(it) },
         label = { Text("Passphrase (if encrypted)") },
         visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        singleLine = true,
         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
     )
     form.importedKeyError?.let { ErrorText(it) }

@@ -124,7 +124,8 @@ private fun KnownHostRowItem(row: KnownHostRow, onRemove: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                // Weighted, or a long name leaves the button no width.
+                Column(Modifier.weight(1f)) {
                     // Host patterns and key types are machine text: mono, like user@host elsewhere.
                     MachineText(row.hostDisplay, style = MaterialTheme.typography.titleSmall)
                     MachineText(

@@ -102,4 +102,23 @@ class TerminalSearchTest {
         assertTrue(view.searchHighlights().isEmpty())
         assertEquals("alpha", view.textAt(view.find("alpha").single()))
     }
+
+    /** Hiding the keyboard adds rows, and rotating changes the columns: the text is the same. */
+    @Test
+    fun `a resize keeps the match the user went to`() {
+        val view = view(columns = 20)
+        view.print((1..30).joinToString("") { "line $it with alpha in\n" })
+        assertEquals(30, view.find("alpha").size)
+        view.search.index = 11
+        val shown = view.textAround(view.search.matches[11])
+        for ((columns, rows) in listOf(20 to 9, 20 to 3, 40 to 4, 12 to 6)) {
+            view.emulator!!.resize(columns, rows, 0, 0)
+            view.find("alpha")
+            assertEquals("$columns x $rows", 11, view.search.index)
+        }
+        assertEquals("line 12 with alpha in", shown)
+    }
+
+    private fun TerminalViewState.textAround(match: TerminalMatch) =
+        logicalLineAt(emulator!!, match.startRow - absoluteTop).text.trim()
 }

@@ -78,6 +78,28 @@ class MainActivityTest {
         }
     }
 
+    /** The ongoing notification names no Session. */
+    @Test
+    fun `the notification for all Sessions opens the one shown last`() {
+        val first = openSession("127.0.0.1")
+        val second = openSession("127.0.0.2")
+        val all = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_SESSIONS, true)
+        ActivityScenario.launch<MainActivity>(Intent(all).putExtra(MainActivity.EXTRA_SESSION_ID, first)).use { activity ->
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("2 Sessions", substring = true).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("127.0.0.2").performClick()
+            compose.waitForIdle()
+            assertEquals(second, manager.shownSessionId)
+            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            terminal.assertDoesNotExist()
+            activity.onActivity { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, all) }
+            compose.waitForIdle()
+            assertEquals(second, manager.shownSessionId)
+        }
+    }
+
     @Test
     fun `two quick taps on a server open one Session`() {
         val host = runBlocking {

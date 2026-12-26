@@ -184,8 +184,11 @@ fun ctrlCode(char: Char): Char? {
  * [KeyHandler.getCode] covers nav/function/edit/numpad keys with any modifier combination. It does
  * not cover Ctrl+<letter> or Alt+<char> chords: that logic lives only in upstream Termux's
  * `TerminalView`, which Caret doesn't use, so those are ported by hand below.
+ *
+ * [latched] are the key row's armed modifiers, as [KeyHandler] ones. They go with the keys of the
+ * first kind only: a character is typed into the field, which applies them itself.
  */
-fun hardwareKeyCode(event: ComposeKeyEvent, cursorApp: Boolean, keypadApp: Boolean): String? {
+fun hardwareKeyCode(event: ComposeKeyEvent, cursorApp: Boolean, keypadApp: Boolean, latched: Int = 0): String? {
     if (event.type != KeyEventType.KeyDown) return null
     val native = event.nativeKeyEvent
     val ctrl = event.isCtrlPressed
@@ -197,7 +200,9 @@ fun hardwareKeyCode(event: ComposeKeyEvent, cursorApp: Boolean, keypadApp: Boole
     if (event.isShiftPressed) keyMode = keyMode or KeyHandler.KEYMOD_SHIFT
     if (native.isNumLockOn) keyMode = keyMode or KeyHandler.KEYMOD_NUM_LOCK
 
-    KeyHandler.getCode(native.keyCode, keyMode, cursorApp, keypadApp)?.let { return it }
+    if (KeyHandler.getCode(native.keyCode, keyMode, cursorApp, keypadApp) != null) {
+        return KeyHandler.getCode(native.keyCode, keyMode or latched, cursorApp, keypadApp)
+    }
 
     // Not in KeyHandler. Use the base (unshifted, unmodified) character, matching upstream's table.
     if (ctrl) {

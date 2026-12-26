@@ -473,4 +473,40 @@ class LiveSessionScrollTest {
         compose.waitForIdle()
         assertSelected(false)
     }
+
+    /** A physical keyboard, and some on-screen ones, send Backspace and arrows as key events. */
+    @Test
+    fun `a latched modifier goes with a key event too, and is spent on it`() {
+        val shell = session("")
+        val field = compose.onNodeWithContentDescription("Terminal, ", substring = true)
+        compose.onNodeWithContentDescription(RowKey.ALT.description).performClick()
+        field.performKeyInput { pressKey(Key.Backspace) }
+        waitFor(message = "no Backspace") { shell.receivedText().contains("\u007F") }
+        compose.onNodeWithContentDescription(RowKey.CTRL.description).performClick()
+        field.performKeyInput { pressKey(Key.DirectionLeft) }
+        field.performKeyInput { pressKey(Key.B) }
+        waitFor(message = "no letter") { shell.receivedText().let { "b" in it || "\u0002" in it } }
+        assertEquals("^[^?^[[1;5Db", shell.receivedText().replace("\u001b", "^[").replace("\u007F", "^?").replace("\u0002", "^B"))
+    }
+
+    /** Quitting htop mid-flick typed the rest of the flick at the prompt. */
+    @Test
+    fun `a flick stops when the program lets go of the mouse`() {
+        val shell = session("\u001b[?1000h\u001b[?1006h")
+        val emulator = manager.summaries.value.first().connection.emulator
+        compose.mainClock.autoAdvance = false
+        screen().performTouchInput {
+            down(Offset(centerX, height * 0.2f))
+            repeat(6) { moveBy(Offset(0f, 80f), delayMillis = 8) }
+            up()
+        }
+        compose.mainClock.advanceTimeBy(100)
+        val off = "\u001b[?1006l\u001b[?1000l".toByteArray()
+        compose.runOnUiThread { emulator.append(off, off.size) }
+        val before = shell.count("\u001b[<64;")
+        compose.mainClock.advanceTimeBy(2_000)
+        Thread.sleep(300)
+        assertTrue("the flick never started", before > 0)
+        assertEquals("sent to a program that didn't ask", 0, shell.count("\u001b[M") + shell.count("\u001b[<64;") - before)
+    }
 }

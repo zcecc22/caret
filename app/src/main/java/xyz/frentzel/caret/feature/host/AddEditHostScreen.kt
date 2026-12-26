@@ -91,6 +91,7 @@ fun AddEditHostScreen(
     fun save() {
         if (form.saving) return
         form.saving = true
+        form.error = null
         scope.launch {
             try {
                 form.save(existing, hostDao, credentialDao, credentialVault, activity)

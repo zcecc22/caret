@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,6 +188,7 @@ internal fun CaretApp(
                 onNewSession = { navStack = emptyList() },
                 initialSessionId = targetSessionId,
                 timesOpened = timesOpened,
+                onShown = { targetSessionId = it },
                 modifier = modifier,
             )
 
@@ -271,10 +273,11 @@ internal fun CaretApp(
 @Composable
 private fun PromptDialogs(container: AppContainer) {
     val hostKeys by container.hostVerificationGate.pending.collectAsState()
-    hostKeys.values.firstOrNull()?.let { HostVerificationDialog(it) }
+    // Keyed: the next question starts at its top, not where the last one was scrolled to.
+    hostKeys.values.firstOrNull()?.let { key(it) { HostVerificationDialog(it) } }
 
     val questions by container.keyboardInteractiveGate.pending.collectAsState()
-    questions.values.firstOrNull()?.let { KeyboardInteractiveDialog(it) }
+    questions.values.firstOrNull()?.let { key(it) { KeyboardInteractiveDialog(it) } }
 
     val securityKey by container.securityKeyGate.prompt.collectAsState()
     securityKey?.let { prompt ->

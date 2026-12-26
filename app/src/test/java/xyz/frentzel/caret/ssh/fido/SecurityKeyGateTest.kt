@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,5 +146,24 @@ class SecurityKeyGateTest {
         awayOperation(gate, owner, notice, result).join(5_000)
         assertEquals(SecurityKeyRefusal.CANCELLED, (result.get() as SecurityKeyRefused).reason)
         assertEquals(listOf("begin", "end"), notice.events.toList())
+    }
+
+    @Test
+    fun `an operation whose turn comes with no screen left asks nobody for a PIN`() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch { gate.serve { awaitCancellation() } }
+        waitFor(message = "gate never served") { gate.isServed }
+        val a = operation(Any(), AtomicReference())
+        waitFor(message = "the first never looked for a key") { gate.prompt.value is SecurityKeyPrompt.Connect }
+        val result = AtomicReference<Any?>()
+        val b = thread {
+            result.set(runCatching { gate.withAuthenticator(Any(), "Key", pinFirst = true) { _, _ -> "signed" } }.exceptionOrNull())
+        }
+        waitFor(message = "the second never queued") { b.state == Thread.State.WAITING }
+        scope.cancel()
+        a.join(2_000)
+        b.join(2_000)
+        assertFalse("waiting for a PIN nobody can type", b.isAlive)
+        assertEquals(SecurityKeyRefusal.NO_SCREEN, (result.get() as SecurityKeyRefused).reason)
     }
 }

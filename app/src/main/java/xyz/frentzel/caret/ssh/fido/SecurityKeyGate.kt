@@ -174,6 +174,8 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
         }
         var pin: CharArray? = null
         try {
+            // The screen can have gone while this waited its turn.
+            if (source == null) throw SecurityKeyRefused(SecurityKeyRefusal.NO_SCREEN)
             if (pinFirst) {
                 pin = askPin(label, retries = null, wrong = false, next = SecurityKeyPrompt.Connect(label))
                     ?: throw SecurityKeyRefused(SecurityKeyRefusal.CANCELLED)

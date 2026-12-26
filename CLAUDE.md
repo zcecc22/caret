@@ -64,6 +64,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   releases). Never give `build` a secret or write access. Tags must be signed by a key in
   `.github/release-signers`.
 - Never create or push a tag unless the user asks. Tags are signed: `git tag -s`.
+- Before every pre-release, do a deep bug search first (the user's rule, 2026-12-26): read the code, start with
+  what the last search skipped, prove each bug with a test that fails, fix it, run the gate. Then tag.
 - The signing key is the user's, made with `tools/gen-signing-key.sh` (default
   `~/.local/share/caret-signing/`), and stored in the `CARET_RELEASE_*` repository secrets. v0.1.0
   is signed with it, so it must never change, or installs can't update. Never read its password
@@ -268,7 +270,7 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   `AlertDialog` (`ui/design/WindowProtection.kt`, enforced by `tools/check-invariants.sh`). Every
   `AlertDialog` hides other apps' overlays. The terminal can be captured, on purpose.
 - Dialogs use `ui/design/AlertDialog` (body in fg_0; Material's dim_0 body is under 3:1 on bg_1,
-  enforced by `tools/check-invariants.sh`). A confirm button that destroys something uses
+  enforced by `tools/check-invariants.sh`). It scrolls its body: no `verticalScroll` inside one. A confirm button that destroys something uses
   `destructiveButtonColors()`.
 - Technical terms are capitalised in UI text, mid-sentence too (the user's rule, 2026-12-23):
   Key (and Keys), Security Key, Host Key, Jump Host, Agent Forwarding, Private Key, Public Key, Passphrase,

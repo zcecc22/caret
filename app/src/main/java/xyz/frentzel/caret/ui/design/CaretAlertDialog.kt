@@ -1,5 +1,8 @@
 package xyz.frentzel.caret.ui.design
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +19,8 @@ import androidx.compose.ui.window.SecureFlagPolicy
  * onSurfaceVariant, which is dim_0 here and only 2.7:1 on the dialog's bg_1 (below even the 3:1
  * for large text). The body is onSurface (fg_0) instead. Every dialog uses this one, not
  * Material's (enforced by tools/check-invariants.sh). No other app can draw over it, and with
- * [secure], for a dialog that takes a secret, it stays out of screenshots.
+ * [secure], for a dialog that takes a secret, it stays out of screenshots. The body scrolls:
+ * Material cuts off what a small or sideways screen can't show, input fields included.
  */
 @Composable
 fun AlertDialog(
@@ -44,7 +48,7 @@ fun AlertDialog(
     dismissButton = dismissButton,
     icon = icon,
     title = title,
-    text = text,
+    text = text?.let { body -> { Box(Modifier.verticalScroll(rememberScrollState())) { body() } } },
     shape = shape,
     containerColor = containerColor,
     iconContentColor = iconContentColor,

@@ -107,6 +107,8 @@ class TerminalSearch {
         }
         val searching = scopeOf(emulator)
         val known = scope == searching
+        // Only the grid changed (the keyboard went, the phone turned): the same matches, in the same order.
+        val resized = scope?.copy(columns = searching.columns, rows = searching.rows) == searching
         val top = view.absoluteTop
         fun oldest() = view.absoluteTop - emulator.screen.activeTranscriptRows
         fun wrapsInto(row: Int) = emulator.screen.getLineWrap(row - 1 - view.absoluteTop)
@@ -136,6 +138,11 @@ class TerminalSearch {
         matches = kept + found
         scope = searching
         settledTo = top
-        index = if (!known) 0 else matches.indexOf(selected).takeIf { it >= 0 } ?: index.coerceIn(0, (matches.size - 1).coerceAtLeast(0))
+        val lastIndex = (matches.size - 1).coerceAtLeast(0)
+        index = when {
+            // Rows are numbered anew, so by its place in the list and not by its position.
+            !known -> if (resized) index.coerceIn(0, lastIndex) else 0
+            else -> matches.indexOf(selected).takeIf { it >= 0 } ?: index.coerceIn(0, lastIndex)
+        }
     }
 }

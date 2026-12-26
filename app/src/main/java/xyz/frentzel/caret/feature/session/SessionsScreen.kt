@@ -52,6 +52,8 @@ fun SessionsScreen(
     hosts: List<HostEntity> = emptyList(),
     initialSessionId: Long? = null,
     timesOpened: Int = 0,
+    /** The Session on the screen, also after a switch: the one to open on next time. */
+    onShown: (Long) -> Unit = {},
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     if (summaries.isEmpty()) {
@@ -88,6 +90,8 @@ fun SessionsScreen(
         sessionManager.shownSessionId = selectedId
         onStopOrDispose { if (sessionManager.shownSessionId == selectedId) sessionManager.shownSessionId = null }
     }
+
+    LaunchedEffect(selectedId) { onShown(selectedId) }
 
     fun selectSession(id: Long) {
         requestedId = id

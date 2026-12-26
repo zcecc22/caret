@@ -222,6 +222,7 @@ internal class HostEditorState(draft: HostDraft) {
     /** The Key [generatedKey] is now in the Vault as [id], and is what this server will sign in with. */
     fun generatedKeySaved(id: Long) {
         generatedKey = null
+        error = null
         pickAuthKind(AuthKind.STORED_KEY, storedCertificate = null)
         storedKeyId = id
     }
@@ -242,6 +243,7 @@ internal class HostEditorState(draft: HostDraft) {
 
     fun importKey(pem: String) {
         importedPem = pem
+        error = null
         parsedPublicKey = null
         certificateDropped = false
         if (!certificateTouched) certificate = null

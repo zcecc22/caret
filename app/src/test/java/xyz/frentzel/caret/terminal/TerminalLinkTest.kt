@@ -3,6 +3,7 @@ package xyz.frentzel.caret.terminal
 import com.termux.terminal.TerminalEmulator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.frentzel.caret.testing.NoopTerminalClient
 import xyz.frentzel.caret.testing.NoopTerminalOutput
@@ -45,5 +46,18 @@ class TerminalLinkTest {
         assertEquals("https://en.wikipedia.org/wiki/Caret_(computing)", trimLink("https://en.wikipedia.org/wiki/Caret_(computing)"))
         assertEquals("https://a.example/?q=1", trimLink("https://a.example/?q=1"))
         assertEquals("/etc/hosts", trimLink("/etc/hosts:"))
+    }
+
+    /** The host picks what is on the screen, and a tap looks for links on the main thread. */
+    @Test
+    fun `a screen full of letters doesn't hold up a tap`() {
+        val emulator = TerminalEmulator(NoopTerminalOutput(), 200, 60, 0, 0, 100, NoopTerminalClient())
+        val text = "a".repeat(200 * 90).toByteArray()
+        emulator.append(text, text.size)
+        linkAt(emulator, 10, 5)
+        val started = System.nanoTime()
+        assertNull(linkAt(emulator, 10, 5))
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue("took $ms ms", ms < 300)
     }
 }

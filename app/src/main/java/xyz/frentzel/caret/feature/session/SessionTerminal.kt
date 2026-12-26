@@ -285,9 +285,11 @@ internal fun SessionTabBody(
         )?.let { send(it) }
     }
 
+    fun latchedModifiers(): Int =
+        (if (view.ctrlLatched) KeyHandler.KEYMOD_CTRL else 0) or (if (view.altLatched) KeyHandler.KEYMOD_ALT else 0)
+
     fun sendSpecialKey(keyCode: Int, extraModifiers: Int = 0) {
-        val keyMode = extraModifiers or
-            (if (view.ctrlLatched) KeyHandler.KEYMOD_CTRL else 0) or (if (view.altLatched) KeyHandler.KEYMOD_ALT else 0)
+        val keyMode = extraModifiers or latchedModifiers()
         view.ctrlLatched = false
         view.altLatched = false
         sendKey(keyCode, keyMode)
@@ -298,6 +300,8 @@ internal fun SessionTabBody(
     fun sendMouse(button: Int, offset: Offset, pressed: Boolean) {
         val emulator = view.emulator ?: return
         val metrics = cells ?: return
+        // A flick can outlast the program it scrolled, and the engine would send this to its Shell.
+        if (!emulator.isMouseTrackingActive()) return
         emulator.sendMouseEvent(
             button,
             metrics.column(offset.x).coerceIn(0, emulator.mColumns - 1) + 1,
@@ -399,8 +403,13 @@ internal fun SessionTabBody(
                             event = event,
                             cursorApp = emulator?.isCursorKeysApplicationMode ?: false,
                             keypadApp = emulator?.isKeypadApplicationMode ?: false,
+                            latched = latchedModifiers(),
                         )
-                        if (bytes != null) send(bytes)
+                        if (bytes != null) {
+                            view.ctrlLatched = false
+                            view.altLatched = false
+                            send(bytes)
+                        }
                         bytes != null
                     }
                     .terminalGestures(

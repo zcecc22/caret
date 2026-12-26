@@ -4,6 +4,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.util.Timer
 import kotlin.concurrent.schedule
+import xyz.frentzel.caret.ssh.port.SshAuthFailed
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.port.SshClient
 
@@ -84,7 +85,7 @@ internal class KeyInstaller(
      */
     fun install(spec: ConnectionSpec, keys: AuthorizedKeys, newLogin: AuthMethod? = null, seen: KeyCheckResult.Found? = null): KeyInstallResult {
         val first = try {
-            seen?.reusable() ?: Login(spec, spec.authMethod)
+            seen?.reusable() ?: signIn(spec, newLogin.takeIf { seen != null })
         } catch (e: Exception) {
             return KeyInstallResult.Failed("Not changed. ${e.message}")
         }
@@ -102,6 +103,17 @@ internal class KeyInstaller(
             }
             replaceAndCheck(it, spec, keys, newLogin ?: spec.authMethod)
         }
+    }
+
+    /**
+     * With the saved login, or else with [newLogin]: another saved server for the same account may have
+     * replaced the Key this one still has.
+     */
+    private fun signIn(spec: ConnectionSpec, newLogin: AuthMethod?): Login = try {
+        Login(spec, spec.authMethod)
+    } catch (e: IOException) {
+        if (newLogin == null || e.cause !is SshAuthFailed) throw e
+        runCatching { Login(spec, newLogin) }.getOrElse { throw e }
     }
 
     /** The connection of the check, unless it died while the user was reading. */

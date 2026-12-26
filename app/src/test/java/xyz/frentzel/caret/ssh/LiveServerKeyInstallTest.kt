@@ -173,6 +173,27 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `two saved servers for one account both switch to the new Key, also after their connections are gone`() {
+        authorizeOld()
+        val both = listOf(check(), check())
+        both.forEach { it.close() }
+        val results = both.map { installer.install(spec(login(old)), fileOf(new), login(new), it) }
+        assertEquals(List(2) { KeyInstallResult.Installed(keysFile.path, withKey = true) }, results)
+        assertEquals(fileOf(new).text, keysFile.readText())
+    }
+
+    @Test
+    fun `a login that fails with either Key is explained by the saved one`() {
+        authorizeOld()
+        val seen = check()
+        seen.close()
+        keysFile.writeText("")
+        val failed = installer.install(spec(AuthMethod.Password("wrong")), fileOf(new), login(new), seen) as KeyInstallResult.Failed
+        assertTrue(failed.message, failed.message.startsWith("Not changed. ") && "Password" in failed.message)
+        assertEquals("", keysFile.readText())
+    }
+
+    @Test
     fun `a check whose connection is gone signs in again`() {
         authorizeOld()
         val seen = check()

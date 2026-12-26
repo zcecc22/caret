@@ -1,6 +1,7 @@
 package xyz.frentzel.caret.ssh
 
 import xyz.frentzel.caret.ssh.port.CryptoPolicy
+import xyz.frentzel.caret.ssh.port.Prompter
 
 /**
  * [hostId] is the saved server this came from, or null if there is none (tests).
@@ -20,4 +21,12 @@ data class ConnectionSpec(
     val allowLegacyAlgorithms: Boolean = false,
 ) {
     val policy: CryptoPolicy get() = CryptoPolicy.of(allowLegacyAlgorithms)
+}
+
+/** The keyboard-interactive prompters of these logins, Jump Hosts included, and who asks; [label] is the target. */
+internal fun ConnectionSpec.prompters(label: String): List<Pair<Prompter, String>> = buildList {
+    (authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to label) }
+    for (hop in proxyHops) {
+        (hop.authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to "${hop.username}@${hop.hostname}:${hop.port}") }
+    }
 }

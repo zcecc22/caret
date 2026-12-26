@@ -27,7 +27,7 @@ private const val TAG = "CredentialVault"
  * without its sealed secret, but a damaged or hand-edited database could hold one, and it should fail
  * with a message rather than an NPE. Keyboard-interactive has no secret by design and is always ready.
  */
-private fun CredentialEntity.hasSealedSecret(): Boolean =
+internal fun CredentialEntity.hasSealedSecret(): Boolean =
     when (CredentialType.valueOf(type)) {
         CredentialType.KEYBOARD_INTERACTIVE -> true
         CredentialType.HARDWARE_KEY -> keystoreAlias != null

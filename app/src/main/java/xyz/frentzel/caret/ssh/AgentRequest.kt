@@ -20,8 +20,8 @@ internal sealed interface AgentRequest {
     /** A login as [user]; [destination] is the Host Key it goes to, or null if nothing proves it. */
     data class Login(val user: String, val destination: SshPublicKey?) : AgentRequest
 
-    /** Data signed for one purpose (`ssh-keygen -Y sign`): "git" for commits and tags. No server takes it as a login. */
-    data class Signed(val purpose: String) : AgentRequest
+    /** Data signed for one purpose (`ssh-keygen -Y sign`): "git" for commits and tags. No server takes it as a login. [digest] is of the data itself. */
+    data class Signed(val purpose: String, val digest: SignedDigest? = null) : AgentRequest
 
     /** Neither: it could be anything. */
     data object Unidentified : AgentRequest
@@ -90,14 +90,15 @@ private fun readSigned(data: ByteArray): AgentRequest.Signed? = runCatching {
     if (reader.raw(SSHSIG_MAGIC.length).toString(Charsets.US_ASCII) != SSHSIG_MAGIC) return null
     val purpose = reader.utf8()
     reader.string()
-    val hashLength = when (reader.utf8()) {
-        "sha256" -> 32
-        "sha512" -> 64
+    val (algorithm, hashLength) = when (reader.utf8()) {
+        "sha256" -> "SHA-256" to 32
+        "sha512" -> "SHA-512" to 64
         else -> return null
     }
-    if (reader.string().size != hashLength) return null
+    val hash = reader.string()
+    if (hash.size != hashLength) return null
     reader.requireEnd()
-    AgentRequest.Signed(purpose).takeIf { isPlainText(purpose) && '"' !in purpose }
+    AgentRequest.Signed(purpose, SignedDigest(algorithm, hash.toHex())).takeIf { isPlainText(purpose) && '"' !in purpose }
 }.getOrNull()
 
 /** Short printable ASCII: no line breaks, look-alikes or text that runs the other way. */
@@ -109,20 +110,21 @@ internal class AgentPrompt(val prompt: SignPrompt, val purpose: String)
 /**
  * [request] as the facts, one a line, those Caret has checked before those the Host only says.
  * [host] is asking, [found] is what it runs meanwhile ([RemoteCommands]), and [nameOf] names the Host
- * behind a Host Key, if Caret knows it.
+ * behind a Host Key, if Caret knows it. [git] is the commit or tag itself, proven to be what is signed.
  */
 internal fun describe(
     request: AgentRequest,
     host: String,
     keyLabel: String,
     found: List<RemoteCommand>,
+    git: GitContent? = null,
     nameOf: (SshPublicKey) -> String?,
 ): AgentPrompt {
     fun prompt(title: String, subtitle: String, warning: String? = null, hostKey: String? = null) = SignPrompt(
         title,
         subtitle,
         (
-            listOfNotNull(warning) + commandLines(found) + listOfNotNull(
+            listOfNotNull(warning) + git?.facts.orEmpty() + commandLines(found) + listOfNotNull(
                 "Requested by: $host" + if (found.isEmpty()) "" else " (also reported the command)",
                 hostKey?.let { "Host Key: $it (proven)" },
                 "Key: $keyLabel",
@@ -149,7 +151,7 @@ internal fun describe(
             }
         }
         is AgentRequest.Signed -> {
-            val purpose = if (request.purpose == "git") "Git data" else "\"${request.purpose}\""
+            val purpose = if (request.purpose == "git") git?.kind ?: "Git data" else "\"${request.purpose}\""
             AgentPrompt(prompt("Signature Request", purpose), purpose)
         }
         AgentRequest.Unidentified -> AgentPrompt(

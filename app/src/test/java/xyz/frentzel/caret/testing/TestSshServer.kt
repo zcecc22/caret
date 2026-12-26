@@ -101,6 +101,18 @@ class TestSshServer(
     @Volatile
     var answerTo: String? = null
 
+    /** Set: commands really run, under `sh` with this as their home folder, and sign-in follows its `authorized_keys`. */
+    @Volatile
+    var home: java.io.File? = null
+
+    /** What the user's shell prints before every command, as a startup file can. */
+    @Volatile
+    var startupPrints: String? = null
+
+    /** Where sign-in looks for Keys in [home]. */
+    @Volatile
+    var keysFile = ".ssh/authorized_keys"
+
     @Volatile
     var hostKey: KeyPair = newEcKeyPair()
         private set
@@ -144,11 +156,14 @@ class TestSshServer(
                 if (key is org.apache.sshd.common.config.keys.OpenSshCertificate) {
                     trustedUserCas.any { KeyUtils.compareKeys(it, key.caPubKey) }
                 } else {
-                    authorizedKeys.any { KeyUtils.compareKeys(it, key) }
+                    val inFile = home?.let { java.io.File(it, keysFile) }?.takeIf { it.isFile }?.readLines().orEmpty()
+                        .mapNotNull { xyz.frentzel.caret.ssh.parsePublicKeyLine(it) }
+                    (authorizedKeys + inFile).any { KeyUtils.compareKeys(it, key) }
                 }
             }
             commandFactory = org.apache.sshd.server.command.CommandFactory { _, command ->
                 commands += command
+                home?.let { return@CommandFactory ShellCommand(startupPrints?.let { text -> "printf '%s' '$text'; $command" } ?: command, it) }
                 val answer = answerTo ?: throw java.io.IOException("exec refused")
                 ProcessListing(answer)
             }
@@ -183,6 +198,11 @@ class TestSshServer(
 
     fun setBanner(text: String) {
         CoreModuleProperties.WELCOME_BANNER.set(server, text)
+    }
+
+    /** What the server calls itself from the next connection on. */
+    fun setVersion(software: String) {
+        CoreModuleProperties.SERVER_IDENTIFICATION.set(server, software)
     }
 
     /** New sessions are offered a fresh host key, as after a server reinstall. */

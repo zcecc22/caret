@@ -26,7 +26,6 @@ import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.ssh.port.Negotiated
-import xyz.frentzel.caret.ssh.port.Prompter
 import xyz.frentzel.caret.ssh.port.SshBackend
 
 /** The known_hosts file every Session trusts. */
@@ -313,13 +312,7 @@ class SessionManager(
         publish()
     }
 
-    /** The keyboard-interactive prompters of this session's logins, Jump Hosts included, and who asks. */
-    private fun Entry.prompters(): List<Pair<Prompter, String>> = buildList {
-        (spec.authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to label) }
-        for (hop in spec.proxyHops) {
-            (hop.authMethod as? AuthMethod.KeyboardInteractive)?.let { add(it.prompter to "${hop.username}@${hop.hostname}:${hop.port}") }
-        }
-    }
+    private fun Entry.prompters() = spec.prompters(label)
 
     private fun Entry.cancelQuestions() = prompters().forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
 

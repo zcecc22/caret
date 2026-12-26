@@ -82,6 +82,9 @@ interface SshClient : Closeable {
     /** What the last key exchange settled on; null before one completes. A rekey updates it. */
     val negotiated: Negotiated?
 
+    /** The server's software as it names itself (`OpenSSH_9.9`, `dropbear_2024.86`); empty before a connection. */
+    val serverVersion: String
+
     /** The server's pre-login banner, empty if none. */
     val banner: String
 

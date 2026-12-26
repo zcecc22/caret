@@ -86,7 +86,8 @@ internal class SessionAgent(
         val approval = key.signApproval
         // Only for a prompt: a Key that signs without asking isn't worth a command on the server.
         val found = if (approval != null || key.securityKey != null) commands?.find(request).orEmpty() else emptyList()
-        val asked = describe(request, host, key.label, found, nameOf)
+        val git = (request as? AgentRequest.Signed)?.let { commands?.gitContent(it, found) }
+        val asked = describe(request, host, key.label, found, git, nameOf)
         val command = found.joinToString(" or ") { it.shown }.ifEmpty { null }
         // The channel can outlive end() by one request: nothing is signed after it.
         if (keys.isEmpty()) return null

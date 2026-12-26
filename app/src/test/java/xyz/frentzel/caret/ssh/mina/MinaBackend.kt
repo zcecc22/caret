@@ -239,6 +239,8 @@ private class MinaClient(private val timings: SshTimings, policy: CryptoPolicy) 
             ours.isNotEmpty() && theirs.isNotEmpty() && (ours intersect theirs).isEmpty()
         }
 
+    override val serverVersion: String get() = session?.serverVersion.orEmpty().removePrefix("SSH-2.0-")
+
     override val banner: String get() = bannerText
 
     override fun openTunnel(host: String, port: Int): SshTunnel {

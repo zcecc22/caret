@@ -1,0 +1,203 @@
+package xyz.frentzel.caret.feature.keys
+
+import android.app.Application
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import xyz.frentzel.caret.core.crypto.BiometricGate
+import xyz.frentzel.caret.core.crypto.CredentialType
+import xyz.frentzel.caret.core.crypto.CredentialVault
+import xyz.frentzel.caret.core.crypto.VaultCrypto
+import xyz.frentzel.caret.core.db.CaretDatabase
+import xyz.frentzel.caret.core.db.entities.CredentialEntity
+import xyz.frentzel.caret.testing.HostKeyAnswerer
+import xyz.frentzel.caret.testing.SampleData
+import xyz.frentzel.caret.testing.TestSshServer
+import xyz.frentzel.caret.testing.testBackend
+import xyz.frentzel.caret.testing.verifierIn
+import xyz.frentzel.caret.ssh.AuthMethod
+import xyz.frentzel.caret.ssh.GeneratedKeyAlgorithm
+import xyz.frentzel.caret.ssh.HostVerificationGate
+import xyz.frentzel.caret.ssh.KeyInstaller
+import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
+import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.SignatureLog
+import xyz.frentzel.caret.ssh.generateKeyPair
+
+/** From the screen to the server's file and back to the saved server. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w412dp-h1800dp")
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class InstallKeysScreenTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val server = TestSshServer()
+    @get:Rule val dir = TemporaryFolder()
+
+    private val db = CaretDatabase(RuntimeEnvironment.getApplication(), name = null)
+    private val gate = HostVerificationGate()
+    private val answerer = HostKeyAnswerer(gate)
+    private val installs = KeyInstalls()
+    private val key = generateKeyPair(GeneratedKeyAlgorithm.ED25519, "laptop")
+    private val keysFile get() = File(server.home, ".ssh/authorized_keys")
+    private var shown by mutableStateOf(true)
+    private var passwordId = 0L
+    private var keyId = 0L
+    private var hostId = 0L
+
+    private val vault = object : CredentialVault(VaultCrypto(), db.credentialDao, BiometricGate(), KeyboardInteractiveGate(), SignatureGate()) {
+        override suspend fun resolve(credentialId: Long, activity: ComponentActivity?): AuthMethod =
+            if (credentialId == keyId) AuthMethod.PrivateKey(key.privateKeyPem, null) else AuthMethod.Password("pw")
+    }
+
+    private fun sealed(type: CredentialType, label: String, publicKey: String?) = CredentialEntity(
+        type = type.name, label = label, keystoreAlias = "a", secretIv = ByteArray(12), secretCiphertext = ByteArray(32),
+        passphraseIv = null, passphraseCiphertext = null, publicKeyText = publicKey, createdAt = 0,
+    )
+
+    @Before
+    fun setUp() = runBlocking {
+        server.home = dir.newFolder("home")
+        server.passwords["root"] = "pw"
+        passwordId = db.credentialDao.insert(sealed(CredentialType.PASSWORD, "pw", null))
+        keyId = db.credentialDao.insert(sealed(CredentialType.PRIVATE_KEY, "laptop", key.publicKeyLine))
+        hostId = db.hostDao.insert(SampleData.host(0, "Router", "127.0.0.1", "root", server.port).copy(credentialId = passwordId))
+        db.hostDao.insert(SampleData.host(0, "Other", "127.0.0.1", "nobody", 1).copy(credentialId = passwordId))
+        Unit
+    }
+
+    @After
+    fun close() {
+        shown = false
+        compose.waitForIdle()
+        answerer.close()
+        db.close()
+    }
+
+    private fun show(startOn: Long?) {
+        val installer = KeyInstaller(testBackend, KeyboardInteractiveGate(), gate, SignatureLog.None) { verifierIn(dir.root, gate, it) }
+        val hostsFlow = db.hostDao.observeAll()
+        compose.setContent {
+            val hosts by hostsFlow.collectAsState(emptyList())
+            if (shown) InstallKeysScreen(
+                installs = installs, keyId = startOn, hosts = hosts, credentialDao = db.credentialDao, onBack = {},
+                onInstall = { targets, keys, signInWith ->
+                    installs.start(targets) { host, asking -> installOn(host, keys, signInWith, asking, db.hostDao, db.credentialDao, vault, installer) }
+                },
+            )
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Router").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Lets the main thread run meanwhile, where the installation reports back. */
+    private fun await(done: () -> Boolean) = compose.waitUntil(20_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        done()
+    }
+
+    private fun replace() {
+        compose.onNodeWithText("Replace Keys").performScrollTo().performClick()
+        compose.onNodeWithText("Replace").performClick()
+        await { !installs.running }
+        compose.waitForIdle()
+    }
+
+    private fun host() = runBlocking { db.hostDao.getById(hostId)!! }
+
+    @Test
+    fun `a saved Key goes on the server, which then signs in with it`() {
+        show(keyId)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Router").performClick()
+        compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
+        replace()
+        compose.onNodeWithText("Installed in ${keysFile.path}.").assertExists()
+        assertEquals(key.publicKeyLine, keysFile.readText().trim())
+        assertEquals(keyId, host().credentialId)
+        // Another server still signs in with that Password.
+        assertEquals(passwordId, runBlocking { db.credentialDao.getById(passwordId) }?.id)
+    }
+
+    @Test
+    fun `left alone, the saved login stays`() {
+        show(keyId)
+        compose.onNodeWithText("Router").performClick()
+        compose.onNodeWithText("Other").performClick()
+        replace()
+        compose.onNodeWithText("Installed in ${keysFile.path}. Caret signs in with a Password here, so no Key was tested.").assertExists()
+        compose.onNodeWithText("Not changed. Could not reach the server", substring = true).assertExists()
+        assertEquals(passwordId, host().credentialId)
+    }
+
+    @Test
+    fun `Keys from a URL are shown before they can be installed, and only for that URL`() {
+        show(null)
+        compose.onNodeWithText("Router").performClick()
+        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        val field = compose.onNodeWithText("URL of an authorized_keys File")
+        field.performTextReplacement("https://example.com/me.keys")
+        installs.fetch("https://example.com/me.keys") { "${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n" }
+        await { installs.fetched != null }
+        compose.waitForIdle()
+        compose.onNodeWithText("2 PUBLIC KEYS").assertExists()
+        compose.onNodeWithText(SampleData.ED25519_FINGERPRINT, substring = true).assertExists()
+        compose.onNodeWithText("Options: restrict", substring = true).assertExists()
+        field.performTextReplacement("https://example.com/other.keys")
+        compose.onNodeWithText("Replace Keys").assertIsNotEnabled()
+        field.performTextReplacement("https://example.com/me.keys")
+        replace()
+        assertEquals("${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n", keysFile.readText())
+    }
+
+    @Test
+    fun `an error about the address goes once it is changed`() {
+        show(null)
+        val field = compose.onNodeWithText("URL of an authorized_keys File")
+        field.performTextReplacement("http://example.com/me.keys")
+        compose.onNodeWithText("Get Public Keys").performClick()
+        compose.onNodeWithText("Enter an address that starts with https://").assertExists()
+        field.performTextReplacement("https://example.com/me.keys")
+        compose.onNodeWithText("Enter an address that starts with https://").assertDoesNotExist()
+    }
+
+    @Test
+    fun `without a server it says so`() {
+        compose.setContent {
+            if (shown) InstallKeysScreen(installs, null, emptyList(), db.credentialDao, onInstall = { _, _, _ -> }, onBack = {})
+        }
+        compose.onNodeWithText("No servers yet").assertExists()
+    }
+
+    @Test
+    fun `an address without https is never asked`() {
+        installs.fetch("http://example.com/me.keys") { error("asked") }
+        assertEquals("Enter an address that starts with https://", installs.fetchError?.second)
+        assertFalse(installs.fetching)
+        assertNull(installs.fetched)
+    }
+}

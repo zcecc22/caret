@@ -146,10 +146,17 @@ class OpenSshAgentTest {
             "-c", "user.signingkey=${server.dir}/id.pub",
         )
         repeat(2) { run(*git, "commit", "-q", "--allow-empty", "-S", "-m", "signed $it") }
-        assertEquals(listOf("Git data", "Git data"), asked.map { it.subtitle })
+        assertEquals(listOf("Git commit", "Git commit"), asked.map { it.subtitle })
+        assertEquals(listOf("signed 0 (proven)", "signed 1 (proven)"), asked.map { it.line("Message") })
+        assertEquals("t <t@example.com>", asked[1].line("Author"))
+        run(*git, "tag", "-s", "v1.0", "-m", "the first", "-m", "with notes")
+        val tag = asked.last()
+        assertEquals("Git tag" to "v1.0", tag.subtitle to tag.line("Tag"))
+        assertEquals("the first (proven, more lines follow)", tag.line("Message"))
+        assertEquals("Git tag", history.load().first().purpose)
         assertTrue(asked[1].line("Command"), asked[1].line("Command").endsWith("commit -q --allow-empty -S -m signed 1"))
         assertTrue(asked[1].line("Process"), "-Y sign -n git" in asked[1].line("Process"))
-        assertTrue(history.load().first().command!!.endsWith("-m signed 1"))
+        assertTrue(history.load()[1].command!!.endsWith("-m signed 1"))
         File(server.dir, "signers").writeText("t@example.com ${publicKey.line()}\n")
         run(*git, "-c", "gpg.ssh.allowedSignersFile=${server.dir}/signers", "verify-commit", "HEAD")
     }

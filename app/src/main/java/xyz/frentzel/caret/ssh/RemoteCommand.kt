@@ -18,6 +18,7 @@ internal const val LIST_PROCESSES = "ps xww -o pid=,ppid=,etime=,args="
 
 private const val LOOKUP_TIMEOUT_MS = 2_000L
 private const val MAX_LISTING_BYTES = 256 * 1024
+private const val MAX_GIT_BYTES = 1024 * 1024
 private const val MAX_SHOWN = 3
 private const val MAX_COMMAND_CHARS = 300
 
@@ -28,8 +29,9 @@ private const val TOGETHER_SECONDS = 5L
 /**
  * What runs on the Host while it waits for a Signature: the [process] that asked its agent, and the
  * [command] that started it, if that wasn't a plain shell. The Host's word, and cleaned for display.
+ * [gitFile] is where Git put what it wants signed.
  */
-internal data class RemoteCommand(val command: String?, val process: String) {
+internal data class RemoteCommand(val command: String?, val process: String, val gitFile: String? = null) {
     val shown: String get() = command ?: process
 }
 
@@ -40,6 +42,7 @@ internal data class RemoteCommand(val command: String?, val process: String) {
  */
 internal class RemoteCommands(private val scope: CoroutineScope, private val exec: (String) -> SshStreams) {
     @Volatile private var failed = false
+    @Volatile private var contentFailed = false
 
     /** Blocks for at most two seconds. Empty if unknown, several if it could be any of them. */
     fun find(request: AgentRequest): List<RemoteCommand> {
@@ -49,27 +52,51 @@ internal class RemoteCommands(private val scope: CoroutineScope, private val exe
         return listing?.let { commandsBehind(request, it) }.orEmpty()
     }
 
-    private fun list(): List<RemoteProcess>? {
+    /**
+     * The commit or tag [request] signs, read from the file Git made for it, which one of [found] names.
+     * Null unless its hash is the one to be signed, so whatever the Host answers can't be wrong, only
+     * missing. Blocks for at most two seconds more.
+     */
+    fun gitContent(request: AgentRequest.Signed, found: List<RemoteCommand>): GitContent? {
+        val digest = request.digest?.takeIf { request.purpose == "git" } ?: return null
+        val files = found.mapNotNull { it.gitFile }.distinct().take(MAX_SHOWN)
+        if (files.isEmpty() || contentFailed) return null
+        for (file in files) {
+            val content = read("cat $file", MAX_GIT_BYTES)
+            if (content == null) {
+                contentFailed = true
+                return null
+            }
+            if (digest.matches(content)) return GitContent.parse(content)
+        }
+        return null
+    }
+
+    private fun list(): List<RemoteProcess>? =
+        read(LIST_PROCESSES, MAX_LISTING_BYTES)?.let { parseProcesses(it.toString(Charsets.UTF_8)) }?.ifEmpty { null }
+
+    /** What [command] prints. Null if it failed, printed more than [limit], or took over two seconds. */
+    private fun read(command: String, limit: Int): ByteArray? {
         val channel = AtomicReference<SshStreams?>()
         val late = AtomicBoolean(false)
         val reading = scope.async(Dispatchers.IO) {
             runCatching {
-                val opened = exec(LIST_PROCESSES).also(channel::set)
+                val opened = exec(command).also(channel::set)
                 try {
                     if (late.get()) throw IOException("opened too late")
-                    parseProcesses(readListing(opened.input))
+                    readAll(opened.input, limit)
                 } finally {
                     close(opened)
                 }
-            }.onFailure { Log.i("RemoteCommand", "no process list: ${it.message}") }.getOrNull()
+            }.onFailure { Log.i("RemoteCommand", "no answer: ${it.message}") }.getOrNull()
         }
-        val processes = runCatching { runBlocking { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { reading.await() } } }.getOrNull()
+        val printed = runCatching { runBlocking { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { reading.await() } } }.getOrNull()
         // A local end of file frees a reader the Host keeps waiting.
-        if (processes == null) {
+        if (printed == null) {
             late.set(true)
             channel.get()?.let { runCatching { it.input.close() } }
         }
-        return processes?.ifEmpty { null }
+        return printed
     }
 
     /** Elsewhere: it can wait for the Host's reply, which the user must not. */
@@ -77,15 +104,15 @@ internal class RemoteCommands(private val scope: CoroutineScope, private val exe
         scope.launch(Dispatchers.IO) { runCatching { channel.close() } }
     }
 
-    // A listing cut short could be missing the very process that asked.
-    private fun readListing(input: InputStream): String {
+    // One cut short is worth nothing: the very process that asked could be missing.
+    private fun readAll(input: InputStream, limit: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8 * 1024)
         while (true) {
             val read = input.read(buffer)
-            if (read < 0) return out.toString("UTF-8")
+            if (read < 0) return out.toByteArray()
             out.write(buffer, 0, read)
-            if (out.size() > MAX_LISTING_BYTES) throw IOException("process list too long")
+            if (out.size() > limit) throw IOException("answer too long")
         }
     }
 }
@@ -119,9 +146,15 @@ internal fun commandsBehind(request: AgentRequest, processes: List<RemoteProcess
     val byPid = processes.associateBy { it.pid }
     return asking.filter { it.ageSeconds <= newest + TOGETHER_SECONDS }
         .sortedWith(compareBy({ it.ageSeconds }, { -it.pid }))
-        .map { RemoteCommand(startedBy(it, byPid)?.let { p -> shownText(p.args) }, shownText(it.args)) }
+        .map { RemoteCommand(startedBy(it, byPid)?.let { p -> shownText(p.args) }, shownText(it.args), gitFileIn(it.args)) }
         .distinct()
 }
+
+// Git's name for it, last on ssh-keygen's command line. It goes into a command for the Host's shell,
+// so only characters that mean nothing there.
+private val GIT_FILE = Regex("""\s(/[A-Za-z0-9._/+@-]{0,200}/\.git_signing_buffer_tmp[A-Za-z0-9]{6})$""")
+
+private fun gitFileIn(args: String): String? = GIT_FILE.find(args)?.groupValues?.get(1)
 
 private val RemoteProcess.isGit get() = name == "git" || name.startsWith("git-")
 

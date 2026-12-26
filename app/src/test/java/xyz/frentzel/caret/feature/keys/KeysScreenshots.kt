@@ -3,9 +3,11 @@ package xyz.frentzel.caret.feature.keys
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.BeforeClass
@@ -27,6 +29,7 @@ import xyz.frentzel.caret.core.db.dao.SqliteHostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.ssh.HardwareKeyLevel
 import xyz.frentzel.caret.ssh.HardwareKeyState
+import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SignatureGate
 import xyz.frentzel.caret.ssh.SignatureHistory
@@ -80,7 +83,7 @@ class KeysScreenshots {
         compose.screenshot("keys") {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> }, onInstall = {},
             )
         }
     }
@@ -97,7 +100,7 @@ class KeysScreenshots {
             key = key("Work", "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=")
                 .copy(type = CredentialType.HARDWARE_KEY.name, keystoreAlias = "a"),
             hardware = mapOf("a" to HardwareKeyState(HardwareKeyLevel.STRONGBOX, needsFingerprint = true, hasProof = true)),
-            usage = "Used by 1 server", onCopy = {}, onShare = {}, onConfirmSignatures = {}, onRename = {}, onHistory = {}, onShareProof = {}, onDelete = {},
+            usage = "Used by 1 server", onCopy = {}, onShare = {}, onConfirmSignatures = {}, onRename = {}, onInstall = {}, onHistory = {}, onShareProof = {}, onDelete = {},
         )
     }
 
@@ -108,7 +111,7 @@ class KeysScreenshots {
         compose.screenshot("keys-empty") {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> }, onInstall = {},
             )
         }
     }
@@ -123,7 +126,7 @@ class KeysScreenshots {
         compose.openedScreenshot(name, popup = popup, act = act) {
             KeysScreen(
                 onBack = {}, credentialDao = credentials, credentialVault = vault, hostDao = SqliteHostDao(db),
-                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
+                keyFormats = testBackend.keyFormats, biometricGate = BiometricGate(), securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> }, onInstall = {},
             )
         }
     }
@@ -165,6 +168,43 @@ class KeysScreenshots {
             SignatureHistoryScreen(history, laptop.sha256Fingerprint, "Laptop", onBack = {})
         }
     }
+
+    /** Two servers picked, one of them done. */
+    private fun install(act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit, name: String?) {
+        val credentials = SqliteCredentialDao(db)
+        runBlocking { credentials.insert(key("Laptop", SampleData.ED25519)) }
+        val content: @androidx.compose.runtime.Composable () -> Unit = {
+            InstallKeysScreen(
+                installs = installs, keyId = 1, hosts = SampleData.hosts, credentialDao = credentials, onInstall = { _, _, _ -> }, onBack = {},
+            )
+        }
+        if (name == null) compose.screenshot("install-keys", beforeCapture = { compose.act() }, content = content)
+        else compose.openedScreenshot(name, act = act, content = content)
+    }
+
+    private val installs = KeyInstalls()
+
+    @Test
+    fun installKeys() = install(
+        name = null,
+        act = {
+            waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("NAS").performClick()
+            onNodeWithText("router.lan").performClick()
+            installs.progress[4] = InstallProgress.Done(KeyInstallResult.Installed("/home/admin/.ssh/authorized_keys", withKey = true))
+            installs.progress[6] = InstallProgress.Running
+        },
+    )
+
+    @Test
+    fun replaceKeys() = install(
+        name = "dialog-replace-keys",
+        act = {
+            waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("NAS").performClick()
+            onNodeWithText("Replace Keys").performScrollTo().performClick()
+        },
+    )
 
     @Test
     fun rename() = withKeys("dialog-rename-key") {

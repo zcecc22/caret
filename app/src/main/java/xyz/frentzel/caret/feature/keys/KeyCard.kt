@@ -51,6 +51,7 @@ internal fun KeyCard(
     onShare: () -> Unit,
     onConfirmSignatures: (Boolean) -> Unit,
     onRename: () -> Unit,
+    onInstall: () -> Unit,
     onHistory: (fingerprint: String) -> Unit,
     onShareProof: () -> Unit,
     onDelete: () -> Unit,
@@ -101,6 +102,11 @@ internal fun KeyCard(
                             text = { Text("Rename") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_sym_edit), contentDescription = null) },
                             onClick = { menuOpen = false; onRename() },
+                        )
+                        if (fingerprint != null) DropdownMenuItem(
+                            text = { Text("Install on servers") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_sym_login), contentDescription = null) },
+                            onClick = { menuOpen = false; onInstall() },
                         )
                         if (fingerprint != null) DropdownMenuItem(
                             text = { Text("Signature History") },

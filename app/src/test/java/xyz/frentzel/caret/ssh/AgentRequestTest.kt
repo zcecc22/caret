@@ -107,8 +107,8 @@ class AgentRequestTest {
 
     @Test
     fun `signed data names its purpose`() {
-        assertEquals(AgentRequest.Signed("git"), read(signed("git")))
-        assertEquals(AgentRequest.Signed("file"), read(signed("file")))
+        assertEquals(AgentRequest.Signed("git", SignedDigest("SHA-512", "00".repeat(64))), read(signed("git", ByteArray(64))))
+        assertEquals("file", (read(signed("file")) as AgentRequest.Signed).purpose)
     }
 
     @Test

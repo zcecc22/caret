@@ -144,6 +144,15 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - The command behind a request comes from the server's `ps` (`ssh/RemoteCommand.kt`), run over the
   Session's own connection only when a prompt is due: 2 seconds at most, not again after a failure.
   It is the server's word: through `shownText`, always marked as reported, never used to decide.
+- A Git Signature's commit or tag (`ssh/GitContent.kt`) is read from the buffer file `ssh-keygen` names in
+  the same `ps` list, and shown only if its hash is the one in the request. Its path goes into a shell
+  command: `GIT_FILE` allows only characters that mean nothing there.
+- Installing Public Keys (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`) replaces
+  `authorized_keys` with a saved Key or the File at an https URL, fetched by the phone and reviewed there
+  (the user's call, 2026-12-26). The first connection stays open until a second login worked, or it puts the
+  old File back. OpenWrt's Dropbear reads root's Keys from `/etc/dropbear`; Debian's has that folder too but
+  reads `~/.ssh`, so being Dropbear isn't enough. The commands run in `sh -c '…'`: no single quote,
+  backslash or exclamation mark in them. A change needs `LiveServerKeyInstallTest`.
 - Confirm Signatures is one switch per Key, on for new Keys: every Signature asks. No approval
   periods or timers (the user's call, 2026-12-25).
 - Off the screen, only a forwarded agent's request waits (`AwayNotice`: 60 seconds for Caret to open, then
@@ -184,7 +193,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `SecurityKeys`. All on the port, none on the library.
 - `ssh/port/`: the SSH library's interface. `SshBackend` (`newClient`, `keyFormats`), `SshClient`
   (connect, connectVia, password/public key/keyboard-interactive login, tunnel, shell with an
-  optional `AgentHandler`, `exec` for one command), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
+  optional `AgentHandler`, `exec` for one command, `serverVersion`), `HostKeyCheck`, `Prompter`, `KeyFormats` (private key files to
   `DecodedKey`), and the neutral errors (`SshAuthFailed`, `SshHostKeyRejected`,
   `KeyDecryptionFailed`, `UnsupportedKeyFormat`).
 - `ssh/sshj/`: the sshj backend, the only code that imports sshj. `SshjSigning` lets sshj sign
@@ -308,6 +317,7 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
   its sound, and the fingerprint prompt right after the tap), also with a chip-enforced Key.
 - On the phone: the chip-enforced fingerprint and Share Proof with a new test Key, a Session that
   dropped in the background asking at once when Caret opens, and a real YubiKey over USB and NFC.
+- Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and from a URL on the phone.
 - A login with a Verification Code against OpenSSH with PAM.
 - A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`
   in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.

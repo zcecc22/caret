@@ -12,9 +12,12 @@ import xyz.frentzel.caret.core.net.AndroidNetworkMonitor
 import xyz.frentzel.caret.service.AppForeground
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.ssh.HostVerificationGate
+import xyz.frentzel.caret.ssh.KNOWN_HOSTS_FILE_NAME
+import xyz.frentzel.caret.ssh.KeyInstaller
 import xyz.frentzel.caret.ssh.KeyboardInteractiveGate
 import xyz.frentzel.caret.ssh.SessionManager
 import xyz.frentzel.caret.ssh.SignatureGate
+import xyz.frentzel.caret.ssh.TofuKnownHostsVerifier
 import xyz.frentzel.caret.ssh.fido.SecurityKeyGate
 import xyz.frentzel.caret.ssh.port.SshBackend
 import xyz.frentzel.caret.ssh.sshj.SshjBackend
@@ -49,6 +52,12 @@ class AppContainer(context: Context) {
 
     val credentialVault by lazy {
         CredentialVault(vaultCrypto, credentialDao, biometricGate, keyboardInteractiveGate, signatureGate, securityKeyGate, appContext::hasBiometric)
+    }
+    internal val keyInstaller by lazy {
+        KeyInstaller(sshBackend, keyboardInteractiveGate, hostVerificationGate, signatureHistory) { label ->
+            // No Session of its own, so an id no Session has.
+            TofuKnownHostsVerifier(File(appContext.filesDir, KNOWN_HOSTS_FILE_NAME), hostVerificationGate, sessionId = -1, label)
+        }
     }
     val sessionManager by lazy {
         SessionManager(

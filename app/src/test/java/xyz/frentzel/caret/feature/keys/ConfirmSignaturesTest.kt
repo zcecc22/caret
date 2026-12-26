@@ -80,7 +80,7 @@ class ConfirmSignaturesTest {
     private fun showKeys() = compose.setContent {
         if (shown) KeysScreen(
             credentialDao = db.credentialDao, hostDao = db.hostDao, credentialVault = vault, keyFormats = testBackend.keyFormats,
-            biometricGate = BiometricGate(), onBack = {}, securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> },
+            biometricGate = BiometricGate(), onBack = {}, securityKeyGate = SecurityKeyGate(5_000), onHistory = { _, _ -> }, onInstall = {},
         )
     }
 

@@ -131,6 +131,9 @@ private class SshjClient(private val timings: SshTimings, policy: CryptoPolicy) 
 
     override val isAuthenticated: Boolean get() = ssh.isAuthenticated
 
+    // sshj has already cut "SSH-2.0-" off.
+    override val serverVersion: String get() = ssh.transport.serverVersion.orEmpty()
+
     override val banner: String get() = ssh.userAuth.banner.orEmpty()
 
     override fun openTunnel(host: String, port: Int): SshTunnel = SshjTunnel(ssh.newDirectConnection(host, port))

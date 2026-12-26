@@ -17,14 +17,19 @@ import org.junit.rules.ExternalResource
  * every session runs a fixed script through `ForceCommand`, never the user's shell, so the test
  * cannot touch anything of theirs. Skips when `sshd` or `ssh-keygen` is missing; CI installs them.
  *
+ * With [runCommands] a command does run, but with [home] as its home folder, whose
+ * `.ssh/authorized_keys` signs in as well.
+ *
  * [extraConfig] goes at the end of `sshd_config`, for example a `KexAlgorithms` line.
  */
-class OpenSshServer(private val extraConfig: String = "") : ExternalResource() {
+class OpenSshServer(private val extraConfig: String = "", private val runCommands: Boolean = false) : ExternalResource() {
     lateinit var dir: File
         private set
 
     var port = 0
         private set
+
+    val home: File get() = File(dir, "home")
 
     val user: String = checkNotNull(System.getProperty("user.name"))
 
@@ -38,11 +43,12 @@ class OpenSshServer(private val extraConfig: String = "") : ExternalResource() {
         dir = Files.createTempDirectory("caret-openssh").toFile()
         run(SSH_KEYGEN, "-q", "-t", "ed25519", "-N", "", "-C", "caret-test-host", "-f", File(dir, "host_key").path)
         File(dir, "authorized_keys").writeText("")
+        home.mkdir()
         val script = File(dir, "session.sh")
         script.writeText(
             """
             |#!/bin/sh
-            |[ -z "${'$'}SSH_ORIGINAL_COMMAND" ] || exit 1
+            |[ -z "${'$'}SSH_ORIGINAL_COMMAND" ] || ${if (runCommands) "{ export HOME=${home.path}; cd \"\$HOME\" && exec sh -c \"\$SSH_ORIGINAL_COMMAND\"; }" else "exit 1"}
             |echo "$READY"
             |exec cat
             |""".trimMargin(),
@@ -54,7 +60,7 @@ class OpenSshServer(private val extraConfig: String = "") : ExternalResource() {
             |ListenAddress 127.0.0.1
             |Port $port
             |HostKey ${dir.path}/host_key
-            |AuthorizedKeysFile ${dir.path}/authorized_keys
+            |AuthorizedKeysFile ${dir.path}/authorized_keys ${home.path}/.ssh/authorized_keys
             |PidFile none
             |UsePAM no
             |StrictModes no

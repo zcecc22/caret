@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,8 +61,11 @@ import xyz.frentzel.caret.feature.host.AddEditHostScreen
 import xyz.frentzel.caret.feature.host.HostEditors
 import xyz.frentzel.caret.feature.host.deleteHostWithCleanup
 import xyz.frentzel.caret.feature.host.duplicateHost
+import xyz.frentzel.caret.feature.keys.InstallKeysScreen
+import xyz.frentzel.caret.feature.keys.KeyInstalls
 import xyz.frentzel.caret.feature.keys.KeysScreen
 import xyz.frentzel.caret.feature.keys.SignatureHistoryScreen
+import xyz.frentzel.caret.feature.keys.installOn
 import xyz.frentzel.caret.feature.nav.Screen
 import xyz.frentzel.caret.feature.nav.isNavAtRoot
 import xyz.frentzel.caret.feature.nav.popNav
@@ -122,6 +126,15 @@ internal fun CaretApp(
     LaunchedEffect(editing) {
         if (!editing) ViewModelProvider(activity)[HostEditors::class.java].close()
     }
+
+    // An installation outlives its screen and a rotation; it asks on whichever activity is there.
+    val installs = remember(activity) { ViewModelProvider(activity)[KeyInstalls::class.java] }
+    DisposableEffect(activity) {
+        installs.activity = activity
+        onDispose { if (installs.activity === activity) installs.activity = null }
+    }
+    val installing = navStack.any { it is Screen.InstallKeys }
+    LaunchedEffect(installing) { if (!installing) installs.close() }
 
     // One app-wide error dialog: connect, unlock and delete failures. Title to message.
     var errorReport by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -207,6 +220,20 @@ internal fun CaretApp(
                 biometricGate = container.biometricGate,
                 securityKeyGate = container.securityKeyGate,
                 onHistory = { fingerprint, label -> push(Screen.SignatureHistory(fingerprint, label)) },
+                onInstall = { push(Screen.InstallKeys(it)) },
+                modifier = modifier,
+            )
+            is Screen.InstallKeys -> InstallKeysScreen(
+                installs = installs,
+                keyId = current.keyId,
+                hosts = hosts.orEmpty(),
+                credentialDao = container.credentialDao,
+                onInstall = { targets, keys, signInWith ->
+                    installs.start(targets) { host, asking ->
+                        installOn(host, keys, signInWith, asking, container.hostDao, container.credentialDao, container.credentialVault, container.keyInstaller)
+                    }
+                },
+                onBack = ::pop,
                 modifier = modifier,
             )
             is Screen.SignatureHistory -> SignatureHistoryScreen(

@@ -86,7 +86,7 @@ system keyboard, which the tests can't draw.
 
 <!-- gallery:start -->
 <details>
-<summary>All screens (39)</summary>
+<summary>All screens (41)</summary>
 
 <table>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
@@ -96,12 +96,13 @@ system keyboard, which the tests can't draw.
 <tr><td align="center" valign="top"><img src="docs/screenshots/host-editor-existing.png" width="240" alt="Editing a server"><br><sub>Editing a server</sub></td><td align="center" valign="top"><img src="docs/screenshots/host-editor-sign-in-menu.png" width="240" alt="Sign-in methods"><br><sub>Sign-in methods</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-discard-changes.png" width="240" alt="Leaving with unsaved changes"><br><sub>Leaving with unsaved changes</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/keys.png" width="240" alt="Keys"><br><sub>Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-hardware.png" width="240" alt="A Key whose fingerprint the security chip enforces"><br><sub>A Key whose fingerprint the security chip enforces</sub></td><td align="center" valign="top"><img src="docs/screenshots/keys-empty.png" width="240" alt="No Keys yet"><br><sub>No Keys yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/keys-add-menu.png" width="240" alt="Adding a Key"><br><sub>Adding a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-generate-key.png" width="240" alt="Generating a Key"><br><sub>Generating a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-import-key.png" width="240" alt="Importing a Key"><br><sub>Importing a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/signature-history.png" width="240" alt="Signature History: what a Key signed, for which Host and command"><br><sub>Signature History: what a Key signed, for which Host and command</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/keys-key-menu.png" width="240" alt="A Key’s menu"><br><sub>A Key’s menu</sub></td><td align="center" valign="top"><img src="docs/screenshots/install-keys.png" width="240" alt="Installing Public Keys on servers"><br><sub>Installing Public Keys on servers</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-replace-keys.png" width="240" alt="Replacing the Keys on servers"><br><sub>Replacing the Keys on servers</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/signature-history.png" width="240" alt="Signature History: what a Key signed, for which Host and command"><br><sub>Signature History: what a Key signed, for which Host and command</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-rename-key.png" width="240" alt="Renaming a Key"><br><sub>Renaming a Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-delete-key.png" width="240" alt="Deleting a Key"><br><sub>Deleting a Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-remove-unused.png" width="240" alt="Removing Unused Keys"><br><sub>Removing Unused Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
 </table>
 </details>
 <!-- gallery:end -->
@@ -151,6 +152,10 @@ before v0.17.0 have no proof.
 - OpenSSH user certificates with imported and generated keys and with security keys, but not with keys in
   the phone's security chip.
 - Everything saved is encrypted with the Android Keystore, with optional biometric unlock.
+- Install public keys on your servers, from a saved key or the URL of an `authorized_keys` file: Caret
+  lists the keys, replaces the file, signs in again, and puts the old one back if that fails. On OpenWrt it
+  uses `/etc/dropbear` for root.
+- For a Git signature the prompt shows the commit or tag itself, once its hash proves it is what gets signed.
 - Agent forwarding tells a login, Git data and data it can't identify apart. Naming the destination needs
   OpenSSH 8.9 or later on the server. Showing the command needs a `ps` that lists arguments (Linux, macOS
   and the BSDs, not BusyBox).
@@ -182,7 +187,8 @@ before v0.17.0 have no proof.
 
 ### Privacy
 
-- No analytics, telemetry or crash reports. Caret connects only to the servers you add
+- No analytics, telemetry or crash reports. Caret connects only to the servers you add, and to
+  the address you install public keys from
   ([PRIVACY.md](PRIVACY.md)).
 - Passwords, private keys and PINs stay out of screenshots and recordings, and other apps can't draw over
   Caret's dialogs. On Android 13 or later the recent apps screen doesn't show the terminal.
@@ -299,7 +305,8 @@ Caret also builds on:
   resident keys read off the key, PIN for `verify-required` keys, and forwarding through the agent
   with a touch prompt that names the host asking.
 - **Agent forwarding you can judge:** each request is read before it is signed, so the prompt names the
-  destination (proven, through OpenSSH's session binding) or the purpose, with the command behind it.
+  destination (proven, through OpenSSH's session binding), the Git commit (proven by its hash) or the
+  purpose, with the command behind it.
   Every request asks, and a history keeps what was signed.
 - **Certificates:** OpenSSH user certificates for RSA, ECDSA, Ed25519 and security keys, sent
   exactly as the CA signed them.

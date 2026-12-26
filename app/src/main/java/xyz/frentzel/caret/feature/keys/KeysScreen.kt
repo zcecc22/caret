@@ -91,6 +91,7 @@ fun KeysScreen(
     biometricGate: BiometricGate,
     securityKeyGate: SecurityKeyGate,
     onHistory: (fingerprint: String, label: String) -> Unit,
+    onInstall: (keyId: Long?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activity = LocalActivity.current as ComponentActivity
@@ -159,14 +160,19 @@ fun KeysScreen(
                 )
             }
             // A removal is not where anyone looks in an "Add" menu, and a text button crowded the bar:
-            // its own overflow, shown only while there is something to remove.
-            if (hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()) {
+            // its own overflow, shown only while there is something in it.
+            val unused = hostsOrNull != null && unusedKeys(keys, hosts).isNotEmpty()
+            if (unused || hosts.isNotEmpty()) {
                 Box {
                     IconButton(onClick = { moreMenuOpen = true }) {
                         Icon(painterResource(R.drawable.ic_sym_more_vert), contentDescription = "More Options")
                     }
                     DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
-                        DropdownMenuItem(
+                        if (hosts.isNotEmpty()) DropdownMenuItem(
+                            text = { Text("Install Keys from a URL") },
+                            onClick = { moreMenuOpen = false; onInstall(null) },
+                        )
+                        if (unused) DropdownMenuItem(
                             text = { Text("Remove Unused Keys") },
                             onClick = { moreMenuOpen = false; removingUnused = true },
                         )
@@ -224,6 +230,7 @@ fun KeysScreen(
                                     if (proof == null) message = "Couldn't read the proof of ${credentialLabel(key)}." else activity.shareText(proof)
                                 }
                             },
+                            onInstall = { onInstall(key.id) },
                             onHistory = { onHistory(it, credentialLabel(key)) },
                             onDelete = {
                                 val usedBy = hosts.filter { it.credentialId == key.id }

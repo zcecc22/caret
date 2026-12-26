@@ -15,12 +15,15 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | While Caret is off the screen nothing is signed with a Key that asks. A request waits up to a minute for you to open Caret, and the usual prompt follows. The notification can't approve it, and leaves out the command. | `SignatureGateTest`, `SecurityKeyGateTest`, `SessionAlertsTest`, `LiveServerSessionTest` |
 | A server that asks again and again while Caret is off the screen has one request waiting, and makes a sound at most every five minutes. | `SessionAlertsTest` |
 | A request through the forwarded agent says what it is for. A destination is named only if that Host's own signature proves it, and data Caret can't identify is said to be unidentified. | `AgentRequestTest`, `OpenSshAgentTest` (the real `ssh` and `git`) |
-| Text a Host puts in a request or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest` |
+| A commit or tag is shown only if its hash is the one being signed; otherwise the prompt says just "Git data". | `GitContentTest`, `OpenSshAgentTest` (the real `git`) |
+| Text a Host puts in a request, a commit or a command line can't hide, reorder or add lines to the prompt. | `AgentRequestTest`, `RemoteCommandTest`, `GitContentTest` |
 | Every use of a Key is in its Signature History, on this phone only. | `SignatureHistoryTest`, `LiveServerAuthTest`, `OpenSshAgentTest` |
 | A forwarded agent offers only the Keys you picked for that server, and never sends a Private Key. | `AgentForwardingTest`, `AgentKeyResolutionTest` |
 | A Security Key's PIN goes to the Security Key and is never stored. | `LiveServerSecurityKeyTest`, `SecurityKeyGateTest` |
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |
+| Installing Public Keys shows every Key first, and refuses a File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
+| Installed Keys stay only if a second login works; if it doesn't, the old File is put back over the first connection. Half a File is never installed. | `LiveServerKeyInstallTest` (also the real `sshd`) |
 | Errors about a Private Key never quote it. | `KeyFormatsContractTest` |
 
 ## The connection
@@ -48,7 +51,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | GitHub signs a statement of which commit and workflow built it (from v0.15.0). | `gh attestation verify` |
 | Every dependency is checked against a recorded SHA-256. | `gradle/verification-metadata.xml` |
 | The libraries in the app are looked up weekly in a public vulnerability database. | `tools/check-advisories.py` |
-| No analytics, crash reports or accounts. Caret connects only to the servers you add. | the source |
+| No analytics, crash reports or accounts. Caret connects only to the servers you add, and to the https address you give it to get Public Keys from. | the source, `AuthorizedKeysTest` |
 
 ## What Caret can't protect against
 
@@ -70,7 +73,15 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 - **A server that lies about the command.** Caret asks the server which command is behind a request, by
   listing your processes there. A hacked server can answer anything. Trust the first line of the
   prompt, the proven destination, more than the command.
-- **A Git request's content.** Caret can tell that Git data is being signed, not which commit.
+- **What a commit changes.** A proven commit's message and author are what you sign, but the author is
+  whatever was typed, and the prompt can't show the changes themselves. If the server doesn't show
+  Caret the commit, the prompt says only "Git data".
+- **A web server that hands out wrong Public Keys.** Whoever controls the address you install Keys from
+  decides who gets in. Compare the Fingerprints before you replace anything.
+- **A login check that proves too little.** After installing Keys, Caret knows that its own login still
+  works, not that every Key does. A server that also reads Keys from another file still accepts those.
+  If the phone loses both connections between the change and the check, the new Keys stay, and the old
+  File is beside them as `authorized_keys.caret-old`.
 - **A first connection someone intercepts.** Compare the Fingerprint with one you got another way.
 - **What you copy.** Text on the Clipboard can be read by the app you paste it into and by your
   keyboard.

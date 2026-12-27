@@ -185,7 +185,7 @@ class KeysScreenshots {
         }
         at(0, SampleData.ED25519, "Authentication to alice@nas.lan:22", null)
         at(1, SampleData.ED25519, "Unidentified data", "build.example.com", session = 2)
-        at(4, SampleData.ED25519, "Git commit", "nas.lan", command = "git commit -S -m wip")
+        at(4, SampleData.ED25519, "Git Commit", "nas.lan", command = "git commit -S -m wip")
         at(2, SampleData.ECDSA, "Authentication to prod.example.com as deploy", "nas.lan", signed = false, command = "ssh deploy@prod.example.com")
         compose.screenshot("session-signatures", beforeCapture = {
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Deploy key", substring = true).fetchSemanticsNodes().isNotEmpty() }

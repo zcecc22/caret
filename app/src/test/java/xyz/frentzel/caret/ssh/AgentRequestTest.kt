@@ -161,9 +161,9 @@ class AgentRequestTest {
         assertEquals("Username: git\nKey: laptop\n\nCommand: unknown", asked(login, "github.com", emptyList()).description)
         assertEquals("Sign Git data?", asked(AgentRequest.Signed("git")).title)
         assertEquals("Sign data for \"file\"?", asked(AgentRequest.Signed("file")).title)
-        val commit = GitContent("Git commit", listOf("Message: fix: a thing", "Author: Ann"))
+        val commit = GitContent("Git Commit", listOf("Message: fix: a thing", "Author: Ann"))
         val signing = describe(AgentRequest.Signed("git"), "nas", "laptop", push, commit) { null }.prompt
-        assertEquals("Sign a Git commit?", signing.title)
+        assertEquals("Sign a Git Commit?", signing.title)
         assertEquals("Message: fix: a thing\nAuthor: Ann\nKey: laptop", signing.description!!.substringBefore("\n\n"))
     }
 

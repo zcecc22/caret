@@ -158,7 +158,7 @@ fun AboutSections() {
                     "The terminal-emulation engine is the Termux project's terminal-emulator " +
                         "module (termux/termux-app), unmodified, copyright the Termux project and its " +
                         "contributors, licensed under the GNU General Public License v3.0 only, the " +
-                        "same licence as Caret itself. It is built from upstream commit " +
+                        "same licence as Caret itself. It is built from upstream Commit " +
                         "${BuildConfig.TERMUX_COMMIT}; see NOTICE below. Its local-shell library is " +
                         "left out: Caret connects over SSH instead.",
                     style = MaterialTheme.typography.bodyMedium,

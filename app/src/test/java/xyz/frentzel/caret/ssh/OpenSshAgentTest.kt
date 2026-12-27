@@ -153,14 +153,14 @@ class OpenSshAgentTest {
             "-c", "user.signingkey=${server.dir}/id.pub",
         )
         repeat(2) { run(*git, "commit", "-q", "--allow-empty", "-S", "-m", "signed $it") }
-        assertEquals(List(2) { "Sign a Git commit?" }, asked.map { it.title })
+        assertEquals(List(2) { "Sign a Git Commit?" }, asked.map { it.title })
         assertEquals(listOf("signed 0", "signed 1"), asked.map { it.line("Message") })
         assertEquals("t <t@example.com>", asked[1].line("Author"))
         run(*git, "tag", "-s", "v1.0", "-m", "the first", "-m", "with notes")
         val tag = asked.last()
-        assertEquals("Sign a Git tag?" to "v1.0", tag.title to tag.line("Tag"))
+        assertEquals("Sign a Git Tag?" to "v1.0", tag.title to tag.line("Tag"))
         assertEquals("the first (more lines follow)", tag.line("Message"))
-        assertEquals("Git tag", history.load().first().purpose)
+        assertEquals("Git Tag", history.load().first().purpose)
         assertTrue(asked[1].reported, asked[1].reported.endsWith("commit -q --allow-empty -S -m signed 1"))
         assertTrue(history.load()[1].command!!.endsWith("-m signed 1"))
         File(server.dir, "signers").writeText("t@example.com ${publicKey.line()}\n")

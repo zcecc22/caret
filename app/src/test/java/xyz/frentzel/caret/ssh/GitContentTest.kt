@@ -46,7 +46,7 @@ class GitContentTest {
     @Test
     fun `the commit is shown when it is the data being signed`() {
         val shown = commands(commit).gitContent(requestFor(commit), found(FILE))!!
-        assertEquals(GitContent("Git commit", listOf("Message: fix: a thing", "Author: Ann <ann@example.org>")), shown)
+        assertEquals(GitContent("Git Commit", listOf("Message: fix: a thing", "Author: Ann <ann@example.org>")), shown)
         assertEquals(listOf("cat $FILE"), ran.toList())
     }
 

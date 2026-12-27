@@ -93,9 +93,8 @@ internal class SessionAgent(
         val command = found.joinToString(" or ") { it.shown }.ifEmpty { null }
         // The channel can outlive end() by one request: nothing is signed after it.
         if (keys.isEmpty()) return null
-        val text = listOfNotNull(asked.prompt.title, asked.prompt.subtitle, asked.prompt.description).joinToString("\n")
         val away = awayNotice(asked.prompt)
-        val signer = key.signerFor(owner, text, away)
+        val signer = key.signerFor(owner, asked.prompt.text, away)
         val asking = if (approval == null) {
             signer
         } else {

@@ -78,8 +78,8 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 - **What was signed before you stopped.** Stop Agent Forwarding ends further Signatures. A login already
   approved stays open, and so does anything the server did with it.
 - **A server that lies about the command.** Caret asks the server which command is behind a request, by
-  listing your processes there. A hacked server can answer anything. Trust the first line of the
-  prompt, the proven destination, more than the command.
+  listing your processes there. A hacked server can answer anything. Trust the title of the
+  prompt, which names only a proven destination, more than the command at its end.
 - **What a commit changes.** A proven commit's message and author are what you sign, but the author is
   whatever was typed, and the prompt can't show the changes themselves. If the server doesn't show
   Caret the commit, the prompt says only "Git data".

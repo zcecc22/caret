@@ -36,13 +36,18 @@ internal fun refusalFor(biometricError: Int): SignRefusal = when (biometricError
 class SignatureRefused(val reason: SignRefusal) : IOException("Signature refused: $reason")
 
 data class SignPrompt(
+    /** The question a fingerprint answers. */
     val title: String,
+    /** Who asks. */
     val subtitle: String,
-    /** The rest of the request, a line for each fact. */
+    /** The facts, a line for each, in paragraphs. */
     val description: String? = null,
     /** What the fingerprint unlocks in the security chip, for a Key it guards ([JcaSigner.unlockedPerSignature]). */
     val unlocks: Signature? = null,
-)
+) {
+    /** All of it, for a screen that shows one text. */
+    val text: String get() = listOfNotNull("$title\n$subtitle", description).joinToString("\n\n")
+}
 
 /** A Key that asks before every Signature. */
 data class SignApproval(val gate: SignatureGate, val keyLabel: String)
@@ -197,7 +202,7 @@ internal fun SshSigner.gatedBy(approval: SignApproval?, target: SignTarget): Ssh
     } else {
         gatedSigner(this) { begun ->
             val prompt = SignPrompt(
-                "Authentication Request", "${target.name} requests Authentication with ${approval.keyLabel}", unlocks = begun,
+                "Sign In to ${target.name}?", "Requested by Caret", "Key: ${approval.keyLabel}", unlocks = begun,
             )
             approval.gate.confirm(target.owner, prompt)
         }

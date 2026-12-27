@@ -321,8 +321,8 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
             }
             assertEquals(2, authenticator.assertions.get())
             assertEquals(
-                (0..1).map { listOf("Unidentified Signature Request", "Unidentified data", "Key: yubikey $it") },
-                screen.connectLabels.map { label -> label.lines().let { listOf(it[0], it[1], it.last()) } },
+                (0..1).map { listOf("Sign unidentified data?", "Requested by 127.0.0.1", "Key: yubikey $it") },
+                screen.connectLabels.map { label -> label.lines().let { listOf(it[0], it[1], it.single { line -> line.startsWith("Key: ") }) } },
             )
         } finally {
             screen.close()
@@ -424,12 +424,9 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         server.answerTo = "  10   9    00:01 git commit -S -m x\n  11  10    00:00 ssh-keygen -Y sign -n git\n"
         val asked = signCommits(times = 2)
         assertEquals(2, asked.size)
-        assertEquals("Signature Request" to "Git data", asked[0].title to asked[0].subtitle)
+        assertEquals("Sign Git data?" to "Requested by 127.0.0.1", asked[0].title to asked[0].subtitle)
         assertEquals(
-            listOf(
-                "Command: git commit -S -m x", "Process: ssh-keygen -Y sign -n git",
-                "Requested by: 127.0.0.1 (also reported the command)", "Key: phone key",
-            ),
+            listOf("Key: phone key", "", "Command, as reported by 127.0.0.1:", "git commit -S -m x"),
             asked[0].description!!.lines(),
         )
         assertEquals(List(2) { LIST_PROCESSES }, server.commands.toList())
@@ -438,7 +435,7 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
 
     private fun assertAskedWithoutACommand() = runBlocking {
         val asked = signCommits(times = 2)
-        assertEquals(List(2) { "Command: unknown" }, asked.map { it.description!!.lines().first() })
+        assertEquals(List(2) { "Command: unknown" }, asked.map { it.description!!.lines().last() })
         assertEquals("not tried again", 1, server.commands.size)
         assertSessionWorks()
     }

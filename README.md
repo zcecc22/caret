@@ -32,13 +32,14 @@ With Caret, the key stays on your phone. A program on the server can ask to use 
 forwarding, and you decide:
 
 ```text
-Authentication Request
-git@github.com
-Command: git push github main
-Process: ssh git@github.com git-receive-pack 'zcecc22/caret.git'
-Requested by: nas (also reported the command)
-Host Key: SHA256:+DiY3wvv… (proven)
+Sign In to github.com?
+Requested by nas
+
+Username: git
 Key: laptop
+
+Command, as reported by nas:
+git push github main
 ```
 
 - **There is no key on the server to steal.** The server gets a signature, never the key. A key made in

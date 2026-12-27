@@ -108,7 +108,8 @@ private fun isPlainText(text: String) = text.length in 1..64 && text.all { it in
 internal class AgentPrompt(val prompt: SignPrompt, val purpose: String)
 
 /**
- * [request] as the facts, one a line, those Caret has checked before those the Host only says.
+ * [request] as a question, who asks, then the facts: any warning, what Caret has checked, and last,
+ * in a paragraph of its own, what the Host only says, so its text can't pass for the rest.
  * [host] is asking, [found] is what it runs meanwhile ([RemoteCommands]), and [nameOf] names the Host
  * behind a Host Key, if Caret knows it. [git] is the commit or tag itself, proven to be what is signed.
  */
@@ -120,45 +121,40 @@ internal fun describe(
     git: GitContent? = null,
     nameOf: (SshPublicKey) -> String?,
 ): AgentPrompt {
-    fun prompt(title: String, subtitle: String, warning: String? = null, hostKey: String? = null) = SignPrompt(
+    fun prompt(title: String, facts: List<String> = emptyList(), warning: String? = null) = SignPrompt(
         title,
-        subtitle,
-        (
-            listOfNotNull(warning) + git?.facts.orEmpty() + commandLines(found) + listOfNotNull(
-                "Requested by: $host" + if (found.isEmpty()) "" else " (also reported the command)",
-                hostKey?.let { "Host Key: $it (proven)" },
-                "Key: $keyLabel",
-            )
-        ).joinToString("\n"),
+        "Requested by $host",
+        listOfNotNull(
+            warning,
+            (facts + "Key: $keyLabel").joinToString("\n"),
+            // Without a proven purpose, the process that asked is one more clue.
+            commandLines(found, host, withProcess = warning != null).joinToString("\n"),
+        ).joinToString("\n\n"),
     )
     return when (request) {
         is AgentRequest.Login -> {
+            val username = "Username: ${request.user}"
             val destination = request.destination?.let { it.certificate?.key ?: it }
-            if (destination == null) {
-                AgentPrompt(
-                    prompt("Authentication Request", "Username ${request.user}", "$host did not prove the destination."),
+            val name = destination?.let(nameOf)
+            when {
+                destination == null -> AgentPrompt(
+                    prompt("Sign In to an unproven Host?", listOf(username), "$host did not prove where this login goes."),
                     "Authentication as ${request.user}",
                 )
-            } else {
-                val name = nameOf(destination)
-                AgentPrompt(
-                    prompt(
-                        "Authentication Request", if (name == null) "${request.user} at an unknown Host" else "${request.user}@$name",
-                        hostKey = destination.sha256Fingerprint,
-                    ),
-                    "Authentication to ${name ?: "an unknown Host"} as ${request.user}",
+                name == null -> AgentPrompt(
+                    prompt("Sign In to an unknown Host?", listOf(username, "Host Key: ${destination.sha256Fingerprint}")),
+                    "Authentication to an unknown Host as ${request.user}",
                 )
+                else -> AgentPrompt(prompt("Sign In to $name?", listOf(username)), "Authentication to $name as ${request.user}")
             }
         }
-        is AgentRequest.Signed -> {
-            val purpose = if (request.purpose == "git") git?.kind ?: "Git data" else "\"${request.purpose}\""
-            AgentPrompt(prompt("Signature Request", purpose), purpose)
+        is AgentRequest.Signed -> when {
+            request.purpose != "git" -> AgentPrompt(prompt("Sign data for \"${request.purpose}\"?"), "\"${request.purpose}\"")
+            git == null -> AgentPrompt(prompt("Sign Git data?"), "Git data")
+            else -> AgentPrompt(prompt("Sign a ${git.kind}?", git.facts), git.kind)
         }
         AgentRequest.Unidentified -> AgentPrompt(
-            prompt(
-                "Unidentified Signature Request", "Unidentified data",
-                "Caret cannot identify the data. Approve only if you expect this request.",
-            ),
+            prompt("Sign unidentified data?", warning = "Caret cannot identify the data. Approve only if you expect this request."),
             "Unidentified data",
         )
     }

@@ -199,9 +199,9 @@ private fun isShowable(c: Int): Boolean = when (Character.getType(c).toByte()) {
     )
 }
 
-/** The prompt's lines for [found]. */
-internal fun commandLines(found: List<RemoteCommand>): List<String> = when (found.size) {
+/** The prompt's lines for [found], marked as [host]'s word. [withProcess]: also the process a command started. */
+internal fun commandLines(found: List<RemoteCommand>, host: String, withProcess: Boolean = false): List<String> = when (found.size) {
     0 -> listOf("Command: unknown")
-    1 -> found.single().let { listOfNotNull(it.command?.let { c -> "Command: $c" }, "Process: ${it.process}") }
-    else -> listOf("Command, one of ${found.size}:") + found.take(MAX_SHOWN).map { "- ${it.shown}" }
+    1 -> found.single().let { listOfNotNull("Command, as reported by $host:", it.shown, it.process.takeIf { p -> withProcess && p != it.shown }) }
+    else -> listOf("Command, one of ${found.size} reported by $host:") + found.take(MAX_SHOWN).map { "- ${it.shown}" }
 }

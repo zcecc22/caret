@@ -146,6 +146,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - The command behind a request comes from the server's `ps` (`ssh/RemoteCommand.kt`), run over the
   Session's own connection only when a prompt is due: 2 seconds at most, not again after a failure.
   It is the server's word: through `shownText`, always marked as reported, never used to decide.
+- A Signature prompt (`describe`) has one order: the title is the question, the subtitle who asks, then a warning if any, the
+  checked facts and the Key, and last, in its own paragraph, the command as the Host reports it. Only what helps decide: a
+  Host Key only for a Host without a name, the process only when the purpose isn't proven.
 - A Git Signature's commit or tag (`ssh/GitContent.kt`) is read from the buffer file `ssh-keygen` names in
   the same `ps` list, and shown only if its hash is the one in the request. Its path goes into a shell
   command: `GIT_FILE` allows only characters that mean nothing there.

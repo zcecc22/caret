@@ -20,7 +20,7 @@ internal data class GitContent(val kind: String, val facts: List<String>) {
             val text = content.toString(Charsets.UTF_8)
             val headers = text.substringBefore("\n\n", "").split('\n').ifEmpty { return null }
             val message = text.substringAfter("\n\n", "").trim().split('\n')
-            val shown = shownText(message.first()) + if (message.size > 1) " (proven, more lines follow)" else " (proven)"
+            val shown = shownText(message.first()) + if (message.size > 1) " (more lines follow)" else ""
             return commit(headers, shown) ?: tag(headers, shown)
         }
 

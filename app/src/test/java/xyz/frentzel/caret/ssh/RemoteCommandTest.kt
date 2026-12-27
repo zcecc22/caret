@@ -88,8 +88,8 @@ class RemoteCommandTest {
         val all = found(login, " 11 1 00:01 ssh a", " 12 1 00:03 ssh b", " 13 1 00:04 ssh c", " 14 1 00:05 ssh d", " 15 1 00:30 ssh e")
         assertEquals(listOf("ssh a", "ssh b", "ssh c", "ssh d"), all.map { it.second })
         assertEquals(
-            listOf("Command, one of 4:", "- ssh a", "- ssh b", "- ssh c"),
-            commandLines(all.map { RemoteCommand(it.first, it.second) }),
+            listOf("Command, one of 4 reported by nas:", "- ssh a", "- ssh b", "- ssh c"),
+            commandLines(all.map { RemoteCommand(it.first, it.second) }, "nas"),
         )
     }
 
@@ -118,8 +118,11 @@ class RemoteCommandTest {
 
     @Test
     fun `the prompt's lines`() {
-        assertEquals(listOf("Command: unknown"), commandLines(emptyList()))
-        assertEquals(listOf("Process: ssh box"), commandLines(listOf(RemoteCommand(null, "ssh box"))))
-        assertEquals(listOf("Command: git push", "Process: ssh box"), commandLines(listOf(RemoteCommand("git push", "ssh box"))))
+        assertEquals(listOf("Command: unknown"), commandLines(emptyList(), "nas"))
+        val reported = "Command, as reported by nas:"
+        val push = listOf(RemoteCommand("git push", "ssh box"))
+        assertEquals(listOf(reported, "git push"), commandLines(push, "nas"))
+        assertEquals(listOf(reported, "git push", "ssh box"), commandLines(push, "nas", withProcess = true))
+        assertEquals(listOf(reported, "ssh box"), commandLines(listOf(RemoteCommand(null, "ssh box")), "nas", withProcess = true))
     }
 }

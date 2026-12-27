@@ -88,6 +88,11 @@ class OpenSshAgentTest {
 
     private fun SignPrompt.line(name: String) = description!!.lines().single { it.startsWith("$name: ") }.substringAfter(": ")
 
+    /** What the Host reported: the last paragraph, under its heading. */
+    private val SignPrompt.reported get() = description!!.substringAfterLast("\n\n").lines().also {
+        assertEquals("Command, as reported by nas:", it.first())
+    }.drop(1).single()
+
     /** The JVM has this overload; the Android classes the tests compile against don't. */
     private fun openUnixSocket() = ServerSocketChannel::class.java.getMethod("open", ProtocolFamily::class.java)
         .invoke(null, StandardProtocolFamily.UNIX) as ServerSocketChannel
@@ -114,9 +119,10 @@ class OpenSshAgentTest {
     fun `ssh proves where each login goes`() {
         repeat(2) { assertEquals(true, OpenSshServer.READY in ssh()) }
         assertEquals(2, asked.size)
-        assertEquals("Authentication Request" to "${server.user}@github.com", asked[0].title to asked[0].subtitle)
-        assertTrue(asked[0].line("Process").startsWith("ssh -F none -p ${server.port}"))
-        assertEquals("${server.hostKeyFingerprint()} (proven)", asked[0].line("Host Key"))
+        assertEquals("Sign In to github.com?" to "Requested by nas", asked[0].title to asked[0].subtitle)
+        // What started ssh: this very JVM.
+        assertTrue(asked[0].reported, "java" in asked[0].reported)
+        assertEquals(server.user, asked[0].line("Username"))
         assertEquals("laptop", asked[0].line("Key"))
         val record = history.load().single()
         assertEquals("Authentication to github.com as ${server.user}", record.purpose)
@@ -127,8 +133,9 @@ class OpenSshAgentTest {
     fun `a Host Caret doesn't know is shown by its fingerprint`() {
         hostName = null
         ssh()
-        assertEquals("${server.user} at an unknown Host", asked.single().subtitle)
-        assertEquals("${server.hostKeyFingerprint()} (proven)", asked.single().line("Host Key"))
+        assertEquals("Sign In to an unknown Host?", asked.single().title)
+        assertEquals(server.user, asked.single().line("Username"))
+        assertEquals(server.hostKeyFingerprint(), asked.single().line("Host Key"))
     }
 
     @Test
@@ -146,23 +153,22 @@ class OpenSshAgentTest {
             "-c", "user.signingkey=${server.dir}/id.pub",
         )
         repeat(2) { run(*git, "commit", "-q", "--allow-empty", "-S", "-m", "signed $it") }
-        assertEquals(listOf("Git commit", "Git commit"), asked.map { it.subtitle })
-        assertEquals(listOf("signed 0 (proven)", "signed 1 (proven)"), asked.map { it.line("Message") })
+        assertEquals(List(2) { "Sign a Git commit?" }, asked.map { it.title })
+        assertEquals(listOf("signed 0", "signed 1"), asked.map { it.line("Message") })
         assertEquals("t <t@example.com>", asked[1].line("Author"))
         run(*git, "tag", "-s", "v1.0", "-m", "the first", "-m", "with notes")
         val tag = asked.last()
-        assertEquals("Git tag" to "v1.0", tag.subtitle to tag.line("Tag"))
-        assertEquals("the first (proven, more lines follow)", tag.line("Message"))
+        assertEquals("Sign a Git tag?" to "v1.0", tag.title to tag.line("Tag"))
+        assertEquals("the first (more lines follow)", tag.line("Message"))
         assertEquals("Git tag", history.load().first().purpose)
-        assertTrue(asked[1].line("Command"), asked[1].line("Command").endsWith("commit -q --allow-empty -S -m signed 1"))
-        assertTrue(asked[1].line("Process"), "-Y sign -n git" in asked[1].line("Process"))
+        assertTrue(asked[1].reported, asked[1].reported.endsWith("commit -q --allow-empty -S -m signed 1"))
         assertTrue(history.load()[1].command!!.endsWith("-m signed 1"))
         File(server.dir, "signers").writeText("t@example.com ${publicKey.line()}\n")
         run(*git, "-c", "gpg.ssh.allowedSignersFile=${server.dir}/signers", "verify-commit", "HEAD")
     }
 
     @Test
-    fun `git push shows the push and the ssh behind it`() {
+    fun `a login made by git shows the git command`() {
         run("git", "init", "-q", "repo")
         runCatching {
             run(
@@ -172,15 +178,14 @@ class OpenSshAgentTest {
             )
         }
         val prompt = asked.first()
-        assertEquals("${server.user}@github.com", prompt.subtitle)
-        assertTrue(prompt.line("Command"), prompt.line("Command").startsWith("git -C repo") && "ls-remote" in prompt.line("Command"))
-        assertTrue(prompt.line("Process"), prompt.line("Process").endsWith("git-upload-pack '/caret.git'"))
+        assertEquals("Sign In to github.com?", prompt.title)
+        assertTrue(prompt.reported, prompt.reported.startsWith("git -C repo") && "ls-remote" in prompt.reported)
     }
 
     @Test
     fun `ssh-keygen's other signatures name their purpose`() {
         File(server.dir, "note.txt").writeText("hello")
         run("ssh-keygen", "-q", "-Y", "sign", "-f", "${server.dir}/id.pub", "-n", "file", "${server.dir}/note.txt")
-        assertEquals("\"file\"", asked.single().subtitle)
+        assertEquals("Sign data for \"file\"?", asked.single().title)
     }
 }

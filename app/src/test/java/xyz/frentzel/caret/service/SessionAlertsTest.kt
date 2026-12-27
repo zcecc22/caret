@@ -29,7 +29,7 @@ class SessionAlertsTest {
     private val manager = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
     private var onScreen = false
     private val alerts = SessionAlerts(RuntimeEnvironment.getApplication()) { onScreen }
-    private val prompt = SignPrompt("Authentication Request", "git@github.com", "Command: git push\nRequested by: nas\nKey: laptop")
+    private val prompt = SignPrompt("Sign In to github.com?", "Requested by nas", "Username: git\nKey: laptop\n\nCommand, as reported by nas:\ngit push")
 
     private fun shown(): List<Notification> = manager.activeNotifications.map { it.notification }
     private fun Notification.text(key: String) = extras.getCharSequence(key)?.toString()
@@ -46,8 +46,8 @@ class SessionAlertsTest {
         val request = request()
         assertTrue(request.begin())
         val shown = shown().single()
-        assertEquals("Authentication Request", shown.title)
-        assertEquals("git@github.com", shown.text(Notification.EXTRA_TEXT))
+        assertEquals("Sign In to github.com?", shown.title)
+        assertEquals("Requested by nas", shown.text(Notification.EXTRA_TEXT))
         assertFalse("a command can hold a secret", shown.extras.toString().contains("git push"))
         assertEquals("alice@nas:22", shown.text(Notification.EXTRA_SUB_TEXT))
         assertFalse(shown.isSilent)
@@ -87,7 +87,7 @@ class SessionAlertsTest {
     fun `a missed request stays, silently, until Caret opens`() {
         request().run { begin(); end(missed = true) }
         val shown = shown().single()
-        assertEquals("Missed Authentication Request", shown.title)
+        assertEquals("Missed: Sign In to github.com?", shown.title)
         assertTrue(shown.isSilent)
         alerts.requestsSeen()
         assertEquals(emptyList<Notification>(), shown())

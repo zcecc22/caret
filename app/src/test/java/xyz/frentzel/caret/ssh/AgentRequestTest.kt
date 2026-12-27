@@ -143,35 +143,46 @@ class AgentRequestTest {
         describe(request, "nas", "laptop", found) { name }.prompt
 
     @Test
-    fun `the prompt lists the facts, what Caret checked first`() {
+    fun `the prompt asks a question, says who asks, and keeps what the Host only says for last`() {
         val login = AgentRequest.Login("git", github.publicKey)
         assertEquals(
             SignPrompt(
-                "Authentication Request", "git@github.com",
+                "Sign In to github.com?", "Requested by nas",
                 """
-                Command: git push
-                Process: ssh git@github.com
-                Requested by: nas (also reported the command)
-                Host Key: ${github.publicKey.sha256Fingerprint} (proven)
+                Username: git
                 Key: laptop
+
+                Command, as reported by nas:
+                git push
                 """.trimIndent(),
             ),
             asked(login, "github.com"),
         )
-        assertEquals("git at an unknown Host", asked(login).subtitle)
-        assertEquals(listOf("Command: unknown", "Requested by: nas"), asked(login, found = emptyList()).description!!.lines().take(2))
-        assertEquals("Signature Request" to "Git data", asked(AgentRequest.Signed("git")).let { it.title to it.subtitle })
-        assertEquals("\"file\"", asked(AgentRequest.Signed("file")).subtitle)
+        assertEquals("Username: git\nKey: laptop\n\nCommand: unknown", asked(login, "github.com", emptyList()).description)
+        assertEquals("Sign Git data?", asked(AgentRequest.Signed("git")).title)
+        assertEquals("Sign data for \"file\"?", asked(AgentRequest.Signed("file")).title)
+        val commit = GitContent("Git commit", listOf("Message: fix: a thing", "Author: Ann"))
+        val signing = describe(AgentRequest.Signed("git"), "nas", "laptop", push, commit) { null }.prompt
+        assertEquals("Sign a Git commit?", signing.title)
+        assertEquals("Message: fix: a thing\nAuthor: Ann\nKey: laptop", signing.description!!.substringBefore("\n\n"))
     }
 
     @Test
-    fun `an unproven or unidentified request says so before the command`() {
+    fun `a proven Host without a name is shown by its Host Key`() {
+        val unknown = asked(AgentRequest.Login("git", github.publicKey))
+        assertEquals("Sign In to an unknown Host?", unknown.title)
+        assertTrue("Host Key: ${github.publicKey.sha256Fingerprint}" in unknown.description!!.lines())
+    }
+
+    @Test
+    fun `an unproven or unidentified request says so first, and shows the process too`() {
         val unproven = asked(AgentRequest.Login("git", null))
-        assertEquals("Username git", unproven.subtitle)
-        assertEquals("nas did not prove the destination.", unproven.description!!.lines().first())
+        assertEquals("Sign In to an unproven Host?", unproven.title)
+        assertEquals("nas did not prove where this login goes.", unproven.description!!.lines().first())
         assertFalse("Host Key" in unproven.description)
+        assertEquals(listOf("git push", "ssh git@github.com"), unproven.description.lines().takeLast(2))
         val unidentified = asked(AgentRequest.Unidentified)
-        assertEquals("Unidentified Signature Request", unidentified.title)
+        assertEquals("Sign unidentified data?", unidentified.title)
         assertEquals("Caret cannot identify the data. Approve only if you expect this request.", unidentified.description!!.lines().first())
     }
 

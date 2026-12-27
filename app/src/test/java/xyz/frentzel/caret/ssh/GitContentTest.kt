@@ -46,7 +46,7 @@ class GitContentTest {
     @Test
     fun `the commit is shown when it is the data being signed`() {
         val shown = commands(commit).gitContent(requestFor(commit), found(FILE))!!
-        assertEquals(GitContent("Git commit", listOf("Message: fix: a thing (proven)", "Author: Ann <ann@example.org>")), shown)
+        assertEquals(GitContent("Git commit", listOf("Message: fix: a thing", "Author: Ann <ann@example.org>")), shown)
         assertEquals(listOf("cat $FILE"), ran.toList())
     }
 
@@ -88,7 +88,7 @@ class GitContentTest {
     @Test
     fun `a message that starts with blank lines still shows its first words`() {
         val shown = GitContent.parse(commit.replace("\n\nfix", "\n\n  \n\t\nfix").toByteArray())!!
-        assertEquals("Message: fix: a thing (proven)", shown.facts.first())
+        assertEquals("Message: fix: a thing", shown.facts.first())
     }
 
     @Test

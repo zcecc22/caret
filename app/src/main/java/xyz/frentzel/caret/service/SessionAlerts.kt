@@ -132,7 +132,7 @@ open class SessionAlerts(
             waiting -= sessionId
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (missed) {
-                manager.notify(id, requestNotification("Missed ${prompt.title}", silent = true).build())
+                manager.notify(id, requestNotification("Missed: ${prompt.title}", silent = true).build())
             } else {
                 requested -= sessionId
                 manager.cancel(id)

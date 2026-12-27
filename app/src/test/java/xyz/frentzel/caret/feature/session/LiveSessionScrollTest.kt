@@ -509,7 +509,8 @@ class LiveSessionScrollTest {
         }
         compose.mainClock.advanceTimeBy(100)
         val off = "\u001b[?1006l\u001b[?1000l".toByteArray()
-        compose.runOnUiThread { emulator.append(off, off.size) }
+        // On the thread the server's echo is appended on: two at once garble the engine's parsing.
+        runBlocking(Dispatchers.Main) { emulator.append(off, off.size) }
         val before = arrived("<off>")
         compose.mainClock.advanceTimeBy(2_000)
         val after = arrived("<end>")

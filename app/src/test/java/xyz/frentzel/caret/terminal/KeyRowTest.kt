@@ -6,10 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,11 +29,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
 import xyz.frentzel.caret.feature.session.SessionItem
 import xyz.frentzel.caret.feature.session.SessionKey
 import xyz.frentzel.caret.ssh.SessionStatus
 import xyz.frentzel.caret.testing.PHONE
 import xyz.frentzel.caret.ui.design.CaretTheme
+import xyz.frentzel.caret.ui.design.Selenized
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = PHONE)
@@ -85,26 +90,71 @@ class KeyRowTest {
     }
 
     @Test
-    fun theKeysSitAboveTheLetters() = assertTenColumns(412.dp, rowHeight = 61.4f)
+    fun theKeysSitAboveTheLetters() = assertTenColumns(412.dp, rowHeight = 60f)
 
     @Test
     @Config(qualifiers = "w360dp-h740dp-xxhdpi")
-    fun theKeysSitAboveTheLettersOnANarrowPhone() = assertTenColumns(360.dp, rowHeight = 53.7f)
+    fun theKeysSitAboveTheLettersOnANarrowPhone() = assertTenColumns(360.dp, rowHeight = 52.3f)
 
     @Test
     @Config(qualifiers = "w915dp-h412dp-land-xxhdpi")
-    fun theKeysSitAboveTheLettersSideways() = assertTenColumns(915.dp, rowHeight = 47.3f)
+    fun theKeysSitAboveTheLettersSideways() = assertTenColumns(915.dp, rowHeight = 46.7f)
 
-    /** Worked out by hand from HeliBoard v4.2's `config.xml` and `KeyboardParams`. */
+    /** Worked out by hand from HeliBoard v4.2's `config.xml`, `KeyboardParams` and `Key`. */
     @Test
-    fun theSizesAreHeliBoards() {
-        val upright = KeyRowMetrics.of(412.dp, 915.dp)
-        assertEquals(52.4f, upright.keyHeight.value, 0.2f)
-        assertEquals(4.5f, upright.horizontalGap.value, 0.1f)
-        assertEquals(9.0f, upright.verticalGap.value, 0.1f)
-        val sideways = KeyRowMetrics.of(915.dp, 412.dp)
-        assertEquals(38.3f, sideways.keyHeight.value, 0.2f)
-        assertEquals(8.4f, sideways.horizontalGap.value, 0.1f)
+    fun theSizesAreHeliBoards_toThePixel() {
+        // A 1080 x 2424 phone at 420 dpi. Its keyboard is 667 pixels: paddings of 15 and 31, gaps of 23.
+        val upright = KeyRowMetrics.of(1080, 2424, 2.625f)
+        assertEquals(138, upright.keyHeight)
+        assertEquals(96, upright.keyWidth)
+        assertEquals(161, upright.rowPitch)
+        assertEquals(2, upright.lip)
+        assertEquals(List(10) { 6 }, List(10, upright::keyInset))
+        // The letters start 15 pixels under the row, one pitch below its own keys.
+        assertEquals(161, upright.rowHeight - upright.paddingTop + 15)
+        // Sideways it is 486 pixels: 13 above the letters, nothing below, gaps of 23.
+        val sideways = KeyRowMetrics.of(2424, 1080, 2.625f)
+        assertEquals(101, sideways.keyHeight)
+        assertEquals(124, sideways.rowPitch)
+        assertEquals(124, sideways.rowHeight - sideways.paddingTop + 13)
+    }
+
+    /** HeliBoard never takes more than 46% of a low window, unless that is under its minimum. */
+    @Test
+    fun aLowWindowGetsALowerKeyboard() {
+        // 46% of 720 is 331: gaps of 16, 9 above the letters.
+        assertEquals(68, KeyRowMetrics.of(1600, 720, 2f).keyHeight)
+    }
+
+    /** The middle column of pixels of the Tab key, top to bottom. */
+    private fun tabPixels(): List<Color> {
+        val image = compose.onNodeWithContentDescription(RowKey.TAB.description).captureToImage()
+        val pixels = image.toPixelMap()
+        return (0 until image.height).map { pixels[image.width / 2, it] }
+    }
+
+    /** HeliBoard's bevel: the last 1dp of a letter key is a darker lip, cut from 2.6 pixels to 2. */
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-420dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aKeyEndsInADarkLip_asTheLettersDo() {
+        row()
+        val column = tabPixels()
+        val lip = column.indexOf(Selenized.bg0)
+        assertEquals("the lip's height", 2, column.count { it == Selenized.bg0 })
+        assertEquals("the lip is under the face", Selenized.bg2, column[lip - 1])
+        assertEquals("the strip is under the lip", Selenized.bg1, column[lip + 2])
+        assertEquals("the key's height", 138, lip + 2 - column.indexOf(Selenized.bg2))
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-420dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aPressedKeyCoversItsLip() {
+        row()
+        compose.onNodeWithContentDescription(RowKey.TAB.description).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(0, tabPixels().count { it == Selenized.bg0 })
     }
 
     @Test

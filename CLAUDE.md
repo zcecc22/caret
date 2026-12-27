@@ -240,7 +240,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   touch-to-cell mapping), `TerminalViewState` (scroll, zoom, selection, latches; survives rotation), `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: `SessionKey`, then `⎋ ⇥ ⇤ ^ ⌥ ← → ↑ ↓`, every key a
   vector icon (Material Symbols; `ic_key_escape` is Caret's own). Ten equal columns, one above each
-  letter Q to P, sized as HeliBoard's rounded theme (`KeyRowMetrics`, `KeyRowTest`): no eleventh key.
+  letter Q to P, sized and drawn as HeliBoard's rounded theme, to the pixel (`KeyRowMetrics`, `KeyRowTest`): no eleventh key.
   No keyboard button and no Paste key (the user's call, 2026-12-24): a tap on the terminal brings the
   keyboard back, and holding it offers Paste).
 - `feature/`: `home` (servers and open sessions, the one root), `host` (editor: `HostEditorState`, sections, save), `session`

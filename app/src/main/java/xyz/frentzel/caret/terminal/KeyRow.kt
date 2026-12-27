@@ -8,20 +8,19 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,10 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,34 +48,65 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import xyz.frentzel.caret.R
 
 /**
- * The Key Row's sizes: those of HeliBoard's rounded theme (v4.2, default settings), so the ten keys
- * sit straight above Q to P of a keyboard drawn the same way. HeliBoard derives them from the
- * window, so this does too; Caret cannot read its settings. Tablets lay letters out differently.
+ * The Key Row's sizes in pixels: those of HeliBoard's rounded theme with key borders (v4.2, default
+ * settings), so the ten keys continue the keyboard's own rows above Q to P. HeliBoard derives them
+ * from the window in whole pixels, so this rounds where it does (`KeyboardParams`, `Key`); Caret
+ * cannot read its settings. Tablets lay letters out differently.
  */
-internal data class KeyRowMetrics(val horizontalGap: Dp, val verticalGap: Dp, val keyHeight: Dp) {
-    val rowHeight: Dp get() = keyHeight + verticalGap
+internal data class KeyRowMetrics(
+    private val windowWidth: Int,
+    private val horizontalGap: Float,
+    val keyHeight: Int,
+    /** From the top of one row's keys to the next. */
+    val rowPitch: Int,
+    /** Above the keys. */
+    val paddingTop: Int,
+    /** Below them: with the keyboard's own top padding, the gap between two rows of letters. */
+    val paddingBottom: Int,
+    /** The darker edge under a key's face, part of [keyHeight]: the bottom bevel of HeliBoard's theme. */
+    val lip: Int,
+) {
+    val rowHeight: Int get() = paddingTop + keyHeight + paddingBottom
+    val keyWidth: Int get() = (windowWidth / COLUMNS.toFloat() - horizontalGap).roundToInt()
+
+    /** From the left edge of [column] to its key. */
+    fun keyInset(column: Int): Int =
+        (windowWidth * column / COLUMNS.toFloat() + horizontalGap / 2).roundToInt() - columnLeft(column, windowWidth)
 
     companion object {
-        fun of(windowWidth: Dp, windowHeight: Dp): KeyRowMetrics {
+        const val COLUMNS = 10
+
+        /** Where [column] starts in a row of [rowWidth], as HeliBoard rounds a letter's touch area. */
+        fun columnLeft(column: Int, rowWidth: Int): Int = (rowWidth * column / COLUMNS.toFloat()).roundToInt()
+
+        fun of(windowWidth: Int, windowHeight: Int, density: Float): KeyRowMetrics {
             val sideways = windowWidth > windowHeight
-            // The whole keyboard, then what its paddings and four rows leave for one key.
-            val keyboard =
-                if (sideways) maxOf(176.dp, windowHeight * 0.45f)
-                else maxOf(minOf(205.6.dp, windowHeight * 0.46f), windowWidth * 0.618f)
-            val padding = keyboard * (if (sideways) 0.02727f else 0.02335f + 0.04669f)
-            val verticalGap = keyboard * (if (sideways) 0.0485f else 0.03527f)
+            val default = minOf((if (sideways) 176f else 205.6f) * density, windowHeight * 0.46f)
+            val keyboard = maxOf(default, if (sideways) windowHeight * 0.45f else windowWidth * 0.618f).toInt()
+            val topPadding = (keyboard * (if (sideways) 0.02727f else 0.02335f)).toInt()
+            // Sideways HeliBoard's bottom padding is scaled to nothing by default.
+            val bottomPadding = if (sideways) 0 else (keyboard * 0.04669f).toInt()
+            val gap = (keyboard * (if (sideways) 0.0485f else 0.03527f)).toInt()
+            val pitch = (keyboard - topPadding - bottomPadding + gap) / 4f
+            val keyHeight = (pitch - gap).toInt()
+            val rowPitch = pitch.roundToInt()
             return KeyRowMetrics(
+                windowWidth = windowWidth,
                 horizontalGap = windowWidth * (if (sideways) 0.0092f else 0.01089f),
-                verticalGap = verticalGap,
-                keyHeight = (keyboard - padding + verticalGap) / 4 - verticalGap,
+                keyHeight = keyHeight,
+                rowPitch = rowPitch,
+                paddingTop = gap / 2,
+                paddingBottom = rowPitch - keyHeight - topPadding,
+                lip = density.toInt(), // 1dp, which Android cuts to whole pixels in a drawable
             )
         }
     }
@@ -80,9 +115,12 @@ internal data class KeyRowMetrics(val horizontalGap: Dp, val verticalGap: Dp, va
 @Composable
 private fun rememberKeyRowMetrics(): KeyRowMetrics {
     val window = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    return remember(window, density) { with(density) { KeyRowMetrics.of(window.width.toDp(), window.height.toDp()) } }
+    val density = LocalDensity.current.density
+    return remember(window, density) { KeyRowMetrics.of(window.width, window.height, density) }
 }
+
+/** The column a [KeyCap] is in: its place in it can differ by a pixel, as HeliBoard rounds each one. */
+private val LocalKeyColumn = compositionLocalOf { 0 }
 
 /**
  * The single key row under the terminal: [sessionKey], then [RowKey] in order, ten equal columns
@@ -104,40 +142,50 @@ fun KeyRow(
     /** False while the session isn't connected: the keys dim and send nothing; the session key still works. */
     keysEnabled: Boolean = true,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .height(rememberKeyRowMetrics().rowHeight),
-    ) {
-        Box(Modifier.weight(1f).fillMaxHeight()) { sessionKey() }
-        RowKey.entries.forEach { key ->
-            KeyCell(
-                key = key,
-                latched = when (key.action) {
-                    RowKeyAction.CtrlLatch -> ctrlLatched
-                    RowKeyAction.AltLatch -> altLatched
-                    else -> null
-                },
-                modifier = Modifier.weight(1f).fillMaxHeight().alpha(if (keysEnabled) 1f else DisabledKeyAlpha),
-                onTap = {
-                    if (keysEnabled) when (val action = key.action) {
-                        is RowKeyAction.Special -> onSpecialKey(action.keyCode, action.extraModifiers)
-                        RowKeyAction.CtrlLatch -> onCtrlToggle()
-                        RowKeyAction.AltLatch -> onAltToggle()
-                    }
-                },
-                onRepeat = (key.action as? RowKeyAction.Special)
-                    ?.takeIf { it.repeats && keysEnabled }
-                    ?.let { action -> { onSpecialKey(action.keyCode, action.extraModifiers) } },
-            )
+    val rowHeight = rememberKeyRowMetrics().rowHeight
+    Layout(
+        modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer),
+        content = {
+            Box { sessionKey() }
+            RowKey.entries.forEachIndexed { index, key ->
+                CompositionLocalProvider(LocalKeyColumn provides index + 1) {
+                    KeyCell(
+                        key = key,
+                        latched = when (key.action) {
+                            RowKeyAction.CtrlLatch -> ctrlLatched
+                            RowKeyAction.AltLatch -> altLatched
+                            else -> null
+                        },
+                        modifier = Modifier.alpha(if (keysEnabled) 1f else DisabledKeyAlpha),
+                        onTap = {
+                            if (keysEnabled) when (val action = key.action) {
+                                is RowKeyAction.Special -> onSpecialKey(action.keyCode, action.extraModifiers)
+                                RowKeyAction.CtrlLatch -> onCtrlToggle()
+                                RowKeyAction.AltLatch -> onAltToggle()
+                            }
+                        },
+                        onRepeat = (key.action as? RowKeyAction.Special)
+                            ?.takeIf { it.repeats && keysEnabled }
+                            ?.let { action -> { onSpecialKey(action.keyCode, action.extraModifiers) } },
+                    )
+                }
+            }
+        },
+    ) { columns, constraints ->
+        val width = constraints.maxWidth
+        val placed = columns.mapIndexed { column, cell ->
+            val left = KeyRowMetrics.columnLeft(column, width)
+            left to cell.measure(Constraints.fixed(KeyRowMetrics.columnLeft(column + 1, width) - left, rowHeight))
         }
+        layout(width, rowHeight) { placed.forEach { (left, cell) -> cell.place(left, 0) } }
     }
 }
 
 /**
  * One key of the row: the touch target is the whole column, as on a keyboard, and the cap is drawn
- * inside it. [modifier] carries the press handling and semantics, [interactionSource] its presses.
+ * inside it as HeliBoard draws a letter: a face over a darker lip, which a pressed key covers, and
+ * the label in the middle of both. [modifier] carries the press handling and semantics,
+ * [interactionSource] its presses.
  */
 @Composable
 fun KeyCap(
@@ -147,17 +195,37 @@ fun KeyCap(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val metrics = rememberKeyRowMetrics()
-    Box(modifier.fillMaxSize().padding(horizontal = metrics.horizontalGap / 2, vertical = metrics.verticalGap / 2)) {
+    val column = LocalKeyColumn.current
+    val lipColor = MaterialTheme.colorScheme.background
+    // A latched key's tint is translucent, and the lip must not show through it.
+    val face = color.compositeOver(MaterialTheme.colorScheme.surfaceContainer)
+    val pressed by interactionSource.collectIsPressedAsState()
+    // Remembered: a new layout modifier would measure the key again each time the row recomposes.
+    val place = remember(metrics, column) { Modifier.keyPlace(metrics, column) }
+    Box(modifier.fillMaxSize().then(place)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(KeyShape)
-                .background(color)
+                .drawBehind {
+                    val radius = CornerRadius(KeyRadius.toPx())
+                    drawRect(lipColor)
+                    drawRoundRect(face, size = size.copy(height = size.height - if (pressed) 0 else metrics.lip), cornerRadius = radius)
+                }
                 .indication(interactionSource, ripple()),
             contentAlignment = Alignment.Center,
             content = content,
         )
     }
+}
+
+/** Puts a cap of the letters' size where the letter below [column] is. */
+private fun Modifier.keyPlace(metrics: KeyRowMetrics, column: Int) = layout { measurable, constraints ->
+    val inset = metrics.keyInset(column)
+    // Narrower only if the row is not as wide as the window (a cutout at its side).
+    val width = metrics.keyWidth.coerceAtMost((constraints.maxWidth - 2 * inset).coerceAtLeast(0))
+    val key = measurable.measure(Constraints.fixed(width, metrics.keyHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) { key.place(inset, metrics.paddingTop) }
 }
 
 /**
@@ -278,7 +346,8 @@ private fun RowKey.icon(): Int = when (this) {
 }
 
 private const val DisabledKeyAlpha = 0.38f
-private val KeyShape = RoundedCornerShape(10.dp)
+private val KeyRadius = 10.dp
+private val KeyShape = RoundedCornerShape(KeyRadius)
 private val KeyIconSize = 22.dp
 
 /** How far the finger must drag from a held key for each step up in repeat speed. */

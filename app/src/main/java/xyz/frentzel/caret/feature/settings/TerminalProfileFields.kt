@@ -250,8 +250,7 @@ private fun TerminalGridEstimate(profile: TerminalProfile) {
     val window = LocalWindowInfo.current.containerSize
     val statusBar = WindowInsets.statusBars.getTop(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
-    fun keyRow(width: Int, height: Int) =
-        with(density) { KeyRowMetrics.of(width.toDp(), height.toDp()).rowHeight.roundToPx() }
+    fun keyRow(width: Int, height: Int) = KeyRowMetrics.of(width, height, density.density).rowHeight
     val sides = with(density) { (TerminalSideInset * 2).roundToPx() }
     val renderer = remember(profile.fontFamily, profile.customFontUri, profile.fontSizeSp, density) {
         val typeface = resolveTerminalTypeface(context, TerminalFontFamily.fromStored(profile.fontFamily), profile.customFontUri)

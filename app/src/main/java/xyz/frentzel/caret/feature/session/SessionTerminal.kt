@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,6 +100,8 @@ internal fun SessionTabBody(
     view: TerminalViewState,
     modifier: Modifier = Modifier,
     sessionKey: @Composable () -> Unit = {},
+    /** Over the top of the terminal, below the search bar. */
+    notice: @Composable BoxScope.() -> Unit = {},
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     val summary = summaries.firstOrNull { it.id == sessionId } ?: return
@@ -509,6 +512,7 @@ internal fun SessionTabBody(
                         .padding(12.dp),
                 )
             }
+            notice()
         }
         // `imePadding()` belongs here, on the Key Row, never on the outer Column. With it on
         // the Column - whose other child is a `weight(1f)` Box - each frame of the IME-hide

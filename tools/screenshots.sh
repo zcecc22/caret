@@ -21,6 +21,7 @@ terminal-session|A live Session
 terminal-session-sheet|Sessions, from the first key of the key row
 terminal-search|Scrollback search
 terminal-scrolled-back|Scrolled back
+terminal-reconnecting|Reconnecting after a drop, with the old screen still readable
 terminal-failed|A connection that failed
 host-editor|A new server
 host-editor-existing|Editing a server

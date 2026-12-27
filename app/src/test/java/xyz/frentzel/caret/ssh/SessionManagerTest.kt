@@ -134,16 +134,12 @@ class SessionManagerTest {
         }
     }
 
-    private fun handleDisconnected(manager: SessionManager, id: Long, clean: Boolean) {
-        SessionManager::class.java.getDeclaredMethod(
-            "handleDisconnected",
-            Long::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType,
-        ).apply { isAccessible = true }.invoke(manager, id, clean)
-    }
+    /** What the Session's own connection reports. */
+    private fun handleDisconnected(manager: SessionManager, id: Long, clean: Boolean) =
+        manager.onDisconnected(id, summaryOf(manager, id).connection, clean)
 
     @Test
-    fun agentKeys_surviveADropAndFailedRetriesButNotAFailedFirstConnect() {
+    fun agentKeys_surviveADropAndEveryFailure() {
         val tempDir = createTempDir()
         val manager = newManager(tempDir)
         val connections = CopyOnWriteArrayList<FakeSshConnection>()
@@ -179,7 +175,6 @@ class SessionManagerTest {
         awaitConnect(1)
         assertEquals(1, connections[1].agentKeysSeen?.size)
         failConnect(1, keptId)
-        assertFalse(summaryOf(manager, keptId).error!!.contains(AGENT_OFF_FOR_TAB))
         manager.reconnectNow(keptId)
         awaitConnect(2)
         assertEquals(1, connections[2].agentKeysSeen?.size)
@@ -189,19 +184,18 @@ class SessionManagerTest {
         manager.beginConnectIfNeeded(failedId, 80, 24, 8, 16)
         awaitConnect(3)
         failConnect(3, failedId)
-        assertTrue(summaryOf(manager, failedId).error!!.contains(AGENT_OFF_FOR_TAB))
         manager.reconnectNow(failedId)
         awaitConnect(4)
-        assertEquals(0, connections[4].agentKeysSeen?.size)
+        assertEquals(1, connections[4].agentKeysSeen?.size)
         assertTrue(notices.isEmpty())
     }
 
-    /** Waits until no coroutine the manager launched is still running. */
+    /** Waits until every coroutine the manager launched is done: a cancelled one still finishes its step. */
     private fun awaitManagerIdle(manager: SessionManager) {
         val scope = SessionManager::class.java.getDeclaredField("managerScope")
             .apply { isAccessible = true }.get(manager) as CoroutineScope
         val job = scope.coroutineContext[kotlinx.coroutines.Job]!!
-        waitUntil(message = "manager coroutines never finished") { job.children.none { it.isActive } }
+        waitUntil(message = "manager coroutines never finished") { job.children.none() }
     }
 
     /** Runs [first] and [second] at the same moment on two threads, and returns what either threw. */
@@ -360,7 +354,7 @@ class SessionManagerTest {
             waitUntil(message = "timed out waiting for connect() #$index") {
                 connections.size > index && connections[index].connectStarted
             }
-            if (refuse) manager.handleAgentForwardingRefused(id)
+            if (refuse) manager.onAgentForwardingRefused(id, summaryOf(manager, id).connection)
             connections[index].connectGate.complete(Unit)
             waitUntil(message = "timed out waiting for CONNECTED") { summaryOf(manager, id).status == SessionStatus.CONNECTED }
         }
@@ -376,7 +370,7 @@ class SessionManagerTest {
 
     @Test
     fun agentMarker_isAbsentWhenTheServerRefusedOrThereAreNoKeys() {
-        val refused = openForwarding(oneKey()) { manager, id -> manager.handleAgentForwardingRefused(id) }
+        val refused = openForwarding(oneKey()) { manager, id -> manager.onAgentForwardingRefused(id, summaryOf(manager, id).connection) }
         assertFalse(summaryOf(refused.manager, refused.id).agentForwarding)
 
         val none = openForwarding(emptyList())
@@ -391,7 +385,7 @@ class SessionManagerTest {
             FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir))
         }
         val id = manager.openSession(spec())
-        repeat(2) { manager.handleAgentForwardingRefused(id) }
+        repeat(2) { manager.onAgentForwardingRefused(id, summaryOf(manager, id).connection) }
         assertEquals(1, notices.size)
     }
 
@@ -470,8 +464,10 @@ class SessionManagerTest {
         handleDisconnected(manager, id, clean = false) // unclean drop -> RECONNECTING
         assertEquals(SessionStatus.RECONNECTING, summaryOf(manager, id).status)
         callsBefore = factoryCalls.get()
-        manager.reconnectNow(id) // status is RECONNECTING -> must no-op too
-        assertEquals(callsBefore, factoryCalls.get())
+        manager.reconnectNow(id) // waiting to retry -> tries now
+        assertEquals(callsBefore + 1, factoryCalls.get())
+        manager.reconnectNow(id) // RECONNECTING, and already trying -> must no-op
+        assertEquals(callsBefore + 1, factoryCalls.get())
     }
 
     /** `reconnectNow` on a DISCONNECTED or FAILED session replaces the connection and retries. */
@@ -813,6 +809,155 @@ class SessionManagerTest {
         changed()
         waitUntil(message = "the network's return didn't reconnect") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
         assertEquals(2, rig.connections.size)
+    }
+
+    @Test
+    fun whileReconnecting_theReasonIsShown_andARetryNowThatFailsGoesOnWaiting() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 60_000
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        assertEquals("Connection lost." to true, summaryOf(rig.manager, id).let { it.error to it.waitingToRetry })
+
+        rig.connectOnce = false
+        rig.manager.reconnectNow(id, spec().copy(hostname = "moved.invalid"))
+        assertEquals("Connection lost." to false, summaryOf(rig.manager, id).let { it.error to it.waitingToRetry })
+        waitUntil(message = "never dialled") { rig.connections[1].connectStarted }
+        rig.connections[1].connectError = java.net.ConnectException("refused")
+        rig.connections[1].connectGate.complete(Unit)
+        waitUntil(message = "not waiting again") { summaryOf(rig.manager, id).waitingToRetry }
+        val after = summaryOf(rig.manager, id)
+        assertEquals(SessionStatus.RECONNECTING, after.status)
+        assertTrue(after.error, after.error!!.startsWith("Could not reach the server"))
+        assertEquals("user@moved.invalid:22", after.label)
+    }
+
+    /** The wait can run out while the user unlocks the login: what they saved was then ignored, by every later try too. */
+    @Test
+    fun aRetryWithNewSettings_replacesATryAlreadyRunning() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 60_000
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        rig.connectOnce = false
+        rig.manager.retryWaiting()
+        val old = rig.connections[1]
+        waitUntil(message = "never dialled") { old.connectStarted }
+
+        rig.manager.reconnectNow(id, spec().copy(hostname = "moved.invalid"))
+
+        assertEquals("the new settings were ignored", 3, rig.connections.size)
+        assertEquals("user@moved.invalid:22", summaryOf(rig.manager, id).label)
+        assertTrue("the try with the old ones goes on", old.disconnectCalls > 0)
+        // The old try ends late, and says nothing any more.
+        old.connectGate.complete(Unit)
+        rig.connections[2].connectGate.complete(Unit)
+        waitUntil(message = "never connected again") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        assertTrue(summaryOf(rig.manager, id).connection === rig.connections[2])
+
+        // One that is connected stays as it is.
+        rig.manager.reconnectNow(id, spec())
+        assertEquals(3, rig.connections.size)
+    }
+
+    /** A drop used to be told by the Session alone, so one reported late ended the connection that replaced it. */
+    @Test
+    fun whatAnOldConnectionReportsLate_leavesTheNewOneAlone() {
+        val rig = Rig(createTempDir())
+        rig.manager.reconnectInitialDelayMs = 60_000
+        val id = rig.manager.openSession(spec(), oneKey())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        rig.manager.retryWaiting()
+        waitUntil(message = "never reconnected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+
+        rig.manager.onDisconnected(id, rig.connections[0], clean = false)
+        rig.manager.onDisconnected(id, rig.connections[0], clean = true)
+        rig.manager.onAgentForwardingRefused(id, rig.connections[0])
+
+        assertEquals(SessionStatus.CONNECTED, summaryOf(rig.manager, id).status)
+        assertTrue(summaryOf(rig.manager, id).agentForwarding)
+        assertEquals(2, rig.connections.size)
+    }
+
+    /** The wait running out just as it is cut short is one new connection, not two. */
+    @Test
+    fun aWaitEndingAsItIsCutShort_dialsOnce() {
+        lateinit var rig: Rig
+        val asked = AtomicInteger()
+        // Asked by the timer, once its wait is over and just before it dials.
+        rig = Rig(createTempDir(), object : NetworkMonitor {
+            override fun start(onChange: () -> Unit) = AutoCloseable {}
+            override fun isOnline(): Boolean {
+                if (asked.getAndIncrement() == 0) rig.manager.retryWaiting()
+                return true
+            }
+        })
+        rig.manager.reconnectInitialDelayMs = 10
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        waitUntil(message = "never connected") { summaryOf(rig.manager, id).status == SessionStatus.CONNECTED }
+        handleDisconnected(rig.manager, id, clean = false)
+        awaitManagerIdle(rig.manager)
+        assertEquals(1, asked.get())
+        assertEquals(SessionStatus.CONNECTED, summaryOf(rig.manager, id).status)
+        assertEquals(2, rig.connections.size)
+    }
+
+    @Test
+    fun aConnectionMadeAfterItsSessionClosed_isEnded() {
+        val rig = Rig(createTempDir())
+        rig.connectOnce = false
+        val id = rig.manager.openSession(spec())
+        rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        val connection = rig.connections.single()
+        waitUntil(message = "never dialled") { connection.connectStarted }
+        rig.manager.closeSession(id)
+        val before = connection.disconnectCalls
+        connection.connectGate.complete(Unit)
+        waitUntil(message = "left open") { connection.disconnectCalls > before }
+        assertTrue(rig.manager.summaries.value.isEmpty())
+    }
+
+    /** Everything that can happen to a Session, at once: whatever the order, one connection at most is left, and it is the one shown. */
+    @Test
+    fun anyOrderOfEvents_leavesNoConnectionBehind() {
+        repeat(150) { round ->
+            val random = java.util.Random(round.toLong())
+            val rig = Rig(createTempDir())
+            rig.manager.reconnectInitialDelayMs = 1
+            val id = rig.manager.openSession(spec(), oneKey())
+            rig.manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+            val closes = round % 3 == 0
+            val threads = List(4) { n ->
+                val moves = List(25) { random.nextInt(6) }
+                kotlin.concurrent.thread {
+                    moves.forEachIndexed { i, move ->
+                        val connection = rig.connections.last()
+                        when (move) {
+                            0 -> rig.manager.onDisconnected(id, connection, clean = false)
+                            1 -> rig.manager.onDisconnected(id, connection, clean = true)
+                            2 -> rig.manager.reconnectNow(id)
+                            3 -> rig.manager.retryWaiting()
+                            4 -> { connection.probeResult = false; rig.manager.onNetworkChanged() }
+                            5 -> rig.manager.updateSize(id, 80 + i, 24, 8, 16)
+                        }
+                        if (closes && n == 0 && i == 15) rig.manager.closeSession(id)
+                    }
+                }
+            }
+            threads.forEach { it.join() }
+            awaitManagerIdle(rig.manager)
+            val last = rig.manager.summaries.value.singleOrNull()
+            assertEquals("round $round", closes, last == null)
+            if (last != null) assertTrue("round $round: ${last.status}", last.status == SessionStatus.CONNECTED || last.status == SessionStatus.DISCONNECTED)
+            rig.connections.filter { it !== last?.connection }.forEach { assertTrue("round $round: one was left open", it.disconnectCalls > 0) }
+        }
     }
 
     @Test

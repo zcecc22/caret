@@ -167,6 +167,8 @@ private class MinaClient(private val timings: SshTimings, private val policy: Cr
             if (generateSequence<Throwable>(e) { it.cause }.any { it is java.nio.channels.UnresolvedAddressException }) {
                 throw java.net.UnknownHostException(dialHost).apply { initCause(e) }
             }
+            // Nobody listening, which MINA wraps and a plain socket doesn't.
+            generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is java.net.ConnectException }?.let { throw it }
             if (e.cause == null || e.cause is java.util.concurrent.TimeoutException || e.message?.contains("Failed to get operation result") == true) {
                 throw java.net.SocketTimeoutException("connect to $dialHost:$dialPort timed out").apply { initCause(e) }
             }

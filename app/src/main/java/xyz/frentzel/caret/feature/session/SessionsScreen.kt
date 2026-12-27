@@ -161,7 +161,16 @@ fun SessionsScreen(
                     view = terminalView,
                     sessionKey = sessionKey,
                     modifier = Modifier.fillMaxSize(),
-                )
+                ) {
+                    current?.takeIf { it.status == SessionStatus.RECONNECTING }?.error?.let { reason ->
+                        ReconnectingBar(
+                            reason = reason,
+                            waiting = current.waitingToRetry,
+                            onRetry = { onReconnect(current.id) },
+                            modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
+                        )
+                    }
+                }
             }
             current?.takeIf { it.status == SessionStatus.FAILED }?.error?.let { error ->
                 FailedSessionCard(

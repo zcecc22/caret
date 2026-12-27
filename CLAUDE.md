@@ -186,14 +186,18 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   a failure reply counts as alive) closing the transport after `keepAliveMaxMissed` unanswered.
   Never a heartbeat that needs no answer (sshj's and MINA's default). `SessionManager` probes
   every connected session when the default network changes (`core/net/NetworkMonitor`).
-  Reconnect delays grow (2 s to 30 s) across drops too, and start over only once a connection has
-  lasted 30 s. A change to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
+  Reconnect delays grow (2 s to 30 s, then 5 minutes once 10 have passed, the user's call, 2026-12-26: `Backoff`)
+  across drops too, and start over only once a connection has lasted 30 s, or on a network change, Retry Now or opening Caret. A change to connection behaviour gets a `LiveServerResilienceTest` case (`testing/FaultyLink`: blackhole,
   reset, stalled connect) on both backends. `tools/bakeoff.sh` compares the backends over many runs.
 - A manual retry goes through `ServerConnector.reconnect`: the server as it is saved now, with only those of the
   Session's Keys the server still forwards, never an added one. Automatic reconnects keep the old
-  spec: they must never prompt. `SessionManager` writes an entry's status and its `generation` check
-  under the entry's lock, and copies a concurrent collection with `ArrayList(...)`, not `toList()`,
-  which throws if the only element goes meanwhile.
+  spec: they must never prompt.
+- A Session is one immutable `LiveSession` with one `SessionState` (`ssh/SessionState.kt`), replaced only in
+  `SessionManager.change`, under its lock. Every event names what it belongs to (its connection, its wait), so
+  a late one finds something else and does nothing: no flags or counters beside the state. Copy a concurrent
+  collection with `ArrayList(...)`, not `toList()`, which throws if the only element goes meanwhile.
+- Keys outlive a failed connection too, so Retry still forwards them (the user's call, 2026-12-26). While a
+  Session reconnects, `ReconnectingBar` says why the last try failed and offers Retry Now.
 - Every biometric prompt goes through `BiometricGate`, which serialises them via `PromptSequencer`.
   Never construct an `android.hardware.biometrics.BiometricPrompt` anywhere else: back-to-back prompts race and fail spuriously.
 

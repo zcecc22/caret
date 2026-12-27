@@ -127,6 +127,31 @@ class LiveServerResilienceTest(backendName: String) : EachBackend(backendName) {
     }
 
     @Test
+    fun `while reconnecting it says why, and Retry Now doesn't wait for the next try`() {
+        manager.reconnectInitialDelayMs = 60_000
+        val id = open()
+        waitFor(message = "never connected") { summary(id).status == SessionStatus.CONNECTED }
+        server.awaitShell()
+        link.reset()
+        waitFor(timeoutMs = 10_000, message = "the drop wasn't noticed") { summary(id).waitingToRetry }
+        assertEquals(SessionStatus.RECONNECTING, summary(id).status)
+        assertEquals("Connection lost.", summary(id).error)
+
+        // Nobody there: it says so and goes on waiting.
+        val spec = ConnectionSpec("127.0.0.1", link.port, "alice", AuthMethod.Password("hunter2"), hostId = null)
+        manager.reconnectNow(id, spec.copy(port = java.net.ServerSocket(0).use { it.localPort }))
+        waitFor(timeoutMs = 10_000, message = "the failed try didn't go back to waiting") {
+            summary(id).waitingToRetry && summary(id).error != "Connection lost."
+        }
+        assertEquals("Could not reach the server: nothing accepted a connection on that Host and port.", summary(id).error)
+
+        manager.reconnectNow(id, spec)
+        waitFor(timeoutMs = 10_000, message = "Retry Now didn't connect") {
+            summary(id).status == SessionStatus.CONNECTED && server.shells.size == 2
+        }
+    }
+
+    @Test
     fun `a server that never answers the TCP handshake fails within the connect timeout`() {
         val started = System.nanoTime()
         val id = open(port = link.stalledPort)

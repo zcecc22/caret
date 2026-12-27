@@ -185,6 +185,19 @@ class LiveSessionScreenshots {
         }
     }
 
+    /** A drop, with the output from before still there to read. */
+    @Test
+    fun reconnecting() {
+        val prod = twoSessions()
+        manager.reconnectInitialDelayMs = 60_000
+        shot("terminal-reconnecting", prod) {
+            print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")
+            compose.runOnUiThread { manager.onDisconnected(prod, manager.summaries.value.first { it.id == prod }.connection, clean = false) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Retry Now").assertExists()
+        }
+    }
+
     /** Opens the session sheet from the first key of the key row. */
     private fun openSheet() {
         compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()

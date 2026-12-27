@@ -171,8 +171,7 @@ class MainActivityTest {
         val signer = JcaSigner(pair.private, SshPublicKey.of(pair.public))
         val dialled = java.util.concurrent.CopyOnWriteArrayList<RecordedConnection>()
         val end: (Long) -> Unit = { id ->
-            SessionManager::class.java.getDeclaredMethod("handleDisconnected", Long::class.java, Boolean::class.java)
-                .apply { isAccessible = true }.invoke(manager, id, true)
+            manager.onDisconnected(id, manager.summaries.value.first { it.id == id }.connection, clean = true)
         }
         manager.connectionFactory = { id -> RecordedConnection(app, dialled) { if (it) end(id) } }
 

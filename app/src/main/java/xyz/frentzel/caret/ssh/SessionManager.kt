@@ -15,9 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -25,7 +23,6 @@ import kotlinx.coroutines.withContext
 import xyz.frentzel.caret.core.net.NetworkMonitor
 import xyz.frentzel.caret.core.net.localNetworkBlocked
 import xyz.frentzel.caret.core.net.resolvesLocal
-import xyz.frentzel.caret.core.prefs.TerminalProfilePreferences
 import xyz.frentzel.caret.service.SessionAlerts
 import xyz.frentzel.caret.service.SessionService
 import xyz.frentzel.caret.ssh.port.Negotiated
@@ -35,16 +32,15 @@ import xyz.frentzel.caret.ssh.port.SshBackend
 /** The known_hosts file every Session trusts. */
 internal const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
 private const val RECONNECT_INITIAL_DELAY_MS = 2_000L
-private const val RECONNECT_MAX_DELAY_MS = 30_000L
 private const val STABLE_AFTER_MS = 30_000L
 
 // How long a network change waits for a server's answer before calling the connection dead.
 private const val PROBE_TIMEOUT_MS = 5_000L
 
-private const val TAG = "SessionManager"
+// With no network, how often to look for one again: for a phone that didn't say it is back.
+private const val LOOK_FOR_NETWORK_MS = 30_000L
 
-internal const val AGENT_OFF_FOR_TAB =
-    "Agent Forwarding is off for this Session. Connect from Servers to forward again."
+private const val TAG = "SessionManager"
 
 enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED }
 
@@ -84,6 +80,8 @@ data class SessionSummary(
     val trace: ConnectTrace? = null,
     /** The attempt failed because Android keeps Caret off the local network, which only the user can change. */
     val localNetworkBlocked: Boolean = false,
+    /** Between two tries of a reconnect, so another can start now; [error] says why the last one failed. */
+    val waitingToRetry: Boolean = false,
     /** What the target's key exchange settled on; set only while [status] is CONNECTED. */
     val negotiated: Negotiated? = null,
     /**
@@ -101,6 +99,10 @@ data class SessionSummary(
  * A new session can't call [SshConnection.connect] until the UI has measured a terminal size, cols
  * and rows being needed to allocate the PTY. [openSession] registers it and returns an id;
  * [beginConnectIfNeeded] is called once a measurement exists, and is idempotent.
+ *
+ * Each Session is one [LiveSession], and [change] is the only place it is replaced, under the Session's
+ * lock. Whatever wants a change says there what it expects to find: a connection reports together with
+ * itself, a timer with the wait it is for. What comes late finds something else, and does nothing.
  */
 class SessionManager(
     private val context: Context,
@@ -121,7 +123,7 @@ class SessionManager(
     )
 
     private val nextId = AtomicLong(1)
-    private val entries = ConcurrentHashMap<Long, Entry>()
+    private val sessions = ConcurrentHashMap<Long, Session>()
 
     /** A test seam: the tests swap in fake connections. */
     @VisibleForTesting
@@ -142,10 +144,8 @@ class SessionManager(
     private val _summaries = MutableStateFlow<List<SessionSummary>>(emptyList())
     val summaries: StateFlow<List<SessionSummary>> = _summaries
 
-
     // Every open session's terminal fills the same screen area, so once any one of them has been
-    // measured, a brand-new session can reuse that size immediately - see openSession's doc for why
-    // this matters beyond a nice-to-have.
+    // measured, a brand-new session can reuse that size immediately - see openSession.
     @Volatile
     private var lastKnownSize: TerminalSize? = null
 
@@ -157,49 +157,30 @@ class SessionManager(
             if (value != null) sessionAlerts.bellSeen(value)
         }
 
-    private class Entry(
-        val id: Long,
-        // Replaced, with the label, by a manual retry of a saved server: see reconnectNow.
-        @Volatile var spec: ConnectionSpec,
-        @Volatile var label: String,
-        // Outlives a drop so a reconnect re-forwards without asking again, and dies with
-        // the tab. Not on [spec], which the background resolver builds too.
-        @Volatile var agentKeys: List<AgentKey>,
-        @Volatile var connection: SshConnection,
-        @Volatile var status: SessionStatus,
-        @Volatile var error: String? = null,
-        @Volatile var localNetworkBlocked: Boolean = false,
-        // The last connection's screen, kept while a new one is dialled: see SessionSummary.screen.
-        @Volatile var lastScreen: TerminalEmulator? = null,
-        // Published as SessionSummary.connectedAtElapsedRealtime: see that field's doc for why the
-        // connect instant is session state instead of the uptime card's own remember. Set only
-        // where `status` is promoted to CONNECTED, and cleared everywhere `status` leaves it, so
-        // "non-null" and "connected" can never disagree.
-        @Volatile var connectedAtElapsedRealtime: Long? = null,
-        @Volatile var lastSize: TerminalSize? = null,
-        @Volatile var started: Boolean = false,
-        // Gates clearing agentKeys on failure: a failed first connect never had a consenting
-        // session to keep them for, but a drop followed by failed retries still does.
-        @Volatile var connectedOnce: Boolean = false,
-        // One notice per entry: a refusing server is asked again on every reconnect.
-        @Volatile var refusalNoticed: Boolean = false,
-        // Per attempt, unlike refusalNoticed: the marker must follow what this connection got.
-        @Volatile var agentRefused: Boolean = false,
-        // Set when another attempt would fail the same way: a signature the user refused or let time
-        // out, a host key they refused, or a login the server rejected. Retrying would only prompt
-        // again, or count towards the server banning this address.
-        @Volatile var retryPointless: Boolean = false,
-        @Volatile var backoffJob: Job? = null,
-        // The wait before the next reconnect. Grows across drops too, until a connection has lasted
-        // [stableAfterMs]: a server that ends every login at once must not be dialled without pause.
-        @Volatile var retryDelayMs: Long,
-        // True only while reconnectWithBackoff sleeps between attempts: a network change may cut
-        // that sleep short, but never an attempt already dialling.
-        @Volatile var waitingToRetry: Boolean = false,
-        // Bumped at the start of every attemptConnect() (a fresh connect or a reconnect) and again
-        // by handleDisconnected(): see attemptConnect's comment on why this exists.
-        val generation: AtomicLong = AtomicLong(0),
-    )
+    /** The lock of one Session, and what is under it. */
+    private class Session(first: LiveSession) {
+        @Volatile var now: LiveSession = first
+
+        /** Ends the wait of [SessionState.Waiting]. Guarded by the lock. */
+        var timer: Job? = null
+    }
+
+    /**
+     * The only place a Session changes. [next] gets it as it is and returns what it becomes, or null to
+     * leave it, all in one step. It must be quick: alerts are sent from inside, so that they come in the
+     * order of the changes, but nothing that blocks. Null if nothing changed.
+     */
+    private inline fun Session.change(next: (LiveSession) -> LiveSession?): LiveSession? {
+        val changed = synchronized(this) {
+            if (now.state == SessionState.Closed) return null
+            next(now)?.also {
+                if (it.state !is SessionState.Waiting) timer?.cancel()
+                now = it
+            }
+        }
+        if (changed != null) publish()
+        return changed
+    }
 
     /**
      * Connects immediately if any other session has already measured a terminal size.
@@ -211,22 +192,9 @@ class SessionManager(
      */
     internal fun openSession(spec: ConnectionSpec, agentKeys: List<AgentKey> = emptyList()): Long {
         val id = nextId.getAndIncrement()
-        val connection = connectionFactory(id)
-        // Always includes the port, non-default or otherwise: two sessions to the same host on
-        // different ports are otherwise distinguishable only by status glyph, which the list pane
-        // makes worse by showing several sessions side by side.
-        entries[id] = Entry(
-            id,
-            spec,
-            spec.label,
-            agentKeys.toList(),
-            connection,
-            SessionStatus.CONNECTING,
-            retryDelayMs = reconnectInitialDelayMs,
-        )
+        sessions[id] = Session(LiveSession(id, spec, agentKeys.toList(), connectionFactory(id)))
         publish()
-        // The entry above is visible before this starts the service, so if SessionService's
-        // onCreate races ahead of openSession's caller, it still observes a non-empty list.
+        // Published before this starts the service, whose onCreate must find a non-empty list.
         try {
             ContextCompat.startForegroundService(context, Intent(context, SessionService::class.java))
         } catch (e: IllegalStateException) {
@@ -234,103 +202,96 @@ class SessionManager(
             closeSession(id)
             throw IllegalStateException("Android didn't let Caret start a Session from the background. Open Caret and connect again.", e)
         }
-        lastKnownSize?.let { size ->
-            beginConnectIfNeeded(
-                id,
-                size.cols,
-                size.rows,
-                size.cellWidthPx,
-                size.cellHeightPx
-            )
-        }
+        lastKnownSize?.let { beginConnectIfNeeded(id, it.cols, it.rows, it.cellWidthPx, it.cellHeightPx) }
         return id
     }
 
-    /** No-op after the first call for a given [id] (across recomposition, rotation, a reused cached size, ...) - see class doc. */
+    /** Only the first call for [id] does anything (there is one per recomposition, rotation, reused size): see the class doc. */
     fun beginConnectIfNeeded(id: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int) {
-        val entry = entries[id] ?: return
-        synchronized(entry) {
-            if (entry.started) return
-            entry.started = true
-        }
+        val session = sessions[id] ?: return
         val size = TerminalSize(cols, rows, cellWidthPx, cellHeightPx)
-        entry.lastSize = size
+        val dialled = session.change {
+            if (it.state == SessionState.Unmeasured) it.copy(size = size, state = SessionState.Dialling(retry = false)) else null
+        } ?: return
         lastKnownSize = size
-        managerScope.launch { attemptConnect(entry) }
+        managerScope.launch { dial(session, dialled, size) }
     }
 
-    /** Records the latest measured size so a future reconnect allocates a PTY at the right geometry, and so the next new session (see [openSession]) can reuse it. */
+    /** Records the latest measured size, for the PTY of a reconnect and of the next new session (see [openSession]). */
     fun updateSize(id: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int) {
         val size = TerminalSize(cols, rows, cellWidthPx, cellHeightPx)
-        entries[id]?.lastSize = size
+        sessions[id]?.change { it.copy(size = size) }
         lastKnownSize = size
     }
 
     /**
-     * Manual retry for a session sitting in DISCONNECTED or FAILED. [freshSpec] is the saved server as
-     * it is now, so what the user just corrected in its settings is what is dialled. Of the Keys this
-     * Session forwards, only those [stillForwarded] returns stay; none is ever added.
+     * The user's retry, of a Session that ended, failed, or waits to reconnect. [freshSpec] is the saved
+     * server as it is now, so what the user just corrected in its settings is what is dialled. Of the
+     * Keys this Session forwards, only those [stillForwarded] returns stay; none is ever added.
+     *
+     * The wait can have run out while the user unlocked the login: a [freshSpec] then replaces the try
+     * that started, which dials what was saved before.
      */
     internal fun reconnectNow(id: Long, freshSpec: ConnectionSpec? = null, stillForwarded: (AgentKey) -> AgentKey? = { it }) {
-        val entry = entries[id] ?: return
-        // Claimed under the lock, before the coroutine starts: a second tap in that window would
-        // otherwise see FAILED still and start a second connection.
-        synchronized(entry) {
-            if (entry.status == SessionStatus.CONNECTING || entry.status == SessionStatus.RECONNECTING || entry.status == SessionStatus.CONNECTED) return
-            entry.status = SessionStatus.CONNECTING
-            if (freshSpec != null) {
-                entry.spec = freshSpec
-                entry.label = freshSpec.label
+        redial(sessions[id] ?: return, startOver = true) { now ->
+            when (now.state) {
+                SessionState.Ended, is SessionState.Failed, is SessionState.Waiting ->
+                    now.copy(spec = freshSpec ?: now.spec, agentKeys = now.agentKeys.mapNotNull(stillForwarded))
+                is SessionState.Dialling ->
+                    if (!now.state.retry || freshSpec == null) null
+                    else now.copy(spec = freshSpec, agentKeys = now.agentKeys.mapNotNull(stillForwarded))
+                else -> null
             }
-            entry.agentKeys = entry.agentKeys.mapNotNull(stillForwarded)
         }
-        publish()
-        entry.retryDelayMs = reconnectInitialDelayMs
-        entry.backoffJob?.cancel()
-        replaceConnection(entry)
-        if (discardIfClosed(entry)) return
-        managerScope.launch { attemptConnect(entry) }
-    }
-
-    /** Swaps the old, dead connection for a fresh one to dial, keeping its screen to look at. */
-    private fun replaceConnection(entry: Entry) {
-        entry.lastScreen = entry.connection.emulatorOrNull ?: entry.lastScreen
-        entry.connection.disconnect()
-        entry.connection = connectionFactory(entry.id)
     }
 
     /**
-     * For a connection created after [closeSession] may have run: that close disconnected the old
-     * one, so this one would otherwise connect with no tab to show it.
+     * Swaps the dead connection for a new one and dials it, if [claim] agrees: it returns the Session to
+     * go on with, or null. [startOver]: the waits before later tries are short again.
      */
-    private fun discardIfClosed(entry: Entry): Boolean {
-        if (entries[entry.id] === entry) return false
-        entry.connection.disconnect()
-        return true
+    private fun redial(session: Session, startOver: Boolean, claim: (LiveSession) -> LiveSession?) {
+        var before: LiveSession? = null
+        val dialled = session.change { now ->
+            val claimed = claim(now) ?: return@change null
+            before = now
+            val reconnecting = now.state.status == SessionStatus.RECONNECTING
+            claimed.copy(
+                lastScreen = now.connection.emulatorOrNull ?: now.lastScreen,
+                connection = connectionFactory(now.id),
+                agentRefused = false,
+                // Only a reconnect goes on after this try. From an end or a failure the next drop is a first one.
+                backoff = if (!reconnecting) null else if (startOver) newBackoff() else now.backoff,
+                state = SessionState.Dialling(retry = reconnecting, reason = if (reconnecting) now.summary().error else null),
+            )
+        } ?: return
+        before?.let(::end)
+        managerScope.launch { dial(session, dialled, dialled.size ?: return@launch) }
     }
 
-    /**
-     * Tears down and forgets one session. Also a path that can unblock a keyboard-interactive prompt
-     * still on screen for this session: attemptConnect()'s own finally can't run while that prompt is
-     * pending, because the coroutine sitting in connect() is the very one that's blocked waiting on it:
-     * see KeyboardInteractiveGate.cancel's doc. Calling cancel() here, from outside that blocked
-     * coroutine, is what actually completes the deferred and frees it. KeyboardInteractiveDialog's own
-     * Cancel button reaches the same gate, so this is not the only way out:
-     * just the one that also tears down the session rather than merely dismissing the prompt.
-     */
+    private fun newBackoff() = Backoff(reconnectInitialDelayMs, SystemClock.elapsedRealtime())
+
+    /** Tears down and forgets one session. */
     fun closeSession(id: Long) {
-        val entry = entries.remove(id) ?: return
-        // An attempt still unwinding says nothing more, or an alert could outlive the tab.
-        synchronized(entry) { entry.generation.incrementAndGet() }
-        sessionAlerts.forget(id)
-        entry.backoffJob?.cancel()
-        entry.agentKeys = emptyList()
-        entry.connection.disconnect()
-        hostVerificationGate.cancelSession(id)
-        signApprovalsOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
-        securityKeysOf(entry.spec.authMethod, entry.spec.proxyHops).firstOrNull()?.gate?.cancel(entry.connection)
-        cancelQuestions(entry.spec.prompters(entry.label))
-        publish()
+        val session = sessions.remove(id) ?: return
+        var last: LiveSession? = null
+        session.change { now ->
+            last = now
+            sessionAlerts.forget(id)
+            now.copy(agentKeys = emptyList(), state = SessionState.Closed)
+        }
+        last?.let(::end)
+    }
+
+    /**
+     * Ends the connection of [over], a Session as it was, and what it was asking: the attempt that asked
+     * is blocked until it is answered, and couldn't end it itself.
+     */
+    private fun end(over: LiveSession) {
+        over.connection.disconnect()
+        hostVerificationGate.cancelSession(over.id)
+        signApprovalsOf(over.spec.authMethod, over.spec.proxyHops).firstOrNull()?.gate?.cancel(over.connection)
+        securityKeysOf(over.spec.authMethod, over.spec.proxyHops).firstOrNull()?.gate?.cancel(over.connection)
+        cancelQuestions(over.spec.prompters(over.label))
     }
 
     /**
@@ -338,85 +299,65 @@ class SessionManager(
      * doesn't forward them again.
      */
     fun stopForwarding(id: Long) {
-        val entry = entries[id] ?: return
-        // First, or a reconnect starting now would still be given them.
-        synchronized(entry) { entry.agentKeys = emptyList() }
-        entry.connection.stopForwarding()
-        publish()
+        // Whoever dials after this change has no Keys, and whoever dialled before it is told here.
+        sessions[id]?.change { it.copy(agentKeys = emptyList()) }?.connection?.stopForwarding()
     }
 
     private fun cancelQuestions(prompters: List<Pair<Prompter, String>>) = prompters.forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
 
     /** The persistent notification's "disconnect all" action, and used when the user explicitly wants a clean slate. */
     fun disconnectAll() {
-        entries.keys.forEach { closeSession(it) }
+        sessions.keys.forEach { closeSession(it) }
     }
 
-    private fun newConnection(id: Long): SshConnection =
-        SshConnection(
+    private fun newConnection(id: Long): SshConnection {
+        // Its callbacks name it, and none comes before connect().
+        lateinit var connection: SshConnection
+        connection = SshConnection(
             managerScope,
             context,
             backend,
-            onDisconnected = { clean -> handleDisconnected(id, clean) },
-            onAgentForwardingRefused = { handleAgentForwardingRefused(id) },
+            onDisconnected = { clean -> onDisconnected(id, connection, clean) },
+            onAgentForwardingRefused = { onAgentForwardingRefused(id, connection) },
             // Only the session being looked at: one in the background could otherwise replace what
             // the user copied elsewhere, with nothing on screen to show for it.
             mayWriteClipboard = { shownSessionId == id },
             signatureLog = signatureLog.forSession(id),
-            awayNotice = { prompt -> entries[id]?.let { sessionAlerts.awayNotice(id, it.label, prompt) } },
-            ringAway = { entries[id]?.let { sessionAlerts.rang(id, it.label) } ?: false },
+            awayNotice = { prompt -> sessions[id]?.let { sessionAlerts.awayNotice(id, it.now.label, prompt) } },
+            ringAway = { sessions[id]?.let { sessionAlerts.rang(id, it.now.label) } ?: false },
         )
-
-    internal fun handleAgentForwardingRefused(id: Long) {
-        val entry = entries[id] ?: return
-        entry.agentRefused = true
-        publish()
-        if (entry.refusalNoticed) return
-        entry.refusalNoticed = true
-        sessionAlerts.notice(id, entry.label, "The server refused Agent Forwarding. Connected without it.")
+        return connection
     }
 
-    // connect() starts the reader coroutine before it returns, so a shell that ends or a socket that
-    // drops in that window can call handleDisconnected() concurrently, before this sets CONNECTED.
-    // Unguarded, that write lands after the DISCONNECTED one and overwrites it, leaving a dead
-    // session showing connected forever with no reader and no backoff.
-    //
-    // myGeneration is snapshotted before
-    // connect(); handleDisconnected() bumps it, so the promotion only lands if nothing intervened.
-    // Both hold the entry's lock over the bump or the check and what they write after it.
-    //
-    // [retry] is one of reconnectWithBackoff's: the session stays RECONNECTING throughout, unless
-    // another try would be pointless. It is one long wait to the user, not a failure per attempt.
-    private suspend fun attemptConnect(entry: Entry, retry: Boolean = false) {
-        val size = entry.lastSize ?: return
-        val spec = entry.spec
-        val prompters = spec.prompters(entry.label)
-        val myGeneration = entry.generation.incrementAndGet()
-        entry.status = if (retry) SessionStatus.RECONNECTING else SessionStatus.CONNECTING
-        if (!retry) entry.error = null
-        entry.agentRefused = false
-        entry.retryPointless = false
-        entry.localNetworkBlocked = false
-        // A reconnect is a new connection, so its uptime starts over instead of counting through
-        // the gap: see SessionSummary.connectedAtElapsedRealtime.
-        entry.connectedAtElapsedRealtime = null
-        publish()
+    @VisibleForTesting
+    internal fun onAgentForwardingRefused(id: Long, connection: SshConnection) {
+        sessions[id]?.change { now ->
+            if (now.connection !== connection) return@change null
+            if (!now.refusalNoticed) sessionAlerts.notice(id, now.label, "The server refused Agent Forwarding. Connected without it.")
+            now.copy(agentRefused = true, refusalNoticed = true)
+        }
+    }
+
+    /** Makes the connection of [dialled], a Session just set to Dialling, and says how it went if that still matters. */
+    private suspend fun dial(session: Session, dialled: LiveSession, size: TerminalSize) {
+        val spec = dialled.spec
+        val connection = dialled.connection
+        val prompters = spec.prompters(dialled.label)
         val knownHosts = TofuKnownHostsVerifier(
             File(context.filesDir, KNOWN_HOSTS_FILE_NAME),
             hostVerificationGate,
-            entry.id,
-            entry.label,
+            dialled.id,
+            dialled.label,
             onNotSaved = {
-                sessionAlerts.notice(entry.id, entry.label, "Couldn't save this server's Host Key, so Caret will ask about it again.")
+                sessionAlerts.notice(dialled.id, dialled.label, "Couldn't save this server's Host Key, so Caret will ask about it again.")
             },
         )
-        // Re-labelled on every attempt (including reconnects), since cancel() below clears it - see
-        // KeyboardInteractiveGate.label's doc.
+        // Closed before this coroutine ran: nothing to dial, and nobody left to answer a question.
+        if (!session.now.isDialling(connection)) return
+        // On every attempt, since cancelling below clears it: see KeyboardInteractiveGate.label.
         prompters.forEach { (prompter, asking) -> keyboardInteractiveGate.label(prompter, asking) }
-        // Read fresh on every attempt, so a Settings edit made while disconnected applies on reconnect.
-        val profile = TerminalProfilePreferences.get(context)
         try {
-            entry.connection.connect(
+            connection.connect(
                 spec.hostname,
                 spec.port,
                 spec.username,
@@ -427,102 +368,98 @@ class SessionManager(
                 cellWidthPx = size.cellWidthPx,
                 cellHeightPx = size.cellHeightPx,
                 hops = spec.proxyHops,
-                agentKeys = entry.agentKeys,
+                agentKeys = dialled.agentKeys,
                 policy = spec.policy,
             )
-            if (discardIfClosed(entry)) return
-            synchronized(entry) {
-                if (entry.generation.get() == myGeneration) {
-                    entry.status = SessionStatus.CONNECTED
-                    entry.connectedOnce = true
-                    entry.lastScreen = null
-                    entry.error = null
-                    // Same generation guard as the status write it accompanies: a stale attempt that
-                    // loses the CONNECTED race must not leave a connect instant behind either, or a
-                    // dead session would show a running clock.
-                    entry.connectedAtElapsedRealtime = SystemClock.elapsedRealtime()
-                    // No-ops unless this session was reported dropped, so a first connect stays quiet.
-                    sessionAlerts.reconnected(entry.id, entry.label)
-                }
-            }
-            // The terminal may have been resized while this connected (keyboard, rotation), and
-            // resize() does nothing before the emulator exists.
-            val latest = entry.lastSize
-            if (latest != null && latest != size) {
-                entry.connection.resize(latest.cols, latest.rows, latest.cellWidthPx, latest.cellHeightPx)
-            }
+            connected(session, connection, size)
         } catch (e: Exception) {
-            // This coroutine was cancelled: closed, or replaced by a newer attempt that speaks for
-            // the entry now. A cancellation from inside the connection is a failure like any other.
-            currentCoroutineContext().ensureActive()
-            // Looks a name up, so not under the lock, and only for a failure it can explain.
-            val blocked = !retry && mayBeLocalNetworkBlock(e, entry.connection.connectTrace) &&
-                withContext(Dispatchers.IO) { networkBlocked(spec.proxyHops.firstOrNull()?.hostname ?: spec.hostname) }
-            synchronized(entry) {
-                // Only the current attempt speaks for the entry: a stale one failing late must not stop
-                // the reconnect loop that replaced it (retryPointless) or take its agent keys away.
-                if (entry.generation.get() == myGeneration) {
-                    entry.retryPointless = e.makesRetryPointless()
-                    val droppedKeys = !entry.connectedOnce && entry.agentKeys.isNotEmpty()
-                    if (droppedKeys) entry.agentKeys = emptyList()
-                    if (!retry || entry.retryPointless) {
-                        entry.status = SessionStatus.FAILED
-                        entry.localNetworkBlocked = blocked
-                        // On the error line the user is reading: a notice here can sit behind the keyboard.
-                        entry.error = (if (blocked) LOCAL_NETWORK_BLOCKED else describeConnectFailure(e, entry.failedLogin())) +
-                                if (droppedKeys) "\n$AGENT_OFF_FOR_TAB" else ""
-                        // The notification still says it is reconnecting.
-                        if (retry) sessionAlerts.stopped(entry.id, entry.label, e.stopReason())
-                    }
-                }
-            }
+            failed(session, connection, e)
         } finally {
-            // The attempt is over one way or another - see HostVerificationGate's class doc.
+            // The attempt is over one way or another, so its questions are too.
             knownHosts.cancel()
-            // Same reasoning, for the keyboard-interactive prompt dialog: see
-            // KeyboardInteractiveGate's class doc.
             cancelQuestions(prompters)
         }
-        publish()
+    }
+
+    /** Whether [connection] is still the one being made. Its Shell can end before connect() has returned. */
+    private fun LiveSession.isDialling(connection: SshConnection) = this.connection === connection && state is SessionState.Dialling
+
+    private suspend fun connected(session: Session, connection: SshConnection, size: TerminalSize) {
+        val live = session.change { now ->
+            if (!now.isDialling(connection)) return@change null
+            // Does nothing unless this session was reported dropped, so a first connect stays quiet.
+            sessionAlerts.reconnected(now.id, now.label)
+            now.copy(lastScreen = null, state = SessionState.Connected(SystemClock.elapsedRealtime()))
+        }
+        if (live == null) {
+            // Closed or already over: nobody else would end it.
+            connection.disconnect()
+            return
+        }
+        // The terminal may have been resized while this connected (keyboard, rotation), and resize()
+        // does nothing before the emulator exists.
+        live.size?.takeIf { it != size }?.let { connection.resize(it.cols, it.rows, it.cellWidthPx, it.cellHeightPx) }
+    }
+
+    private suspend fun failed(session: Session, connection: SshConnection, e: Exception) {
+        val before = session.now
+        val state = before.state
+        // Looks a name up, so not under the lock, and only for a failure it can explain.
+        val blocked = before.isDialling(connection) && state is SessionState.Dialling && !state.retry &&
+            mayBeLocalNetworkBlock(e, connection.connectTrace) &&
+            withContext(Dispatchers.IO) { networkBlocked(before.spec.proxyHops.firstOrNull()?.hostname ?: before.spec.hostname) }
+        session.change { now ->
+            val dialling = now.state
+            if (!now.isDialling(connection) || dialling !is SessionState.Dialling) return@change null
+            val error = if (blocked) LOCAL_NETWORK_BLOCKED else describeConnectFailure(e, now.failedLogin())
+            if (dialling.retry && !e.makesRetryPointless()) return@change session.waitToRetry(now, error, now.backoff?.next())
+            // The notification still says it is reconnecting.
+            if (dialling.retry) sessionAlerts.stopped(now.id, now.label, e.stopReason())
+            now.copy(state = SessionState.Failed(error, blocked))
+        }
     }
 
     /** The login of the machine the last attempt failed at: a Jump Host's, or the server's own. */
-    private fun Entry.failedLogin(): AuthMethod {
+    private fun LiveSession.failedLogin(): AuthMethod {
         val failedAt = connection.connectTrace?.hops?.indexOfFirst { it.failed } ?: -1
         return spec.proxyHops.getOrNull(failedAt)?.authMethod ?: spec.authMethod
     }
 
-    private fun handleDisconnected(id: Long, clean: Boolean) {
-        val entry = entries[id] ?: return
-        synchronized(entry) {
-            if (entries[id] !== entry) return // closed meanwhile
-            entry.generation.incrementAndGet() // invalidate any attemptConnect() still unwinding for this connection - see its comment
-            // Not connected any more, so there is no uptime to show: see SessionSummary
-            // .connectedAtElapsedRealtime. attemptConnect() clears this too, but a drop that never gets
-            // as far as a retry (a clean exit) has no attemptConnect() coming.
-            val connectedAt = entry.connectedAtElapsedRealtime
-            if (connectedAt != null && SystemClock.elapsedRealtime() - connectedAt >= stableAfterMs) {
-                entry.retryDelayMs = reconnectInitialDelayMs
-            }
-            entry.connectedAtElapsedRealtime = null
+    /** [connection]'s Shell ended ([clean]), or its transport did. */
+    @VisibleForTesting
+    internal fun onDisconnected(id: Long, connection: SshConnection, clean: Boolean) {
+        val session = sessions[id] ?: return
+        session.change { now ->
+            val state = now.state
+            if (now.connection !== connection || state !is SessionState.Dialling && state !is SessionState.Connected) return@change null
             if (clean) {
-                entry.status = SessionStatus.DISCONNECTED
-                entry.error = null
                 sessionAlerts.forget(id)
-            } else {
-                entry.status = SessionStatus.RECONNECTING
-                entry.error = "Connection lost, reconnecting"
-                sessionAlerts.dropped(id, entry.label)
+                return@change now.copy(state = SessionState.Ended)
             }
+            sessionAlerts.dropped(id, now.label)
+            // Goes on from drop to drop until a connection has lasted: a server that ends every login
+            // at once must not be dialled without pause.
+            val lasted = state is SessionState.Connected && SystemClock.elapsedRealtime() - state.since >= stableAfterMs
+            session.waitToRetry(now, "Connection lost.", if (lasted) null else now.backoff?.next())
         }
-        publish()
-        if (!clean) {
-            // Cancel any backoff loop already in flight before starting a new one. Without this, a
-            // connection that drops again mid-reconnect fires this path a second time while the
-            // first loop is still retrying, and nothing else deduplicates the two.
-            entry.backoffJob?.cancel()
-            entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry) }
+    }
+
+    /** Only from inside [change]: the timer must belong to the wait it is started with. */
+    private fun Session.waitToRetry(now: LiveSession, reason: String, backoff: Backoff?): LiveSession {
+        val waits = backoff ?: newBackoff()
+        val waiting = SessionState.Waiting(reason)
+        timer?.cancel()
+        timer = managerScope.launch {
+            delay(waits.waitMs(SystemClock.elapsedRealtime()))
+            // With no network at all it doesn't dial. onNetworkChanged ends the wait when one appears.
+            var offline = false
+            while (!networkMonitor.isOnline()) {
+                offline = true
+                delay(LOOK_FOR_NETWORK_MS)
+            }
+            redial(this@waitToRetry, startOver = offline) { it.takeIf { it.state === waiting } }
         }
+        return now.copy(backoff = waits, state = waiting)
     }
 
     init {
@@ -533,96 +470,36 @@ class SessionManager(
     /**
      * The phone's default network changed, so a connection made over the old one may be dead
      * without either end knowing. Each CONNECTED session is probed now (a dead one is handled as a
-     * drop, seconds instead of the missed keepalives later), and a session waiting out a reconnect
-     * backoff retries now. FAILED sessions wait for the user's Retry.
+     * drop, seconds instead of the missed keepalives later), and a session waiting to reconnect
+     * retries now. FAILED sessions wait for the user's Retry.
      */
     @VisibleForTesting
     internal fun onNetworkChanged() {
-        for (entry in entries.values) {
-            when (entry.status) {
-                SessionStatus.CONNECTED -> {
-                    val connection = entry.connection
-                    val generation = entry.generation.get()
-                    managerScope.launch {
-                        if (connection.probe(PROBE_TIMEOUT_MS)) return@launch
-                        // Still the same connection, untouched since the probe began?
-                        if (entries[entry.id] !== entry || entry.connection !== connection) return@launch
-                        if (entry.status != SessionStatus.CONNECTED || entry.generation.get() != generation) return@launch
-                        connection.disconnect() // suppresses its own onDisconnected
-                        handleDisconnected(entry.id, clean = false)
-                    }
-                }
-                SessionStatus.RECONNECTING -> retryIfWaiting(entry)
-                else -> {}
-            }
+        for (session in sessions.values) {
+            val now = session.now
+            if (now.state is SessionState.Connected) managerScope.launch {
+                if (now.connection.probe(PROBE_TIMEOUT_MS)) return@launch
+                now.connection.disconnect() // suppresses its own onDisconnected
+                onDisconnected(now.id, now.connection, clean = false)
+            } else retryIfWaiting(session)
         }
     }
 
     /**
-     * Caret is on screen: a Session waiting out a reconnect backoff retries now. One whose Key asks
-     * for a fingerprint has failed every retry since the screen went away, for want of it.
+     * Caret is on screen: a Session waiting to reconnect retries now. One whose Key asks for a
+     * fingerprint has failed every retry since the screen went away, for want of it.
      */
-    fun retryWaiting() = entries.values.forEach(::retryIfWaiting)
+    fun retryWaiting() = sessions.values.forEach(::retryIfWaiting)
 
-    private fun retryIfWaiting(entry: Entry) {
-        if (entry.status != SessionStatus.RECONNECTING || !entry.waitingToRetry) return
-        entry.backoffJob?.cancel()
-        entry.retryDelayMs = reconnectInitialDelayMs
-        entry.backoffJob = managerScope.launch { reconnectWithBackoff(entry, firstDelayMs = 0) }
-    }
-
-    /**
-     * Exponential backoff, capped, for as long as [entries] still holds this id and nothing else has
-     * intervened. With no network at all it doesn't dial: [onNetworkChanged] cuts the wait short when
-     * one appears, and looking again now and then covers a phone that didn't say.
-     */
-    private suspend fun reconnectWithBackoff(entry: Entry, firstDelayMs: Long = entry.retryDelayMs) {
-        var wait = firstDelayMs
-        while (true) {
-            entry.waitingToRetry = true
-            try {
-                delay(wait)
-                while (!networkMonitor.isOnline()) {
-                    delay(RECONNECT_MAX_DELAY_MS)
-                    entry.retryDelayMs = reconnectInitialDelayMs
-                }
-            } finally {
-                entry.waitingToRetry = false
-            }
-            if (entries[entry.id] !== entry) return // closed, or replaced by a manual reconnect
-            if (entry.status != SessionStatus.RECONNECTING) return
-            entry.retryDelayMs = (entry.retryDelayMs * 2).coerceAtMost(RECONNECT_MAX_DELAY_MS)
-            replaceConnection(entry)
-            if (discardIfClosed(entry)) return
-            attemptConnect(entry, retry = true)
-            // Connected, failed for good, or connected and already ended by an `exit`.
-            if (entry.status != SessionStatus.RECONNECTING) return
-            wait = entry.retryDelayMs
-        }
-    }
+    private fun retryIfWaiting(session: Session) =
+        redial(session, startOver = true) { now -> now.takeIf { it.state is SessionState.Waiting } }
 
     // Synchronized: two threads publishing at once could otherwise store the older snapshot last,
     // bringing back a closed tab or a stale status.
     @Synchronized
     private fun publish() {
-        _summaries.value =
-            // A copy first: sortedBy throws if the only session is closed while it copies.
-            ArrayList(entries.values).sortedBy { it.id }
-                .map {
-                    SessionSummary(
-                        it.id,
-                        it.label,
-                        it.status,
-                        it.error,
-                        it.connection,
-                        it.connectedAtElapsedRealtime,
-                        it.spec.hostId,
-                        it.status == SessionStatus.CONNECTED && it.agentKeys.isNotEmpty() && !it.agentRefused,
-                        if (it.status == SessionStatus.FAILED) it.connection.connectTrace else null,
-                        it.status == SessionStatus.FAILED && it.localNetworkBlocked,
-                        if (it.status == SessionStatus.CONNECTED) it.connection.negotiated else null,
-                        it.connection.emulatorOrNull ?: it.lastScreen,
-                    )
-                }
+        // A copy first: sortedBy throws if the only session is closed while it copies.
+        _summaries.value = ArrayList(sessions.values).map { it.now }
+            .filter { it.state != SessionState.Closed }.sortedBy { it.id }.map { it.summary() }
     }
 }

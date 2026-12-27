@@ -83,7 +83,7 @@ internal fun RemoveUnusedKeysDialog(
                     listed == null -> "Checking for Unused Keys…"
                     listed.isEmpty() -> "Every Key is in use now. Nothing to remove."
                     else -> listed.joinToString("\n") { credentialLabel(it) } +
-                        "\n\nNo server signs in with these or forwards them. Their Private Keys are deleted " +
+                        "\n\nNo Server signs in with these or forwards them. Their Private Keys are deleted " +
                         "from this device for good; Public Keys registered elsewhere stay valid."
                 },
             )

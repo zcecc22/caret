@@ -98,7 +98,7 @@ internal class KeyInstaller(
                 }
                 // Already the new Keys: another saved server for the same account got them first.
                 if (now != seen.path to seen.raw && now != seen.path to raw) {
-                    return KeyInstallResult.Failed("Not changed. The File on the server is no longer the one you checked. Check it again.")
+                    return KeyInstallResult.Failed("Not changed. The File on the Server is no longer the one you checked. Check it again.")
                 }
             }
             replaceAndCheck(it, spec, raw, newLogin ?: spec.authMethod)
@@ -129,14 +129,14 @@ internal class KeyInstaller(
         val answer = try {
             login.client.runRaw(readCommand(login.dropbear))
         } catch (e: Exception) {
-            throw IOException("The server didn't show its Keys.", e)
+            throw IOException("The Server didn't show its Keys.", e)
         }
         // The first such line is the command's, the last end too: what is between is the server's file, whatever it holds.
         val start = Regex("(?:^|\n)($KEYS_IN|$NO_KEYS_IN)([^\n]*)\n").find(answer)
         val end = answer.lastIndexOf("\n$END\n")
         if (start == null || end < start.range.last) {
             val reason = shownText((if (start == null) answer else answer.substring(start.range.last + 1)).fromRaw())
-            throw IOException(if (reason.isEmpty()) "The server didn't show its Keys." else "The server said: $reason")
+            throw IOException(if (reason.isEmpty()) "The Server didn't show its Keys." else "The Server said: $reason")
         }
         val text = answer.substring(start.range.last + 1, maxOf(end, start.range.last + 1))
         return shownText(start.groupValues[2].fromRaw()) to text.takeIf { start.groupValues[1] == KEYS_IN }
@@ -153,10 +153,10 @@ internal class KeyInstaller(
         }
         if (path == null) {
             if (UNCHANGED !in said) {
-                return KeyInstallResult.Failed("The server didn't confirm the change. Its old Keys are probably still in place: check before you close other Sessions.")
+                return KeyInstallResult.Failed("The Server didn't confirm the change. Its old Keys are probably still in place: check before you close other Sessions.")
             }
             val reason = shownText(said.filter { it != UNCHANGED }.joinToString(" "))
-            return KeyInstallResult.Failed("Not changed. " + if (reason.isEmpty()) "The server couldn't write the File." else "The server said: $reason")
+            return KeyInstallResult.Failed("Not changed. " + if (reason.isEmpty()) "The Server couldn't write the File." else "The Server said: $reason")
         }
         val failure = runCatching {
             Login(spec, login).use {
@@ -173,7 +173,7 @@ internal class KeyInstaller(
         return KeyInstallResult.Failed(
             when {
                 restored -> "The old Keys are back. $why"
-                hadFile -> "$why The old Keys couldn't be put back either: they are in $path.caret-old on the server."
+                hadFile -> "$why The old Keys couldn't be put back either: they are in $path.caret-old on the Server."
                 else -> "$why The new Keys are still in $path."
             },
         )

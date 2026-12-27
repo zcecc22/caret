@@ -95,10 +95,10 @@ private fun ConnectChecklist(trace: ConnectTrace, error: String) {
 }
 
 private fun ConnectStep.label(): String = when (this) {
-    ConnectStep.REACH -> "Reach server"
+    ConnectStep.REACH -> "Reach Server"
     ConnectStep.SECURE_CHANNEL -> "Secure Channel"
     ConnectStep.HOST_KEY -> "Host Key"
-    ConnectStep.SIGN_IN -> "Sign in"
+    ConnectStep.SIGN_IN -> "Sign In"
     ConnectStep.SHELL -> "Open Shell"
 }
 

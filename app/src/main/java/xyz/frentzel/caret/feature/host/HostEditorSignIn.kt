@@ -66,9 +66,9 @@ internal fun SignInFields(
 ) {
     SecureWindow()
     SettingsSectionHeader("Authentication")
-    if (!form.storedSecretPresent) DimText("This server has no saved Password or Key. Enter one below before connecting.")
+    if (!form.storedSecretPresent) DimText("This Server has no saved Password or Key. Enter one below before connecting.")
     SettingsPicker(
-        title = "Sign in with",
+        title = "Sign In with",
         modifier = Modifier.padding(horizontal = 16.dp),
         options = AuthKind.entries.filter {
             it != AuthKind.STORED_KEY || storedKeys == null || loginKeys.isNotEmpty() || form.authKind == AuthKind.STORED_KEY
@@ -95,7 +95,7 @@ internal fun SignInFields(
         AuthKind.IMPORT_KEY -> ImportKeyFields(form, keyFormats, activity)
         AuthKind.GENERATE_KEY -> GenerateKeyFields(form, credentialVault, activity)
         AuthKind.KEYBOARD_INTERACTIVE ->
-            DimText("The server will prompt for whatever it needs (Password, TOTP code, …) when connecting.")
+            DimText("The Server will prompt for whatever it needs (Password, TOTP code, …) when connecting.")
     }
 
     if (form.authKind != AuthKind.KEYBOARD_INTERACTIVE && form.authKind != AuthKind.STORED_KEY) {
@@ -121,7 +121,7 @@ private fun StoredKeyFields(
 ) {
     val hardware = rememberHardwareStates(loginKeys)
     if (storedKeys != null && loginKeys.isEmpty()) {
-        val none = if (storedKeys.any { it.isSshKey() }) "No Keys that can sign in yet." else "No Keys yet."
+        val none = if (storedKeys.any { it.isSshKey() }) "No Keys that can Sign In yet." else "No Keys yet."
         DimText("$none Pick Import a Key or Generate a Key instead.")
     }
     loginKeys.forEach { key ->
@@ -134,7 +134,7 @@ private fun StoredKeyFields(
     val picked = loginKeys.firstOrNull { it.id == form.storedKeyId }
     if (picked?.type == CredentialType.PRIVATE_KEY.name) {
         CertificateFields(form, picked.publicKeyText, activity)
-        DimText("A Certificate belongs to the Key, so this applies to every server that uses it.")
+        DimText("A Certificate belongs to the Key, so this applies to every Server that uses it.")
     }
 }
 
@@ -221,7 +221,7 @@ private fun GenerateKeyFields(form: HostEditorState, credentialVault: Credential
     ) { Text(if (form.generatedKey == null) "Generate Key" else "Generate Another") }
     form.generatedKey?.let { key ->
         Text(
-            "Next, add this Public Key to ~/.ssh/authorized_keys on the server, then save:",
+            "Next, add this Public Key to ~/.ssh/authorized_keys on the Server, then save:",
             style = MaterialTheme.typography.bodySmall,
         )
         MachineText(key.publicKeyLine, style = MaterialTheme.typography.bodySmall)

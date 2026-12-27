@@ -175,7 +175,7 @@ fun HomeScreen(
             if (hosts?.isEmpty() == true) {
                 item(key = "empty", span = fullSpan) {
                     EmptyState(
-                        message = "No servers yet.",
+                        message = "No Servers yet.",
                         actionLabel = "Add Server",
                         onAction = onAddHost,
                         modifier = Modifier.padding(top = SectionGap),
@@ -219,7 +219,7 @@ fun HomeScreen(
         if (blockReason != null) {
             AlertDialog(
                 onDismissRequest = { hostPendingDelete = null },
-                title = { Text("Can't delete server") },
+                title = { Text("Can't delete Server") },
                 text = { Text(blockReason) },
                 confirmButton = { TextButton(onClick = { hostPendingDelete = null }) { Text("OK") } },
             )
@@ -227,7 +227,7 @@ fun HomeScreen(
         }
         AlertDialog(
             onDismissRequest = { hostPendingDelete = null },
-            title = { Text("Delete server?") },
+            title = { Text("Delete Server?") },
             text = {
                 Text(
                     "Removes \"${host.label ?: host.hostname}\". Can't be undone.",

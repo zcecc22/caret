@@ -63,7 +63,7 @@ class HomeScreenTest {
         val prod = compose.onNodeWithText("Production").fetchSemanticsNode().boundsInRoot
         assertTrue("NAS comes before Production", nas.top < prod.top || (nas.top == prod.top && nas.left < prod.left))
         compose.onNodeWithContentDescription("Search or user@host").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Sort servers").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sort Servers").assertDoesNotExist()
     }
 
     @Test

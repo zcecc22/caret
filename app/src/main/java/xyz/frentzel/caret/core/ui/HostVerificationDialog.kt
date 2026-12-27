@@ -89,14 +89,14 @@ private fun MismatchDialog(request: HostVerificationRequest, modifier: Modifier 
         onDismissRequest = { request.decide(false) },
         title = {
             Text(
-                "This server's identity has changed",
+                "This Server's identity has changed",
                 color = MaterialTheme.colorScheme.error
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "This doesn't match the Host Key Caret saw last time: a server rebuild, or " +
+                    "This doesn't match the Host Key Caret saw last time: a Server rebuild, or " +
                             "someone intercepting the connection.",
                     color = MaterialTheme.colorScheme.error,
                 )

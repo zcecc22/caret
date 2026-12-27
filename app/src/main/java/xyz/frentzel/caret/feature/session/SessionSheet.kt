@@ -164,7 +164,7 @@ fun SessionSheet(
                 // The sheet stays: the row and the Session's agent marker going is the answer.
                 if (selected?.agentForwarding == true) GroupedRow(
                     title = "Stop Agent Forwarding",
-                    supporting = "Takes your Keys back from this server and keeps the Session. To forward them again, connect from Servers.",
+                    supporting = "Takes your Keys back from this Server and keeps the Session. To forward them again, connect from Servers.",
                     supportingMaxLines = 3,
                     leading = { Icon(painterResource(R.drawable.ic_key_off), contentDescription = null) },
                     onClick = { onStopForwarding(selectedId) },

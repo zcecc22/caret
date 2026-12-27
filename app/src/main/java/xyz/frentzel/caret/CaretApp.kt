@@ -176,7 +176,7 @@ internal fun CaretApp(
                 onDeleteHost = { host ->
                     scope.launch {
                         deleteHostWithCleanup(host, container.hostDao, container.credentialDao)
-                            ?.let { errorReport = "Couldn't delete server" to it }
+                            ?.let { errorReport = "Couldn't delete Server" to it }
                     }
                 },
                 onDuplicateHost = { host -> scope.launch { duplicateHost(host, container.hostDao) } },

@@ -148,7 +148,7 @@ class InstallKeysScreenTest {
         act("Replace All")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Router").performClick()
-        compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
+        compose.onNodeWithText("Sign In with this Key from now on").performScrollTo().performClick()
         replace()
         compose.onNodeWithText("Done. The Keys are in ${keysFile.path}.").assertExists()
         assertEquals(key.publicKeyLine, keysFile.readText().trim())
@@ -215,9 +215,9 @@ class InstallKeysScreenTest {
         compose.onNodeWithText("Has 2 Keys. File: ${keysFile.path}").assertExists()
         compose.onNodeWithText("Remove Key").assertIsNotEnabled()
         act("Pick a Key")
-        compose.onNodeWithText("On a server: lost phone").performClick()
+        compose.onNodeWithText("On a Server: lost phone").performClick()
         compose.onNodeWithText("Removes 1 Key. File: ${keysFile.path}").assertExists()
-        compose.onNodeWithText("Sign in with this Key from now on").assertDoesNotExist()
+        compose.onNodeWithText("Sign In with this Key from now on").assertDoesNotExist()
         act("Remove Key")
         compose.onNodeWithText("Change 1 Server").performClick()
         await { !installs.running }
@@ -235,7 +235,7 @@ class InstallKeysScreenTest {
         compose.onNodeWithText("Up to date. File: ${keysFile.path}").assertExists()
         compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
         // Its login can still change.
-        compose.onNodeWithText("Sign in with this Key from now on").performScrollTo().performClick()
+        compose.onNodeWithText("Sign In with this Key from now on").performScrollTo().performClick()
         compose.onNodeWithText("Replace All Keys").assertIsEnabled()
     }
 
@@ -270,7 +270,7 @@ class InstallKeysScreenTest {
     @Test
     fun `all servers are picked at once`() {
         show(keyId)
-        compose.onNodeWithText("All servers").performClick()
+        compose.onNodeWithText("All Servers").performClick()
         check()
         assertEquals(2, installs.progress.size)
     }
@@ -283,7 +283,7 @@ class InstallKeysScreenTest {
         compose.onNodeWithText("Other").performClick()
         replace()
         compose.onNodeWithText("Done. The Keys are in ${keysFile.path}. Caret signs in with a Password here, so no Key was tested.").assertExists()
-        compose.onNodeWithText("Not checked. Could not reach the server", substring = true).assertExists()
+        compose.onNodeWithText("Not checked. Could not reach the Server", substring = true).assertExists()
         assertEquals(passwordId, host().credentialId)
     }
 
@@ -323,7 +323,7 @@ class InstallKeysScreenTest {
         compose.setContent {
             if (shown) InstallKeysScreen(installs, null, emptyList(), db.credentialDao, onCheck = {}, onInstall = { _, _, _ -> }, onBack = {})
         }
-        compose.onNodeWithText("No servers yet").assertExists()
+        compose.onNodeWithText("No Servers yet").assertExists()
     }
 
     @Test

@@ -108,7 +108,7 @@ internal fun InstallKeysScreen(
     // One that is up to date has nothing to replace, unless its login is to change.
     val replaceable = changes.filter { (host, change) -> !change.none || signInWith != null && host.credentialId != signInWith.id }
 
-    ScreenScaffold(title = "Keys on servers", onBack = onBack, modifier = modifier) { innerPadding ->
+    ScreenScaffold(title = "Keys on Servers", onBack = onBack, modifier = modifier) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -176,7 +176,7 @@ internal fun InstallKeysScreen(
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text("On a server: ${found.name()}")
+                                    Text("On a Server: ${found.name()}")
                                     MachineText(found.key.sha256Fingerprint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             },
@@ -186,7 +186,7 @@ internal fun InstallKeysScreen(
                     }
                 }
                 if (action == KeyAction.REMOVE && foundKeys.isEmpty()) Text(
-                    "To remove a Key that isn't saved here, such as a lost phone's, check the servers first. The Keys found there can then be picked too.",
+                    "To remove a Key that isn't saved here, such as a lost phone's, check the Servers first. The Keys found there can then be picked too.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -215,14 +215,14 @@ internal fun InstallKeysScreen(
 
             GroupedSection(
                 label = "Servers",
-                footer = "A check only reads the server user's authorized_keys File; on OpenWrt, root's in /etc/dropbear. " +
+                footer = "A check only reads the Server user's authorized_keys File; on OpenWrt, root's in /etc/dropbear. " +
                     "After changing it, Caret signs in again, and puts the old File back if that fails.",
             ) {
-                if (hosts.isEmpty()) GroupedRow("No servers yet")
+                if (hosts.isEmpty()) GroupedRow("No Servers yet")
                 if (hosts.size > 1) {
                     val all = hosts.all { it.id in picked }
                     GroupedRow(
-                        title = "All servers",
+                        title = "All Servers",
                         leading = { Checkbox(checked = all, onCheckedChange = null, enabled = !installs.running) },
                         modifier = Modifier.toggleable(value = all, enabled = !installs.running, role = Role.Checkbox) { on ->
                             picked = if (on) hosts.map { it.id } else emptyList()
@@ -243,8 +243,8 @@ internal fun InstallKeysScreen(
             }
 
             if (canSignIn) SettingsSwitch(
-                title = "Sign in with this Key from now on",
-                description = "Checks the login with it, then uses it in place of each server's saved login. " +
+                title = "Sign In with this Key from now on",
+                description = "Checks the login with it, then uses it in place of each Server's saved login. " +
                     "A Password it replaces is deleted from Caret.",
                 checked = signIn,
                 onCheckedChange = { signIn = it },
@@ -268,12 +268,12 @@ internal fun InstallKeysScreen(
     if (confirming && edit != null && replaceable.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("${action.button(many = fromUrl)} on ${counted(replaceable.size, "server")}?") },
+            title = { Text("${action.button(many = fromUrl)} on ${counted(replaceable.size, "Server")}?") },
             text = {
                 Text(
                     listOfNotNull(
                         replaceable.entries.joinToString("\n") { (host, change) -> "${host.label ?: host.hostname}: ${change.summary(action)}" },
-                        "Removed Keys can't sign in through authorized_keys any more, for everyone who uses the same account."
+                        "Removed Keys can't Sign In through authorized_keys any more, for everyone who uses the same account."
                             .takeIf { replaceable.values.any { it.removals > 0 } },
                         "Not read, so not changed: ${targets.filter { it !in changes }.joinToString { it.label ?: it.hostname }}."
                             .takeIf { targets.size > changes.size },

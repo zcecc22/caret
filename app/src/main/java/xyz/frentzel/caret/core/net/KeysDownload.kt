@@ -38,7 +38,7 @@ internal fun download(url: URL, limitMs: Long = LIMIT_MS): String {
         connection.useCaches = false
         connection.setRequestProperty("User-Agent", "Caret")
         val status = connection.responseCode
-        if (status != HttpURLConnection.HTTP_OK) throw IOException("The web server answered $status.")
+        if (status != HttpURLConnection.HTTP_OK) throw IOException("The Web Server answered $status.")
         val out = ByteArrayOutputStream()
         connection.inputStream.use { input ->
             val buffer = ByteArray(8 * 1024)
@@ -50,10 +50,10 @@ internal fun download(url: URL, limitMs: Long = LIMIT_MS): String {
             }
         }
         // Cut off, it can look like the end of the File.
-        if (late.get()) throw IOException("The web server took too long.")
+        if (late.get()) throw IOException("The Web Server took too long.")
         return out.toString("UTF-8")
     } catch (e: Exception) {
-        throw if (late.get()) IOException("The web server took too long.", e) else e
+        throw if (late.get()) IOException("The Web Server took too long.", e) else e
     } finally {
         timer.cancel()
         connection.disconnect()

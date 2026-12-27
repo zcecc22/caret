@@ -236,7 +236,7 @@ internal suspend fun installOn(
                     deleteCredentialIfOrphaned(host.credentialId, host.id, hostDao, credentialDao)
                 }
             } catch (_: Exception) {
-                return@withContext KeyInstallResult.Failed("The new Keys are in ${result.path}, but Caret couldn't switch this server to the Key. Pick it in the server editor.")
+                return@withContext KeyInstallResult.Failed("The new Keys are in ${result.path}, but Caret couldn't switch this Server to the Key. Pick it in the Server editor.")
             }
         }
         result

@@ -104,7 +104,7 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         authorizeOld()
         File(home, ".ssh/authorized_keys.caret-new").mkdir()
         val failed = installer.install(spec(login(old)), fileOf(old, new)) as KeyInstallResult.Failed
-        assertTrue(failed.message, failed.message.startsWith("Not changed. The server said: "))
+        assertTrue(failed.message, failed.message.startsWith("Not changed. The Server said: "))
         assertEquals(old.publicKeyLine + "\n", keysFile.readText())
     }
 
@@ -113,10 +113,10 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         server.passwords["root"] = "pw"
         server.home = null
         val refused = installer.install(spec(AuthMethod.Password("pw")), fileOf(new)) as KeyInstallResult.Failed
-        assertTrue(refused.message, refused.message.startsWith("The server didn't confirm the change."))
+        assertTrue(refused.message, refused.message.startsWith("The Server didn't confirm the change."))
         server.answerTo = "Unknown command\n"
         val odd = installer.install(spec(AuthMethod.Password("pw")), fileOf(new)) as KeyInstallResult.Failed
-        assertTrue(odd.message, odd.message.startsWith("The server didn't confirm the change."))
+        assertTrue(odd.message, odd.message.startsWith("The Server didn't confirm the change."))
     }
 
     @Test
@@ -259,10 +259,10 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
         server.passwords["root"] = "pw"
         keysFile.mkdirs()
         val failed = installer.check(spec(AuthMethod.Password("pw"))) as KeyCheckResult.Failed
-        assertTrue(failed.message, failed.message.startsWith("Not checked. The server said: cat: "))
+        assertTrue(failed.message, failed.message.startsWith("Not checked. The Server said: cat: "))
         server.home = null
         val refused = installer.check(spec(AuthMethod.Password("pw"))) as KeyCheckResult.Failed
-        assertEquals("Not checked. The server didn't show its Keys.", refused.message)
+        assertEquals("Not checked. The Server didn't show its Keys.", refused.message)
     }
 
     @Test
@@ -287,7 +287,7 @@ class LiveServerKeyInstallTest(backendName: String) : EachBackend(backendName) {
     fun `a rejected login changes nothing`() {
         authorizeOld()
         val failed = installer.install(spec(login(new)), fileOf(new)) as KeyInstallResult.Failed
-        assertEquals("Not changed. Authentication failed: the server rejected that Username or Key.", failed.message)
+        assertEquals("Not changed. Authentication failed: the Server rejected that Username or Key.", failed.message)
         assertEquals(0, server.commands.size)
     }
 

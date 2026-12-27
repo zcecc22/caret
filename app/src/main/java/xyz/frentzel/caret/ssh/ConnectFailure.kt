@@ -48,28 +48,28 @@ private fun describeOtherFailure(e: Throwable, authMethod: AuthMethod): String =
     when {
         e is SshAuthFailed && e.rejected ->
             when (authMethod) {
-                is AuthMethod.Password -> "Authentication failed: the server rejected that Username or Password."
-                is AuthMethod.PrivateKey -> "Authentication failed: the server rejected that Username or Key."
-                is AuthMethod.HardwareKey -> "Authentication failed: the server rejected that Username or Key."
+                is AuthMethod.Password -> "Authentication failed: the Server rejected that Username or Password."
+                is AuthMethod.PrivateKey -> "Authentication failed: the Server rejected that Username or Key."
+                is AuthMethod.HardwareKey -> "Authentication failed: the Server rejected that Username or Key."
                 // The username was already accepted, or the method would not have prompted.
-                is AuthMethod.KeyboardInteractive -> "Authentication failed: the server rejected that response."
+                is AuthMethod.KeyboardInteractive -> "Authentication failed: the Server rejected that response."
             }
         // The library lists both sides' algorithms, which says nothing to most people; the fix is a
         // setting on the server, so name it.
         e.causes().any { it is SshNegotiationFailed && it.legacyHelps } ->
-            "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings."
+            "The Server offers no algorithms Caret accepts. If you trust this Server, turn on Allow Legacy Algorithms in its settings."
         e.causes().any { it is SshNegotiationFailed } ->
-            "The server offers no algorithms Caret supports, not even with Allow Legacy Algorithms."
+            "The Server offers no algorithms Caret supports, not even with Allow Legacy Algorithms."
         // The stock JDK messages are too bare to stand alone: "Connection refused" with no subject,
         // a bare hostname, and "Timeout expired: 30000 MILLISECONDS".
-        e is ConnectException -> "Could not reach the server: nothing accepted a connection on that Host and port."
+        e is ConnectException -> "Could not reach the Server: nothing accepted a connection on that Host and port."
         e is UnknownHostException -> "Could not find that Host: the name did not resolve."
-        e is SocketTimeoutException -> "The server did not respond in time."
+        e is SocketTimeoutException -> "The Server did not respond in time."
         else -> e.message ?: "Connection failed"
     }
 
 internal const val LOCAL_NETWORK_BLOCKED =
-    "Android is blocking Caret from the local network, where this server is. Allow access to devices on it, then retry."
+    "Android is blocking Caret from the local network, where this Server is. Allow access to devices on it, then retry."
 
 /**
  * Whether a missing local network permission can be the cause: the first machine, the only one dialled
@@ -87,8 +87,8 @@ internal fun Throwable.stopReason(): String = when {
     signRefusal() == SignRefusal.DECLINED -> "You refused the Signature."
     signRefusal() == SignRefusal.TIMED_OUT -> "The fingerprint prompt timed out."
     signRefusal() != null -> "Android couldn't check your fingerprint."
-    causes().any { it is SshHostKeyRejected } -> "The server's Host Key wasn't accepted."
-    causes().any { it is SshNegotiationFailed } -> "The server offers no algorithms Caret accepts."
+    causes().any { it is SshHostKeyRejected } -> "The Server's Host Key wasn't accepted."
+    causes().any { it is SshNegotiationFailed } -> "The Server offers no algorithms Caret accepts."
     else -> "Signing in failed."
 }
 

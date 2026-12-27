@@ -49,7 +49,7 @@ internal class ServerConnector(
                 if (offered.isEmpty() && host.agentForwarding) {
                     // Forwarding is on but nothing can be offered: say so, or the switch reads as working.
                     val name = host.label?.takeIf { it.isNotBlank() } ?: host.hostname
-                    container.sessionAlerts.notice(id, spec.hostname, "No Keys to forward for $name. Pick one in the server's settings.")
+                    container.sessionAlerts.notice(id, spec.hostname, "No Keys to forward for $name. Pick one in the Server's settings.")
                 }
             } catch (e: CancellationException) {
                 throw e

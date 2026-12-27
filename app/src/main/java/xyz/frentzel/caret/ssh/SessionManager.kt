@@ -333,7 +333,7 @@ class SessionManager(
     internal fun onAgentForwardingRefused(id: Long, connection: SshConnection) {
         sessions[id]?.change { now ->
             if (now.connection !== connection) return@change null
-            if (!now.refusalNoticed) sessionAlerts.notice(id, now.label, "The server refused Agent Forwarding. Connected without it.")
+            if (!now.refusalNoticed) sessionAlerts.notice(id, now.label, "The Server refused Agent Forwarding. Connected without it.")
             now.copy(agentRefused = true, refusalNoticed = true)
         }
     }
@@ -349,7 +349,7 @@ class SessionManager(
             dialled.id,
             dialled.label,
             onNotSaved = {
-                sessionAlerts.notice(dialled.id, dialled.label, "Couldn't save this server's Host Key, so Caret will ask about it again.")
+                sessionAlerts.notice(dialled.id, dialled.label, "Couldn't save this Server's Host Key, so Caret will ask about it again.")
             },
         )
         // Closed before this coroutine ran: nothing to dial, and nobody left to answer a question.

@@ -143,7 +143,7 @@ class LiveServerResilienceTest(backendName: String) : EachBackend(backendName) {
         waitFor(timeoutMs = 10_000, message = "the failed try didn't go back to waiting") {
             summary(id).waitingToRetry && summary(id).error != "Connection lost."
         }
-        assertEquals("Could not reach the server: nothing accepted a connection on that Host and port.", summary(id).error)
+        assertEquals("Could not reach the Server: nothing accepted a connection on that Host and port.", summary(id).error)
 
         manager.reconnectNow(id, spec)
         waitFor(timeoutMs = 10_000, message = "Retry Now didn't connect") {
@@ -159,7 +159,7 @@ class LiveServerResilienceTest(backendName: String) : EachBackend(backendName) {
             summary(id).status == SessionStatus.FAILED
         }
         report("connect-timeout", started)
-        assertEquals("The server did not respond in time.", summary(id).error)
+        assertEquals("The Server did not respond in time.", summary(id).error)
         assertTrue(server.shells.isEmpty())
     }
 

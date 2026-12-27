@@ -198,7 +198,7 @@ open class CredentialVault(
             }
             error(
                 "This Credential has no stored Password or Key. " +
-                        "Edit the server and enter its Password or Key again.",
+                        "Edit the Server and enter its Password or Key again.",
             )
         }
         return when (CredentialType.valueOf(credential.type)) {

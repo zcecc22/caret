@@ -101,7 +101,7 @@ class KeysScreenshots {
             key = key("Work", "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIqClmMw4wuBic6i/B00jHq/5Bis3SwcjSMBNgjLmc471uvF+qHuzM3YtyokU11S7da6P74Yu9KxcyZBPceeRRo=")
                 .copy(type = CredentialType.HARDWARE_KEY.name, keystoreAlias = "a"),
             hardware = mapOf("a" to HardwareKeyState(HardwareKeyLevel.STRONGBOX, needsFingerprint = true, hasProof = true)),
-            usage = "Used by 1 server", onCopy = {}, onShare = {}, onConfirmSignatures = {}, onRename = {}, onInstall = {}, onHistory = {}, onShareProof = {}, onDelete = {},
+            usage = "Used by 1 Server", onCopy = {}, onShare = {}, onConfirmSignatures = {}, onRename = {}, onInstall = {}, onHistory = {}, onShareProof = {}, onDelete = {},
         )
     }
 

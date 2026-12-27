@@ -59,7 +59,7 @@ class LiveServerJumpHostLoginTest(backendName: String) : EachBackend(backendName
             val id = manager.openSession(spec).also { manager.beginConnectIfNeeded(it, 80, 24, 8, 16) }
             fun summary() = manager.summaries.value.first { it.id == id }
             waitFor(message = "never failed") { summary().status == SessionStatus.FAILED }
-            assertEquals("Authentication failed: the server rejected that Username or Key.", summary().error)
+            assertEquals("Authentication failed: the Server rejected that Username or Key.", summary().error)
         } finally {
             manager.disconnectAll()
         }

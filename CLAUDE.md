@@ -306,11 +306,12 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   Secure Hardware, Biometric Unlock, Signature, Physical Keyboard, Password, Username, Hostname,
   Credential, Vault, Shell, Clipboard, Verification Code, Authenticator, Authentication, Key
   Exchange, Legacy Algorithms, Quantum-safe, the terminal settings Font, Cursor, Bell,
-  and (2026-12-24) Host, Session, File, Channel, Unused Keys, Signature History, Git, Key Handle, Secret, Columns × Rows.
-  Button labels capitalise every main word ("Copy Public Key"); titles, menu items and switches don't. The app's everyday objects stay lowercase: server,
+  and (2026-12-24) Host, Session, File, Channel, Unused Keys, Signature History, Git, Key Handle, Secret, Columns × Rows,
+  and (2026-12-27) Server (and Servers), Sign In ("signs in" and "signing in" stay lowercase).
+  Button labels capitalise every main word ("Copy Public Key"); titles, menu items and switches don't. The app's everyday objects stay lowercase:
   label, connection. Not in internal exception or log text, SQL, or text
   matched against a library's messages.
-- Saved entries are "servers" in the UI (titles, buttons, dialogs); "host" is for the remote
+- Saved entries are "Servers" in the UI (titles, buttons, dialogs); "host" is for the remote
   machine (host keys, "on the host") and in code.
 - Surfaces on bg_2 set `contentColor` explicitly too: bg_2 is also `primaryContainer`, so Material's
   default there is the accent (which made fingerprints the accent colour).

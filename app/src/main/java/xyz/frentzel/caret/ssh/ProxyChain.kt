@@ -171,7 +171,7 @@ suspend fun resolveProxyChain(target: HostEntity, hostDao: HostDao): List<HostEn
     while (true) {
         val jumpId = current.proxyJumpHostId ?: break
         check(visited.add(jumpId)) {
-            "Proxy jump chain for ${target.label ?: target.hostname} has a cycle: it loops back to a server already earlier in the chain."
+            "Proxy jump chain for ${target.label ?: target.hostname} has a cycle: it loops back to a Server already earlier in the chain."
         }
         val jumpHost =
             hostDao.getById(jumpId)

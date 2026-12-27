@@ -19,7 +19,7 @@ fun hostDeleteBlockReason(host: HostEntity, dependents: List<HostEntity>): Strin
     if (dependents.isEmpty()) return null
     val names = dependents.joinToString(", ") { it.label ?: it.hostname }
     val subject = if (dependents.size == 1) "it" else "them"
-    return "Can't delete ${host.label ?: host.hostname}: still used as a Jump Host by $names. Update $subject to connect directly (or through another server) first."
+    return "Can't delete ${host.label ?: host.hostname}: still used as a Jump Host by $names. Update $subject to connect directly (or through another Server) first."
 }
 
 suspend fun deleteHostWithCleanup(

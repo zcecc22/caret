@@ -24,7 +24,7 @@ class ConnectFailureTest {
         )
 
         assertEquals(
-            "Authentication failed: the server rejected that Username or Password.",
+            "Authentication failed: the Server rejected that Username or Password.",
             message
         )
         assertFalse(
@@ -117,7 +117,7 @@ class ConnectFailureTest {
     fun noCommonAlgorithm_namesTheSettingThatFixesIt_andRetryingIsPointless() {
         val e = java.io.IOException("connect failed", SshNegotiationFailed("Unable to reach a settlement of [a] and [b]", null, legacyHelps = true))
         assertEquals(
-            "The server offers no algorithms Caret accepts. If you trust this server, turn on Allow Legacy Algorithms in its settings.",
+            "The Server offers no algorithms Caret accepts. If you trust this Server, turn on Allow Legacy Algorithms in its settings.",
             describeConnectFailure(e, password),
         )
         assertTrue(e.makesRetryPointless())
@@ -142,7 +142,7 @@ class ConnectFailureTest {
     @Test
     fun noCommonAlgorithm_doesNotNameASettingThatWouldNotHelp() {
         val e = SshNegotiationFailed("none", null, legacyHelps = false)
-        assertEquals("The server offers no algorithms Caret supports, not even with Allow Legacy Algorithms.", describeConnectFailure(e, password))
+        assertEquals("The Server offers no algorithms Caret supports, not even with Allow Legacy Algorithms.", describeConnectFailure(e, password))
         assertTrue(e.makesRetryPointless())
     }
 

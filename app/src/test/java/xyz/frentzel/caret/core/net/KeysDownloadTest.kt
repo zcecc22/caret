@@ -41,7 +41,7 @@ class KeysDownloadTest {
     @Test
     fun `an error page and an endless file are refused`() {
         answer("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\nssh-ed25519 AAAA\n")
-        assertEquals("The web server answered 404.", runCatching { get() }.exceptionOrNull()?.message)
+        assertEquals("The Web Server answered 404.", runCatching { get() }.exceptionOrNull()?.message)
         answer("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + "x".repeat(300_000))
         assertEquals("The File is too large to be a list of Public Keys.", runCatching { get() }.exceptionOrNull()?.message)
     }
@@ -62,7 +62,7 @@ class KeysDownloadTest {
         for (start in listOf("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", "HTTP/1.1 200 OK\r\nX-Slow: ")) {
             trickle(start)
             val slow = runCatching { download(URI("http://127.0.0.1:${server.localPort}/me.keys").toURL(), limitMs = 300) }
-            assertEquals("The web server took too long.", slow.exceptionOrNull()?.message)
+            assertEquals("The Web Server took too long.", slow.exceptionOrNull()?.message)
         }
     }
 }

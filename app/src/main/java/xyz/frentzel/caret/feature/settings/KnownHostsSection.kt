@@ -71,7 +71,7 @@ fun KnownHostsSection(knownHostsFile: File) {
         }
         if (rows.isEmpty() && error == null) {
             Text(
-                "No trusted Host Keys yet. Connecting to a new server adds one here.",
+                "No trusted Host Keys yet. Connecting to a new Server adds one here.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(16.dp),
             )

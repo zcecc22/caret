@@ -830,7 +830,7 @@ class SessionManagerTest {
         waitUntil(message = "not waiting again") { summaryOf(rig.manager, id).waitingToRetry }
         val after = summaryOf(rig.manager, id)
         assertEquals(SessionStatus.RECONNECTING, after.status)
-        assertTrue(after.error, after.error!!.startsWith("Could not reach the server"))
+        assertTrue(after.error, after.error!!.startsWith("Could not reach the Server"))
         assertEquals("user@moved.invalid:22", after.label)
     }
 

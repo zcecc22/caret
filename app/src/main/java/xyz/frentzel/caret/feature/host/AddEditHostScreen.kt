@@ -98,7 +98,7 @@ fun AddEditHostScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                form.error = e.message ?: "Failed to save server"
+                form.error = e.message ?: "Failed to save Server"
             } finally {
                 form.saving = false
             }
@@ -114,7 +114,7 @@ fun AddEditHostScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard changes?") },
-            text = { Text("Your changes to this server haven't been saved.") },
+            text = { Text("Your changes to this Server haven't been saved.") },
             confirmButton = {
                 TextButton(colors = destructiveButtonColors(), onClick = { confirmDiscard = false; done() }) { Text("Discard") }
             },
@@ -123,7 +123,7 @@ fun AddEditHostScreen(
     }
 
     ScreenScaffold(
-        title = if (existing == null) "Add server" else "Edit server",
+        title = if (existing == null) "Add Server" else "Edit Server",
         onBack = ::leave,
         modifier = modifier,
         // Save in the bar, always in reach on a long form; back is Cancel, with the unsaved-changes check.

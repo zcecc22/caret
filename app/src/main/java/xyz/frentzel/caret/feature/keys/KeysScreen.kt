@@ -169,7 +169,7 @@ fun KeysScreen(
                     }
                     DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
                         if (hosts.isNotEmpty()) DropdownMenuItem(
-                            text = { Text("Keys on servers") },
+                            text = { Text("Keys on Servers") },
                             onClick = { moreMenuOpen = false; onInstall(null) },
                         )
                         if (unused) DropdownMenuItem(
@@ -186,7 +186,7 @@ fun KeysScreen(
                 Unit
             } else if (keys.isEmpty()) {
                 EmptyState(
-                    message = "No Keys yet. Once you have one, pick it as a server's login in the server editor.",
+                    message = "No Keys yet. Once you have one, pick it as a Server's login in the Server editor.",
                     actionLabel = "Generate a Key",
                     onAction = { generating = true },
                     modifier = Modifier.fillMaxSize(),
@@ -243,7 +243,7 @@ fun KeysScreen(
                     item {
                         // Inset like a grouped section's footer, once for all the cards.
                         Text(
-                            "Pick a Key as a server's login in the server editor. Confirm Signatures asks for " +
+                            "Pick a Key as a Server's login in the Server editor. Confirm Signatures asks for " +
                                 "your fingerprint before each one. A change applies to new connections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

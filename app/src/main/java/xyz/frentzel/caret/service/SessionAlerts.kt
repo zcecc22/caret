@@ -121,7 +121,7 @@ open class SessionAlerts(
         private val id = REQUEST_ID_BASE + notificationId(sessionId)
 
         override fun begin(): Boolean = synchronized(this@SessionAlerts) {
-            val manager = managerFor(REQUEST_CHANNEL_ID, "Signature requests", "Asks for you when a server wants a Signature.")
+            val manager = managerFor(REQUEST_CHANNEL_ID, "Signature requests", "Asks for you when a Server wants a Signature.")
             if (manager == null || !waiting.add(sessionId)) return false
             requested += sessionId
             manager.notify(id, requestNotification(prompt.title, silent = !mayAlert(id)).setTimeoutAfter(REQUEST_TIMEOUT_MS).build())

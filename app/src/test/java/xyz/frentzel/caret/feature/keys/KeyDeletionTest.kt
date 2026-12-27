@@ -38,7 +38,7 @@ class KeyDeletionTest {
 
     @Test
     fun `a count-only block pluralises and names no host`() {
-        assertTrue(keyDeleteBlockReason("github", 1)!!.contains("1 server."))
-        assertTrue(keyDeleteBlockReason("github", 3)!!.contains("3 servers."))
+        assertTrue(keyDeleteBlockReason("github", 1)!!.contains("1 Server."))
+        assertTrue(keyDeleteBlockReason("github", 3)!!.contains("3 Servers."))
     }
 }

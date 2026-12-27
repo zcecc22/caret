@@ -100,7 +100,7 @@ class HostEditorScreenshots {
 
     @Test
     fun signInMenu() = newEditor("host-editor-sign-in-menu", popup = true) {
-        onNodeWithText("Sign in with").performScrollTo().performClick()
+        onNodeWithText("Sign In with").performScrollTo().performClick()
     }
 
     @Test

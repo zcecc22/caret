@@ -21,7 +21,7 @@ suspend fun deleteKey(key: CredentialEntity, credentialDao: CredentialDao) {
 fun keyDeleteBlockReason(keyName: String, usedBy: List<HostEntity>): String? {
     if (usedBy.isEmpty()) return null
     val names = usedBy.joinToString(", ") { it.label ?: it.hostname }
-    return "Can't delete $keyName: still used by $names. Switch the server's login to another Key first."
+    return "Can't delete $keyName: still used by $names. Switch the Server's login to another Key first."
 }
 
 /**
@@ -30,8 +30,8 @@ fun keyDeleteBlockReason(keyName: String, usedBy: List<HostEntity>): String? {
  */
 fun keyDeleteBlockReason(keyName: String, usedByCount: Int): String? {
     if (usedByCount <= 0) return null
-    val servers = if (usedByCount == 1) "server" else "servers"
-    return "Can't delete $keyName: still used by $usedByCount $servers. Switch the server's login to another Key first."
+    val servers = if (usedByCount == 1) "Server" else "Servers"
+    return "Can't delete $keyName: still used by $usedByCount $servers. Switch the Server's login to another Key first."
 }
 
 /**

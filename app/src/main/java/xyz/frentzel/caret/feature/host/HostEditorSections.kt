@@ -124,7 +124,7 @@ internal fun ConnectionFields(form: HostEditorState, hostDao: HostDao, storedKey
             }
         }
         Text(
-            "Connects through another saved server first; its own Jump Host, if any, comes before it.",
+            "Connects through another saved Server first; its own Jump Host, if any, comes before it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -168,7 +168,7 @@ internal fun ConnectionFields(form: HostEditorState, hostDao: HostDao, storedKey
 
         SettingsSwitch(
             title = "Allow Legacy Algorithms",
-            description = "Adds weaker Key Exchanges, ciphers and MACs for old servers and network gear.",
+            description = "Adds weaker Key Exchanges, ciphers and MACs for old Servers and network gear.",
             checked = form.allowLegacyAlgorithms,
             onCheckedChange = { form.allowLegacyAlgorithms = it },
         )
@@ -202,7 +202,7 @@ internal fun AppearanceFields(form: HostEditorState) {
                 )
             }
         }
-        DimText("Marks this server in the list and in its open Sessions.")
+        DimText("Marks this Server in the list and in its open Sessions.")
     }
 }
 

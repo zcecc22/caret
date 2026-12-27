@@ -16,7 +16,7 @@ class UnlockFailureMessageTest {
     @Test
     fun `a keystore message gets a sentence that says what to do`() {
         val message = unlockFailureMessage(GeneralSecurityException("Key permanently invalidated"))
-        assertTrue(message.startsWith("Couldn't unlock this server's saved Credential. Edit the server"))
+        assertTrue(message.startsWith("Couldn't unlock this Server's saved Credential. Edit the Server"))
         assertTrue(message.endsWith("(Key permanently invalidated)"))
     }
 

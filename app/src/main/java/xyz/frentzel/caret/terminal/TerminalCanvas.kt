@@ -48,8 +48,6 @@ fun TerminalCanvas(
     typeface: Typeface = Typeface.MONOSPACE,
     topRow: Int = 0,
     selection: TerminalSelection? = null,
-    /** Asked for on every draw, so highlights move with the text under them. */
-    searchHighlights: () -> List<SearchHighlight> = { emptyList() },
 ) {
     val density = LocalDensity.current
     val renderer =
@@ -76,7 +74,7 @@ fun TerminalCanvas(
                 .clipToBounds()
                 .onSizeChanged { size -> boxSize = size },
     ) {
-        drawTerminal(emulator, renderer, frame, topRow, selection, selectionColor, searchHighlights)
+        drawTerminal(emulator, renderer, frame, topRow, selection, selectionColor)
     }
 }
 
@@ -87,7 +85,6 @@ private fun DrawScope.drawTerminal(
     topRow: Int,
     selection: TerminalSelection?,
     selectionColor: Int,
-    searchHighlights: () -> List<SearchHighlight>,
 ) {
     @Suppress("UNUSED_EXPRESSION")
     frame.intValue
@@ -102,7 +99,6 @@ private fun DrawScope.drawTerminal(
     nativeCanvas.drawColor(backgroundColor)
     if (emulator != null) {
         renderer.render(emulator, nativeCanvas, topRow)
-        drawSearchHighlights(emulator, renderer.cells, topRow, searchHighlights())
         if (selection != null) drawSelectionHighlight(
             emulator,
             renderer.cells,
@@ -114,24 +110,10 @@ private fun DrawScope.drawTerminal(
 }
 
 /**
- * One search hit to paint, from ([startRow], [startCol]) up to but not including ([endRow],
- * [endCol]): it covers several rows when the text wrapped. Rows are in `topRow`'s coordinates.
- */
-data class SearchHighlight(val startRow: Int, val startCol: Int, val endRow: Int, val endCol: Int, val color: Int)
-
-private fun DrawScope.drawSearchHighlights(
-    emulator: TerminalEmulator,
-    cells: CellMetrics,
-    topRow: Int,
-    highlights: List<SearchHighlight>,
-) {
-    for (h in highlights) drawCells(emulator, cells, topRow, h.startRow, h.startCol, h.endRow, h.endCol, Color(h.color))
-}
-
-/**
  * Drawn over whatever TerminalRenderer.render already painted, rather than threading a selection
  * rectangle through the port's row loop. [highlightColor] comes from the caller because the
- * engine's colour model has no selection slot at all.
+ * engine's colour model has no selection slot at all. A selection that crosses rows runs to the
+ * right edge, over whole rows, then up to its last column.
  */
 private fun DrawScope.drawSelectionHighlight(
     emulator: TerminalEmulator,
@@ -139,27 +121,12 @@ private fun DrawScope.drawSelectionHighlight(
     topRow: Int,
     selection: TerminalSelection,
     highlightColor: Int,
-) = drawCells(
-    emulator, cells, topRow,
-    selection.startRow, selection.startCol, selection.endRow, selection.endCol + 1,
-    Color(highlightColor),
-)
-
-/** Fills a run of text that may cross rows: to the right edge, whole rows, then up to [endCol]. */
-private fun DrawScope.drawCells(
-    emulator: TerminalEmulator,
-    cells: CellMetrics,
-    topRow: Int,
-    startRow: Int,
-    startCol: Int,
-    endRow: Int,
-    endCol: Int,
-    color: Color,
 ) {
-    for (screenRow in max(0, startRow - topRow)..min(emulator.mRows - 1, endRow - topRow)) {
+    val color = Color(highlightColor)
+    for (screenRow in max(0, selection.startRow - topRow)..min(emulator.mRows - 1, selection.endRow - topRow)) {
         val row = screenRow + topRow
-        val from = if (row == startRow) startCol.coerceIn(0, emulator.mColumns) else 0
-        val to = if (row == endRow) endCol.coerceIn(from, emulator.mColumns) else emulator.mColumns
+        val from = if (row == selection.startRow) selection.startCol.coerceIn(0, emulator.mColumns) else 0
+        val to = if (row == selection.endRow) (selection.endCol + 1).coerceIn(from, emulator.mColumns) else emulator.mColumns
         drawRect(
             color = color,
             topLeft = Offset(cells.left(from), cells.top(screenRow)),

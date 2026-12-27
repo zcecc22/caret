@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import kotlinx.coroutines.Dispatchers
@@ -151,16 +150,6 @@ class LiveSessionScreenshots {
     }
 
     @Test
-    fun search() {
-        val prod = twoSessions()
-        shot("terminal-search", prod) {
-            print(prod, "\u001b[2J\u001b[H$OUTPUT", "403")
-            openSearch()
-            compose.onNodeWithContentDescription("Search Scrollback").performTextInput("GET")
-        }
-    }
-
-    @Test
     fun scrolledBack() {
         val prod = twoSessions()
         shot("terminal-scrolled-back", prod) {
@@ -201,13 +190,6 @@ class LiveSessionScreenshots {
     /** Opens the session sheet from the first key of the key row. */
     private fun openSheet() {
         compose.onNodeWithContentDescription("Production, live, 2 Sessions").performClick()
-        compose.waitForIdle()
-    }
-
-    /** Opens scrollback search the way a user does: session key, then Search. */
-    private fun openSearch() {
-        openSheet()
-        compose.onNodeWithText("Search").performClick()
         compose.waitForIdle()
     }
 

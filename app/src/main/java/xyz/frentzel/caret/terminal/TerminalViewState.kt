@@ -10,7 +10,7 @@ import androidx.lifecycle.ViewModel
 import com.termux.terminal.TerminalEmulator
 
 /**
- * How one session's screen is being looked at: scroll position, zoom, selection, search and latched
+ * How one session's screen is being looked at: scroll position, zoom, selection and latched
  * modifiers. Kept by [TerminalViewStates] rather than by the composable, so rotating the phone or
  * switching sessions doesn't lose the place. Main thread only, like the emulator it reads.
  */
@@ -31,19 +31,11 @@ class TerminalViewState {
     var altLatched by mutableStateOf(false)
 
     val selection = TerminalSelectionState()
-    val search = TerminalSearch()
 
     /** A drag's part of a row, carried to the next move so a slow swipe adds up to whole rows. */
     var scrollRemainderPx = 0f
 
-    private var scrolledOff = 0
     private var onAlternateScreen = false
-
-    /**
-     * The live screen's top, counted in rows since this emulator started, so it only ever grows. A
-     * row keeps its absolute number as output scrolls it back; its external one changes each time.
-     */
-    val absoluteTop: Int get() = scrolledOff + (emulator?.scrollCounter ?: 0)
 
     private val scrollback: Int get() = emulator?.screen?.activeTranscriptRows ?: 0
 
@@ -52,7 +44,6 @@ class TerminalViewState {
         if (next === emulator) return
         emulator = next
         topRow = 0
-        scrolledOff = 0
         onAlternateScreen = next?.isAlternateBufferActive == true
         selection.clear()
     }
@@ -67,24 +58,6 @@ class TerminalViewState {
 
     fun scrollToBottom() {
         topRow = 0
-    }
-
-    /** Scrolls so that [match] is on the screen, at the top if it is in the scrollback. */
-    fun scrollTo(match: TerminalMatch) {
-        topRow = (match.startRow - absoluteTop).coerceIn(-scrollback, 0)
-    }
-
-    /** What to paint for the open search: the hits on screen, the current one in the accent. */
-    fun searchHighlights(): List<SearchHighlight> {
-        val emulator = emulator ?: return emptyList()
-        if (!search.open || !search.isCurrent(emulator)) return emptyList()
-        val top = absoluteTop
-        val shown = (top + topRow) until (top + topRow + emulator.mRows)
-        return search.matches.mapIndexedNotNull { i, m ->
-            if (m.endRow < shown.first || m.startRow > shown.last) return@mapIndexedNotNull null
-            val color = if (i == search.index) TerminalScheme.searchCurrent else TerminalScheme.searchMatch
-            SearchHighlight(m.startRow - top, m.startCol, m.endRow - top, m.endCol, color)
-        }
     }
 
     /**
@@ -102,7 +75,6 @@ class TerminalViewState {
             if (topRow < 0) scrollBy(scrolled)
             selection.shiftForScroll(scrolled)
         }
-        scrolledOff += scrolled
         emulator.clearScrollCounter()
         scrollBy(0)
         val swapped = emulator.isAlternateBufferActive != onAlternateScreen

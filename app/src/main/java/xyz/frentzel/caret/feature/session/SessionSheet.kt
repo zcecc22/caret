@@ -103,7 +103,7 @@ fun SessionKey(current: SessionItem, count: Int, onClick: () -> Unit, modifier: 
 
 /**
  * Everything the terminal's top bar and its menu held: the open sessions (tap switches, x closes),
- * New session, and this session's Search and Close. Back to Servers is the system back.
+ * New session, and this session's Signature History, Agent Forwarding and Close. Back to Servers is the system back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,7 +113,6 @@ fun SessionSheet(
     onSelect: (Long) -> Unit,
     onCloseSession: (Long) -> Unit,
     onNewSession: () -> Unit,
-    onSearch: () -> Unit,
     onStopForwarding: (Long) -> Unit,
     onSignatures: (SessionItem) -> Unit,
     onDismiss: () -> Unit,
@@ -157,11 +156,6 @@ fun SessionSheet(
             GroupedSection(label = "This Session") {
                 val selected = sessions.firstOrNull { it.id == selectedId }
                 selected?.negotiated?.let { ConnectionRow(it) }
-                GroupedRow(
-                    title = "Search",
-                    leading = { Icon(painterResource(R.drawable.ic_sym_search), contentDescription = null) },
-                    onClick = { act(onSearch) },
-                )
                 if (selected != null) GroupedRow(
                     title = "Signature History",
                     leading = { Icon(painterResource(R.drawable.ic_sym_history), contentDescription = null) },

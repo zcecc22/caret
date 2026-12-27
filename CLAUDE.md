@@ -237,7 +237,7 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   `core/prefs/`: SharedPreferences wrappers on one `caret_prefs` file (`Prefs.kt`), incl. the single
   global `TerminalProfilePreferences`.
 - `terminal/`: renderer, input, gestures, selection, `CellMetrics` (`TerminalGrid.kt`: the only
-  touch-to-cell mapping), `TerminalViewState` (scroll, zoom, search, latches; survives rotation), `TerminalScheme` (fixed Selenized ANSI mapping),
+  touch-to-cell mapping), `TerminalViewState` (scroll, zoom, selection, latches; survives rotation), `TerminalScheme` (fixed Selenized ANSI mapping),
   `KeyRow` + `KeyRowModel` (the single key row: `SessionKey`, then `⎋ ⇥ ⇤ ^ ⌥ ← → ↑ ↓`, every key a
   vector icon (Material Symbols; `ic_key_escape` is Caret's own). Ten equal columns, one above each
   letter Q to P, sized as HeliBoard's rounded theme (`KeyRowMetrics`, `KeyRowTest`): no eleventh key.
@@ -284,12 +284,12 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   actions; Settings is one page. Every other screen is a push with `ScreenScaffold`
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
   `SessionKey` (initials, the status square in its corner), first in the key row, opens `SessionSheet` (sessions, New session,
-  Search, Close); back to Servers is the system back.
+  Signature History, Stop Agent Forwarding, Close; no Scrollback search: the user's call, 2026-12-27); back to Servers is the system back.
 - Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
   (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
   types, versions, the terminal and its key row.
 - Shape (`CaretShapes`): 20dp tiles and cards, 14dp grouped sections, 10dp badges, `PillShape`
-  for search, session tabs and chips; key caps 10dp.
+  for session tabs and chips; key caps 10dp.
 - One choice from a few is a `PickerRow` (`SettingsPicker`), or a segmented row for three short
   options; not a column of radios. Pickers beside outlined fields are inset 16dp to the fields' text.
 - Lists of settings are `GroupedSection`s of `GroupedRow`s (bg_1 cards, inset hairlines in bg_2,

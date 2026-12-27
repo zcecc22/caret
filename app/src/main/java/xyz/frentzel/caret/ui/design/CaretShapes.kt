@@ -14,7 +14,7 @@ val SectionRadius: Dp = 14.dp
 /** Host badges and other small rounded squares. */
 val BadgeRadius: Dp = 10.dp
 
-/** Search fields, session tabs, keys, chips: fully round ends. */
+/** Session tabs, keys, chips: fully round ends. */
 val PillShape = RoundedCornerShape(percent = 50)
 
 /**

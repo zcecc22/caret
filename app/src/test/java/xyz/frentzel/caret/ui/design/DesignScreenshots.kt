@@ -55,7 +55,6 @@ class DesignScreenshots {
         ) {
             LargeTitleBar("Servers", TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                PillSearchField("", {}, "Search or user@host")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HostBadge("Home Server", Selenized.cyan)
                     HostBadge("db-01.example", Selenized.magenta)

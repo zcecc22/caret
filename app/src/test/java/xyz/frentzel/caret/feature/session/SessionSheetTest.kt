@@ -53,7 +53,7 @@ class SessionSheetTest {
                     SessionSheet(
                         sessions = sessions, selectedId = 1,
                         onSelect = { events += "select $it" }, onCloseSession = { events += "close $it" },
-                        onNewSession = { events += "new" }, onSearch = { events += "search" },
+                        onNewSession = { events += "new" },
                         onStopForwarding = { events += "stop $it" }, onSignatures = { events += "signatures ${it.name}" },
                         onDismiss = { open = false; events += "dismiss" },
                     )
@@ -83,14 +83,12 @@ class SessionSheetTest {
     }
 
     @Test
-    fun `new session, search and close session act on the selected session`() {
+    fun `new session and close session act on the selected session`() {
         sheet()
         compose.onNodeWithText("New Session").performClick()
         sheet()
-        compose.onNodeWithText("Search").performClick()
-        sheet()
         compose.onNodeWithText("Close Session").performClick()
-        assertEquals(listOf("dismiss", "new", "dismiss", "search", "dismiss", "close 1"), events)
+        assertEquals(listOf("dismiss", "new", "dismiss", "close 1"), events)
     }
 
     @Test

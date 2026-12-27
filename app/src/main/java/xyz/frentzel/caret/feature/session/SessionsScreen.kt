@@ -144,7 +144,6 @@ fun SessionsScreen(
                 onSelect = ::selectSession,
                 onCloseSession = sessionManager::closeSession,
                 onNewSession = onNewSession,
-                onSearch = terminalView.search::show,
                 onStopForwarding = sessionManager::stopForwarding,
                 onSignatures = { onSignatures(it.id, it.name) },
                 onDismiss = { sheetOpen = false },
@@ -152,7 +151,7 @@ fun SessionsScreen(
         }
 
         // Keyed so nothing remembered below crosses from one session to another. What has to last
-        // (scroll position, zoom, selection, search) is in terminalView.
+        // (scroll position, zoom, selection) is in terminalView.
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             key(selectedId) {
                 SessionTabBody(

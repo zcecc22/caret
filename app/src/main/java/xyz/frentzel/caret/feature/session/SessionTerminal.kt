@@ -100,13 +100,12 @@ internal fun SessionTabBody(
     view: TerminalViewState,
     modifier: Modifier = Modifier,
     sessionKey: @Composable () -> Unit = {},
-    /** Over the top of the terminal, below the search bar. */
+    /** Over the top of the terminal. */
     notice: @Composable BoxScope.() -> Unit = {},
 ) {
     val summaries by sessionManager.summaries.collectAsState()
     val summary = summaries.firstOrNull { it.id == sessionId } ?: return
     val connection = summary.connection
-    val search = view.search
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
 
@@ -161,35 +160,9 @@ internal fun SessionTabBody(
         }
     }
 
-    fun jumpToMatch(index: Int) {
-        val matches = search.matches
-        if (matches.isEmpty()) return
-        search.index = index.mod(matches.size)
-        view.scrollTo(matches[search.index])
-    }
-
-    // A fresh query, or opening the bar, jumps to the first match - the one case where scrolling the
-    // view is wanted. Not before typing pauses: each letter would search the whole Scrollback.
-    LaunchedEffect(search.open, search.query) {
-        if (search.open && search.query.isNotEmpty()) delay(SEARCH_TYPING_PAUSE_MS)
-        search.refresh(view)
-        if (search.open && search.landedOn != search.query) {
-            search.landedOn = search.query
-            jumpToMatch(0)
-        }
-    }
-
-    // Live output re-runs the search sampled - not debounced: a build log with no pause would never
-    // let debounce emit. Only refreshes the match list, never the scroll position, or output the
-    // user isn't scrolled back to look at would keep yanking the view to a stale match.
-    LaunchedEffect(view) {
-        snapshotFlow { frame.intValue to grid }.sample(SEARCH_REFRESH_MS).collect {
-            if (search.open && search.query.isNotEmpty()) search.refresh(view)
-        }
-    }
-
     // The screen as text, for a screen reader; building it twice a second for nobody costs battery.
-    // Rate-limited so the reader isn't flooded per tick, by sample for the same reason as above.
+    // Rate-limited so the reader isn't flooded per tick: sampled, not debounced, as a build log with no
+    // pause would never let debounce emit.
     val accessibilityOn = rememberAccessibilityOn()
     var screenText by remember { mutableStateOf("") }
     LaunchedEffect(view, accessibilityOn) {
@@ -374,17 +347,6 @@ internal fun SessionTabBody(
 
     // imePadding lives on KeyRow below, not on this Column - see that call site.
     Column(modifier = modifier) {
-        if (search.open) {
-            TerminalSearchBar(
-                query = search.query,
-                onQueryChange = { search.query = it },
-                matchCount = search.matches.size,
-                matchIndex = search.index,
-                onNext = { jumpToMatch(search.index + 1) },
-                onPrevious = { jumpToMatch(search.index - 1) },
-                onClose = search::hide,
-            )
-        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -462,7 +424,6 @@ internal fun SessionTabBody(
                     selection = view.selection.selection,
                     // Every other colour comes from emulator.mColors.
                     selectionColor = TerminalScheme.selectionHighlight,
-                    searchHighlights = view::searchHighlights,
                 )
                 TerminalInputCapture(
                     focusRequester = focusRequester,
@@ -542,8 +503,7 @@ internal fun SessionTabBody(
     var keyboardRaisedFor by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(sessionId, connected) {
         if (connected) {
-            // Not from under someone typing in the search bar when a drop is repaired.
-            if (!search.open) focusRequester.requestFocus()
+            focusRequester.requestFocus()
             if (keyboardRaisedFor != sessionId) {
                 keyboardRaisedFor = sessionId
                 keyboardController?.show()
@@ -556,8 +516,6 @@ internal fun SessionTabBody(
 
 /** Programs move about 3 lines a step (vim) and tmux 5: the text runs 1.5 to 2.5 times ahead of the finger. */
 private const val WHEEL_ROWS_PER_STEP = 2
-private const val SEARCH_TYPING_PAUSE_MS = 200L
-private const val SEARCH_REFRESH_MS = 300L
 private const val SCREEN_TEXT_MS = 400L
 
 /** Whether any accessibility service (a screen reader, a switch) is running, followed live. */

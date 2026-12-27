@@ -23,7 +23,7 @@ internal data class Cell(val row: Int, val column: Int)
 internal class LogicalLine(private val rows: List<BufferRow>, private val firstRow: Int) {
     val text: String = if (rows.size == 1) rows[0].text else rows.joinToString("") { it.text }
 
-    // Only a line with a match needs them, and most lines of a search have none.
+    // Only a line with a link needs them, and most tapped lines have none.
     private val cells: Array<IntArray> by lazy(LazyThreadSafetyMode.NONE) {
         val row = IntArray(text.length)
         val start = IntArray(text.length)

@@ -1,6 +1,10 @@
 package xyz.frentzel.caret.feature.session
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -129,4 +133,40 @@ class SessionSwitcherTest {
         show(id)
         assertNoSheet()
     }
+
+    /** Ends the shown Session, then opens another as a notification does, [together] in one frame or not. */
+    private fun openAnotherAfterTheEnd(together: Boolean) {
+        val other = open()
+        val shown = open()
+        var target by mutableStateOf(shown)
+        var timesOpened by mutableIntStateOf(1)
+        compose.setContent {
+            CaretTheme {
+                SessionsScreen(manager, onServers = {}, onReconnect = {}, initialSessionId = target, timesOpened = timesOpened)
+            }
+        }
+        compose.waitForIdle()
+        // Only this one: the other waits to be measured, so the first Shell is this one's.
+        awaitStatus(shown, SessionStatus.CONNECTED)
+        val shell = server.awaitShell()
+        if (together) compose.mainClock.autoAdvance = false
+        shell.exit(0)
+        waitFor(message = "never ended") { manager.summaries.value.first { it.id == shown }.status == SessionStatus.DISCONNECTED }
+        if (!together) {
+            compose.waitForIdle()
+            assertSwitcher()
+        }
+        target = other
+        timesOpened++
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(other, manager.shownSessionId)
+        assertNoSheet()
+    }
+
+    @Test
+    fun `a Session opened by its notification is not left under the switcher`() = openAnotherAfterTheEnd(together = false)
+
+    @Test
+    fun `nor when the shown one ended while Caret was away`() = openAnotherAfterTheEnd(together = true)
 }

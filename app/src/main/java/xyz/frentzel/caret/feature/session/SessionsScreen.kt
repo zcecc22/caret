@@ -101,6 +101,22 @@ fun SessionsScreen(
         requestedId = id
     }
 
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    // Open because the shown Session closed or ended, to ask where to go next.
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    fun choose() {
+        choosing = true
+        sheetOpen = true
+    }
+    fun closeSheet() {
+        sheetOpen = false
+        choosing = false
+    }
+    val current = summaries.firstOrNull { it.id == selectedId }
+    // Before the effect below, which closes the sheet again if another Session was asked for meanwhile.
+    // An open sheet is left as it is: its rows must not move under a finger.
+    ShellEndEffect(selectedId, current?.status) { if (!sheetOpen) choose() }
+
     // Keyed on [timesOpened] instead of `Unit`: the terminal is not always torn down between
     // two requests, since `openTerminal` is idempotent when it is already on top, so a session
     // opened while one is showing changes the parameters without recomposing the screen from
@@ -111,13 +127,14 @@ fun SessionsScreen(
     LaunchedEffect(timesOpened) {
         if (handled == timesOpened) return@LaunchedEffect
         handled = timesOpened
+        // What was asked for, as by a notification, must not open under the sheet.
+        closeSheet()
         selectSession(
             summaries.firstOrNull { it.id == initialSessionId }?.id ?: selectedId
         )
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        val current = summaries.firstOrNull { it.id == selectedId }
         ConnectResultHaptics(selectedId, current?.status)
 
         val items = summaries.map { summary ->
@@ -133,19 +150,10 @@ fun SessionsScreen(
             )
         }
         val currentItem = items.first { it.id == selectedId }
-        var sheetOpen by rememberSaveable { mutableStateOf(false) }
-        // Open because the shown Session closed or ended, to ask where to go next.
-        var choosing by rememberSaveable { mutableStateOf(false) }
-        fun choose() {
-            choosing = true
-            sheetOpen = true
-        }
         fun close(id: Long) {
             if (id == selectedId) choose()
             sessionManager.closeSession(id)
         }
-        // An open sheet is left as it is: its rows must not move under a finger.
-        ShellEndEffect(selectedId, current?.status) { if (!sheetOpen) choose() }
         val sessionKey: @Composable () -> Unit = {
             SessionKey(current = currentItem, count = items.size, onClick = { sheetOpen = true })
         }
@@ -158,10 +166,7 @@ fun SessionsScreen(
                 onServers = onServers,
                 onStopForwarding = sessionManager::stopForwarding,
                 onSignatures = { onSignatures(it.id, it.name) },
-                onDismiss = {
-                    sheetOpen = false
-                    choosing = false
-                },
+                onDismiss = ::closeSheet,
                 choosing = choosing,
             )
         }

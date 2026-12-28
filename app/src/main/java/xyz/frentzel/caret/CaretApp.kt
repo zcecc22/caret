@@ -122,7 +122,7 @@ internal fun CaretApp(
     }
 
     // The editor's form holds secrets, and leaving can skip its own Save and Discard (the
-    // terminal's New session goes straight Home).
+    // terminal's Servers row goes straight Home).
     val activity = LocalActivity.current as ComponentActivity
     val editing = navStack.any { it is Screen.EditServer }
     LaunchedEffect(editing) {
@@ -200,7 +200,7 @@ internal fun CaretApp(
             Screen.Terminal -> SessionsScreen(
                 sessionManager = container.sessionManager,
                 hosts = hosts.orEmpty(),
-                onNewSession = { navStack = emptyList() },
+                onServers = { navStack = emptyList() },
                 onReconnect = connector::reconnect,
                 initialSessionId = targetSessionId,
                 timesOpened = timesOpened,

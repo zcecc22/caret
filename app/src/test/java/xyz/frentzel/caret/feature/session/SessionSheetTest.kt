@@ -39,6 +39,7 @@ class SessionSheetTest {
     private val events = mutableListOf<String>()
 
     private var open by mutableStateOf(true)
+    private var choosing by mutableStateOf(false)
     private var started = false
 
     /** Shows the sheet; the content is set once, later calls reopen it. */
@@ -53,9 +54,10 @@ class SessionSheetTest {
                     SessionSheet(
                         sessions = sessions, selectedId = 1,
                         onSelect = { events += "select $it" }, onCloseSession = { events += "close $it" },
-                        onNewSession = { events += "new" },
+                        onServers = { events += "servers" },
                         onStopForwarding = { events += "stop $it" }, onSignatures = { events += "signatures ${it.name}" },
                         onDismiss = { open = false; events += "dismiss" },
+                        choosing = choosing,
                     )
                 }
             }
@@ -83,12 +85,23 @@ class SessionSheetTest {
     }
 
     @Test
-    fun `new session and close session act on the selected session`() {
+    fun `Servers leaves the sheet, and closing the Session leaves the sheet to the screen`() {
         sheet()
-        compose.onNodeWithText("New Session").performClick()
+        compose.onNodeWithText("Servers").performClick()
         sheet()
         compose.onNodeWithText("Close Session").performClick()
-        assertEquals(listOf("dismiss", "new", "dismiss", "close 1"), events)
+        assertEquals(listOf("dismiss", "servers", "close 1"), events)
+    }
+
+    @Test
+    fun `choosing where to go next offers the Sessions and Servers, and nothing about this one`() {
+        choosing = true
+        sheet()
+        compose.onNodeWithText("Production").assertExists()
+        compose.onNodeWithText("Raspberry Pi").assertExists()
+        compose.onNodeWithText("Servers").assertExists()
+        compose.onNodeWithText("Close Session").assertDoesNotExist()
+        compose.onNodeWithText("Signature History").assertDoesNotExist()
     }
 
     @Test

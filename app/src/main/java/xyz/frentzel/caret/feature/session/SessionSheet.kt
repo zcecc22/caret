@@ -103,7 +103,10 @@ fun SessionKey(current: SessionItem, count: Int, onClick: () -> Unit, modifier: 
 
 /**
  * Everything the terminal's top bar and its menu held: the open sessions (tap switches, x closes),
- * New session, and this session's Signature History, Agent Forwarding and Close. Back to Servers is the system back.
+ * the way to Servers (also the system back), and this session's Signature History, Agent Forwarding and Close.
+ *
+ * [choosing] is the sheet after the shown Session closed or ended: only where to go next. Close Session is
+ * the bottom row, so left there a double tap would close the next Session too.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,10 +115,11 @@ fun SessionSheet(
     selectedId: Long,
     onSelect: (Long) -> Unit,
     onCloseSession: (Long) -> Unit,
-    onNewSession: () -> Unit,
+    onServers: () -> Unit,
     onStopForwarding: (Long) -> Unit,
     onSignatures: (SessionItem) -> Unit,
     onDismiss: () -> Unit,
+    choosing: Boolean = false,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun act(block: () -> Unit) {
@@ -147,13 +151,14 @@ fun SessionSheet(
                     )
                 }
                 GroupedRow(
-                    title = "New Session",
+                    title = "Servers",
+                    supporting = "Connect, edit, Keys and Settings",
                     titleColor = MaterialTheme.colorScheme.primary,
-                    leading = { Icon(painterResource(R.drawable.ic_sym_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    onClick = { act(onNewSession) },
+                    leading = { Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = { act(onServers) },
                 )
             }
-            GroupedSection(label = "This Session") {
+            if (!choosing) GroupedSection(label = "This Session") {
                 val selected = sessions.firstOrNull { it.id == selectedId }
                 selected?.negotiated?.let { ConnectionRow(it) }
                 if (selected != null) GroupedRow(
@@ -173,7 +178,7 @@ fun SessionSheet(
                     title = "Close Session",
                     titleColor = MaterialTheme.colorScheme.error,
                     leading = { Icon(painterResource(R.drawable.ic_sym_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                    onClick = { act { onCloseSession(selectedId) } },
+                    onClick = { onCloseSession(selectedId) },
                 )
             }
         }

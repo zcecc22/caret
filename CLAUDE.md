@@ -286,8 +286,9 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   manual order: the user's call, 2026-12-23; no groups: 2026-12-24). Keys and Settings are top-bar
   actions; Settings is one page. Every other screen is a push with `ScreenScaffold`
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
-  `SessionKey` (initials, the status square in its corner), first in the key row, opens `SessionSheet` (sessions, New session,
-  Signature History, Stop Agent Forwarding, Close; no Scrollback search: the user's call, 2026-12-27); back to Servers is the system back.
+  `SessionKey` (initials, the status square in its corner), first in the key row, opens `SessionSheet` (sessions, Servers,
+  Signature History, Stop Agent Forwarding, Close; no Scrollback search: the user's call, 2026-12-27); the system back also goes to Servers.
+  When the Session on screen closes or its Shell ends, the sheet opens as a switcher (`choosing`): Sessions and Servers only.
 - Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
   (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
   types, versions, the terminal and its key row.
@@ -344,6 +345,7 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
 - On an Android 17 phone: with the local network permission refused, a local server's failure says so, and
   Allow Access asks, or opens the system settings once Android has stopped asking.
 - Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and from a URL on the phone.
+- On the phone: `exit` with the keyboard open gives way to the Session switcher, and the keyboard comes back after picking a Session.
 - A login with a Verification Code against OpenSSH with PAM.
 - A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`
   in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.

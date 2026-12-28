@@ -46,7 +46,7 @@ import xyz.frentzel.caret.ui.design.EmptyState
 @Composable
 fun SessionsScreen(
     sessionManager: SessionManager,
-    onNewSession: () -> Unit,
+    onServers: () -> Unit,
     onReconnect: (sessionId: Long) -> Unit,
     modifier: Modifier = Modifier,
     // SessionSummary carries a hostId, not the host row. A session whose host can't be resolved
@@ -64,7 +64,7 @@ fun SessionsScreen(
         EmptyState(
             message = "No open Sessions.",
             actionLabel = "Open Servers",
-            onAction = onNewSession,
+            onAction = onServers,
             modifier = modifier.fillMaxSize(),
         )
         return
@@ -134,6 +134,18 @@ fun SessionsScreen(
         }
         val currentItem = items.first { it.id == selectedId }
         var sheetOpen by rememberSaveable { mutableStateOf(false) }
+        // Open because the shown Session closed or ended, to ask where to go next.
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        fun choose() {
+            choosing = true
+            sheetOpen = true
+        }
+        fun close(id: Long) {
+            if (id == selectedId) choose()
+            sessionManager.closeSession(id)
+        }
+        // An open sheet is left as it is: its rows must not move under a finger.
+        ShellEndEffect(selectedId, current?.status) { if (!sheetOpen) choose() }
         val sessionKey: @Composable () -> Unit = {
             SessionKey(current = currentItem, count = items.size, onClick = { sheetOpen = true })
         }
@@ -142,11 +154,15 @@ fun SessionsScreen(
                 sessions = items,
                 selectedId = selectedId,
                 onSelect = ::selectSession,
-                onCloseSession = sessionManager::closeSession,
-                onNewSession = onNewSession,
+                onCloseSession = ::close,
+                onServers = onServers,
                 onStopForwarding = sessionManager::stopForwarding,
                 onSignatures = { onSignatures(it.id, it.name) },
-                onDismiss = { sheetOpen = false },
+                onDismiss = {
+                    sheetOpen = false
+                    choosing = false
+                },
+                choosing = choosing,
             )
         }
 
@@ -177,7 +193,7 @@ fun SessionsScreen(
                     trace = current.trace,
                     onRetry = { onReconnect(current.id) },
                     onAllowLocalNetwork = allowLocalNetwork.takeIf { current.localNetworkBlocked },
-                    onClose = { sessionManager.closeSession(current.id) },
+                    onClose = { close(current.id) },
                     // Above the key row, so the session key stays reachable.
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
@@ -205,5 +221,16 @@ private fun ConnectResultHaptics(sessionId: Long?, status: SessionStatus?) {
             SessionStatus.FAILED -> haptics.performHapticFeedback(HapticFeedbackType.Reject)
             else -> {}
         }
+    }
+}
+
+/** Calls [onEnd] when the shown Session's Shell ends (`exit`), never for one that had already ended when shown. */
+@Composable
+private fun ShellEndEffect(sessionId: Long, status: SessionStatus?, onEnd: () -> Unit) {
+    val previous = remember(sessionId) { arrayOfNulls<SessionStatus>(1) }
+    LaunchedEffect(sessionId, status) {
+        val before = previous[0]
+        previous[0] = status
+        if (before == SessionStatus.CONNECTED && status == SessionStatus.DISCONNECTED) onEnd()
     }
 }

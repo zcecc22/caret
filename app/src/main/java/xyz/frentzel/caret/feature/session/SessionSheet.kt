@@ -152,7 +152,7 @@ fun SessionSheet(
                 }
                 GroupedRow(
                     title = "Servers",
-                    supporting = "Connect, edit, Keys and Settings",
+                    supporting = "Connect, Edit, Keys and Settings",
                     titleColor = MaterialTheme.colorScheme.primary,
                     leading = { Icon(painterResource(R.drawable.ic_sym_arrow_back), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     onClick = { act(onServers) },

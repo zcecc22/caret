@@ -19,8 +19,6 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -195,7 +193,7 @@ class InstallKeysScreenTest {
     }
 
     @Test
-    fun `replacing everything, chosen for a URL, isn't carried over to one Key`() {
+    fun `replacing everything, chosen for a pasted File, isn't carried over to one Key`() {
         show(null)
         act("Replace All")
         act("One Key")
@@ -251,20 +249,19 @@ class InstallKeysScreenTest {
     }
 
     @Test
-    fun `a check left behind ends without taking the Keys of the next visit`() {
+    fun `a check left behind ends without taking what the next visit pasted`() {
         val host = runBlocking { db.hostDao.getById(hostId)!! }
         val answer = kotlinx.coroutines.CompletableDeferred<KeyCheckResult>()
         installs.check(listOf(host, host.copy(id = 99))) { _, _ -> answer.await() }
         await { installs.progress[hostId] == InstallProgress.Running }
         installs.close()
-        installs.fetch("https://example.com/me.keys") { SampleData.ED25519 }
-        await { installs.fetched != null }
+        installs.pasted = SampleData.ED25519
         answer.complete(KeyCheckResult.Failed("late"))
         await { !installs.running }
         assertTrue(installs.progress.isEmpty())
-        assertEquals("https://example.com/me.keys", installs.fetched?.first)
+        assertEquals(SampleData.ED25519, installs.pasted)
         installs.close()
-        assertNull(installs.fetched)
+        assertEquals("", installs.pasted)
     }
 
     @Test
@@ -287,35 +284,59 @@ class InstallKeysScreenTest {
         assertEquals(passwordId, host().credentialId)
     }
 
+    private val paste get() = compose.onNodeWithText("Paste an authorized_keys File")
+
     @Test
-    fun `Keys from a URL are shown before they can be installed, and only for that URL`() {
+    fun `a pasted File is shown before it can be installed, and replaces the old one by default`() {
         show(null)
         compose.onNodeWithText("Router").performClick()
         compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
-        val field = compose.onNodeWithText("URL of an authorized_keys File")
-        field.performTextReplacement("https://example.com/me.keys")
-        installs.fetch("https://example.com/me.keys") { "${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n" }
-        await { installs.fetched != null }
-        compose.waitForIdle()
+        paste.performTextReplacement("${SampleData.ED25519} phone\r\nrestrict ${SampleData.ECDSA} ci")
         compose.onNodeWithText("2 PUBLIC KEYS").assertExists()
         compose.onNodeWithText(SampleData.ED25519_FINGERPRINT, substring = true).assertExists()
         compose.onNodeWithText("Options: restrict", substring = true).assertExists()
-        field.performTextReplacement("https://example.com/other.keys")
-        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
-        field.performTextReplacement("https://example.com/me.keys")
         replace()
         assertEquals("${SampleData.ED25519} phone\nrestrict ${SampleData.ECDSA} ci\n", keysFile.readText())
     }
 
-    @Test
-    fun `an error about the address goes once it is changed`() {
+    /** Pastes two Keys, does [action] with [button] and returns the server's new File. */
+    private fun changeWithPasted(before: String, action: String, button: String): String {
+        keysFile.parentFile!!.mkdirs()
+        keysFile.writeText(before)
         show(null)
-        val field = compose.onNodeWithText("URL of an authorized_keys File")
-        field.performTextReplacement("http://example.com/me.keys")
-        compose.onNodeWithText("Get Public Keys").performClick()
-        compose.onNodeWithText("Enter an address that starts with https://").assertExists()
-        field.performTextReplacement("https://example.com/me.keys")
-        compose.onNodeWithText("Enter an address that starts with https://").assertDoesNotExist()
+        paste.performTextReplacement("# ours\n${SampleData.ED25519} phone\n${SampleData.ECDSA} ci\n")
+        act(action)
+        act("Router")
+        check()
+        act(button)
+        compose.onNodeWithText("Change 1 Server").performClick()
+        await { !installs.running }
+        return keysFile.readText()
+    }
+
+    @Test
+    fun `pasted Keys can be added, and the others stay`() {
+        val before = "# mine\n${key.publicKeyLine}\n${SampleData.ED25519} old name\n"
+        assertEquals("$before${SampleData.ECDSA} ci\n", changeWithPasted(before, "Add", "Add Keys"))
+    }
+
+    @Test
+    fun `pasted Keys can be removed, and the others stay`() {
+        val before = "# mine\n${SampleData.ED25519} old name\n${key.publicKeyLine}\nrestrict ${SampleData.ECDSA}\n"
+        assertEquals("# mine\n${key.publicKeyLine}\n", changeWithPasted(before, "Remove", "Remove Keys"))
+    }
+
+    @Test
+    fun `a pasted line that isn't a Key is named, and nothing can be changed until it is gone`() {
+        show(null)
+        act("Router")
+        check()
+        paste.performTextReplacement("${SampleData.ED25519} phone\nhello")
+        compose.onNodeWithText("Line 2 is not a Public Key", substring = true).assertExists()
+        compose.onNodeWithText("Replace All Keys").assertIsNotEnabled()
+        paste.performTextReplacement("${SampleData.ED25519} phone")
+        compose.onNodeWithText("Line 2 is not a Public Key", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Replace All Keys").assertIsEnabled()
     }
 
     @Test
@@ -324,13 +345,5 @@ class InstallKeysScreenTest {
             if (shown) InstallKeysScreen(installs, null, emptyList(), db.credentialDao, onCheck = {}, onInstall = { _, _, _ -> }, onBack = {})
         }
         compose.onNodeWithText("No Servers yet").assertExists()
-    }
-
-    @Test
-    fun `an address without https is never asked`() {
-        installs.fetch("http://example.com/me.keys") { error("asked") }
-        assertEquals("Enter an address that starts with https://", installs.fetchError?.second)
-        assertFalse(installs.fetching)
-        assertNull(installs.fetched)
     }
 }

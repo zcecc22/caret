@@ -24,10 +24,7 @@ import xyz.frentzel.caret.core.db.dao.CredentialDao
 import xyz.frentzel.caret.core.db.dao.HostDao
 import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
-import xyz.frentzel.caret.core.net.download
-import xyz.frentzel.caret.core.net.httpsUrl
 import xyz.frentzel.caret.feature.host.deleteCredentialIfOrphaned
-import xyz.frentzel.caret.ssh.AuthorizedKeys
 import xyz.frentzel.caret.ssh.ConnectionSpec
 import xyz.frentzel.caret.ssh.KeyCheckResult
 import xyz.frentzel.caret.ssh.KeyEdit
@@ -59,15 +56,8 @@ internal class KeyInstalls : ViewModel() {
         }
     private var screen = WeakReference<ComponentActivity>(null)
 
-    /** What the address held when it was last asked, and which address. */
-    var fetched by mutableStateOf<Pair<String, AuthorizedKeys>?>(null)
-        private set
-    var fetching by mutableStateOf(false)
-        private set
-
-    /** What went wrong, and with which address. */
-    var fetchError by mutableStateOf<Pair<String, String>?>(null)
-        private set
+    /** The `authorized_keys` File pasted on the screen. Here and not in its saved state, which Android limits in size. */
+    var pasted by mutableStateOf("")
 
     val progress = mutableStateMapOf<Long, InstallProgress>()
     var running by mutableStateOf(false)
@@ -80,28 +70,6 @@ internal class KeyInstalls : ViewModel() {
     private var left = false
 
     private val found get() = progress.values.mapNotNull { ((it as? InstallProgress.Checked)?.result as? KeyCheckResult.Found) }
-
-    fun fetch(address: String, get: (java.net.URL) -> String = ::download) {
-        if (fetching) return
-        fetched = null
-        val url = httpsUrl(address)
-        fetchError = if (url == null) address to "Enter an address that starts with https://" else null
-        if (url == null) return
-        fetching = true
-        viewModelScope.launch {
-            try {
-                fetched = address to withContext(Dispatchers.IO) { AuthorizedKeys.parse(get(url)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IllegalArgumentException) {
-                fetchError = address to e.message.orEmpty()
-            } catch (e: Exception) {
-                fetchError = address to "Couldn't get the Public Keys. ${e.message ?: "The connection failed."}"
-            } finally {
-                fetching = false
-            }
-        }
-    }
 
     /** One server after the other, so their questions come one at a time; one that fails doesn't stop the rest. */
     fun check(targets: List<HostEntity>, check: suspend (HostEntity, ComponentActivity?) -> KeyCheckResult) {
@@ -173,8 +141,7 @@ internal class KeyInstalls : ViewModel() {
     /** Forgets what is done. An installation still at work goes on, and its results wait for the next visit. */
     fun close() {
         left = true
-        fetched = null
-        fetchError = null
+        pasted = ""
         if (running) return
         releaseLogins()
         progress.clear()

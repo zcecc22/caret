@@ -158,8 +158,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - A Session's Signature History is `SignatureRecord.session`, in memory only: Session ids start over with the app.
 - Public Keys on servers (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`): `KeyEdit` adds or removes Keys, every other
   byte kept (Files are "raw", a character per byte), or replaces
-  `authorized_keys` with a saved Key or the File at an https URL, fetched by the phone and reviewed there
-  (the user's call, 2026-12-26). The first connection stays open until a second login ran a command, or it puts the
+  `authorized_keys` with a saved Key. The Keys can also be a pasted `authorized_keys` File, reviewed on the
+  phone, for all three (the user's call, 2026-12-29: no URL, the app downloads nothing). The first connection stays open until a second login ran a command, or it puts the
   old File back. OpenWrt's Dropbear reads root's Keys from `/etc/dropbear`; Debian's has that folder too but
   reads `~/.ssh`, so being Dropbear isn't enough. The commands run in `sh -c '…'`: no single quote,
   backslash or exclamation mark in them. A change needs `LiveServerKeyInstallTest`.
@@ -344,7 +344,7 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
   dropped in the background asking at once when Caret opens, and a real YubiKey over USB and NFC.
 - On an Android 17 phone: with the local network permission refused, a local server's failure says so, and
   Allow Access asks, or opens the system settings once Android has stopped asking.
-- Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and from a URL on the phone.
+- Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and pasting a long `authorized_keys` File on the phone.
 - On the phone: `exit` with the keyboard open gives way to the Session switcher, and the keyboard comes back after picking a Session.
 - A login with a Verification Code against OpenSSH with PAM.
 - A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`

@@ -27,7 +27,7 @@ sealed interface Screen : Serializable {
     /** What one open Session signed; [name] is how the terminal calls it. */
     data class SessionSignatures(val sessionId: Long, val name: String) : Screen
 
-    /** Replacing the Keys that sign in to servers; [keyId] is the Key it starts on, null for a URL. */
+    /** Replacing the Keys that sign in to servers; [keyId] is the Key it starts on, null for a pasted File. */
     data class InstallKeys(val keyId: Long?) : Screen
 
     data object Settings : Screen

@@ -25,7 +25,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |
 | Stop Agent Forwarding takes the Keys back at once: a waiting request is refused, later ones get no Key, a reconnect doesn't forward again, and the Session stays open. | `LiveServerSessionTest`, `OpenSshStopForwardingTest` (the real `sshd`), `SessionManagerTest` |
 | Adding or removing one Key leaves every other byte of a server's File as it was. | `KeyChangesTest`, `LiveServerKeyInstallTest` |
-| Installing Public Keys shows every Key first, and refuses a File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
+| Installing Public Keys shows every Key first, and refuses a pasted File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
 | Before a server's Keys are replaced, Caret shows which go, come or change, with lines it can't read; if the File changed since, it stays. | `KeyChangesTest`, `LiveServerKeyInstallTest` (also the real `sshd`), `InstallKeysScreenTest` |
 | Installed Keys stay only if a second login works and gets a Shell; if it doesn't, the old File is put back over the first connection. Half a File is never installed. | `LiveServerKeyInstallTest` (also the real `sshd`) |
 | Errors about a Private Key never quote it. | `KeyFormatsContractTest` |
@@ -56,7 +56,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | GitHub signs a statement of which commit and workflow built it (from v0.15.0). | `gh attestation verify` |
 | Every dependency is checked against a recorded SHA-256. | `gradle/verification-metadata.xml` |
 | The libraries in the app are looked up weekly in a public vulnerability database. | `tools/check-advisories.py` |
-| No analytics, crash reports or accounts. Caret connects only to the servers you add, and to the https address you give it to get Public Keys from. | the source, `AuthorizedKeysTest` |
+| No analytics, crash reports or accounts. Caret connects only to the servers you add. | the source |
 
 ## What Caret can't protect against
 
@@ -83,8 +83,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 - **What a commit changes.** A proven commit's message and author are what you sign, but the author is
   whatever was typed, and the prompt can't show the changes themselves. If the server doesn't show
   Caret the commit, the prompt says only "Git data".
-- **A web server that hands out wrong Public Keys.** Whoever controls the address you install Keys from
-  decides who gets in. Compare the Fingerprints before you replace anything.
+- **Wrong Public Keys that you paste.** Whoever wrote the list you copied decides who gets in. Compare the Fingerprints before you replace anything.
 - **A server that lies about its Keys.** A check shows what the server says is in one File. A hacked server can
   hide a Key, and one that also reads Keys from elsewhere lets those in too. Removing a Key doesn't end
   connections it already opened.

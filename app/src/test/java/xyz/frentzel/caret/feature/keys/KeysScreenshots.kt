@@ -196,7 +196,7 @@ class KeysScreenshots {
     }
 
     /** Two servers picked, one of them done. */
-    private fun install(act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit, name: String?) {
+    private fun install(act: androidx.compose.ui.test.junit4.ComposeContentTestRule.() -> Unit, name: String, dialog: Boolean = false) {
         val credentials = SqliteCredentialDao(db)
         runBlocking { credentials.insert(key("Laptop", SampleData.ED25519)) }
         val content: @androidx.compose.runtime.Composable () -> Unit = {
@@ -204,7 +204,7 @@ class KeysScreenshots {
                 installs = installs, keyId = 1, hosts = SampleData.hosts, credentialDao = credentials, onCheck = {}, onInstall = { _, _, _ -> }, onBack = {},
             )
         }
-        if (name == null) compose.screenshot("install-keys", beforeCapture = { compose.act() }, content = content)
+        if (!dialog) compose.screenshot(name, beforeCapture = { compose.act() }, content = content)
         else compose.openedScreenshot(name, act = act, content = content)
     }
 
@@ -214,7 +214,7 @@ class KeysScreenshots {
 
     @Test
     fun installKeys() = install(
-        name = null,
+        name = "install-keys",
         act = {
             waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("NAS").performClick()
@@ -225,8 +225,20 @@ class KeysScreenshots {
     )
 
     @Test
+    fun pasteKeys() = install(
+        name = "install-keys-paste",
+        act = {
+            onNodeWithText("Paste a File").performClick()
+            installs.pasted = "# Team\n${SampleData.ED25519} alice laptop\nrestrict ${SampleData.ECDSA} backup job\n"
+            onNodeWithText("Add").performClick()
+            waitUntil(5_000) { onAllNodesWithText("2 PUBLIC KEYS").fetchSemanticsNodes().isNotEmpty() }
+        },
+    )
+
+    @Test
     fun replaceKeys() = install(
         name = "dialog-replace-keys",
+        dialog = true,
         act = {
             waitUntil(5_000) { onAllNodesWithText("1 PUBLIC KEY").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("NAS").performClick()

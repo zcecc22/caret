@@ -1,10 +1,8 @@
 package xyz.frentzel.caret.ssh
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.frentzel.caret.core.net.httpsUrl
 import xyz.frentzel.caret.testing.SampleData
 
 /** What may replace a server's `authorized_keys`, and what the review shows of it. */
@@ -29,11 +27,6 @@ class AuthorizedKeysTest {
             "no-pty\u2003${SampleData.ECDSA}", "no-pty \u00A0${SampleData.ECDSA}")
             .forEach { assertTrue(it, refusal("${SampleData.ED25519}\n$it\n").startsWith("Line 2 is not a Public Key")) }
         assertTrue(refusal((SampleData.ED25519 + "\n").repeat(201)).startsWith("There are more than"))
-    }
-
-    @Test
-    fun `only a whole https address is fetched`() {
-        assertEquals("example.com", httpsUrl(" https://example.com/keys/me.keys ")!!.host)
-        listOf("http://example.com/k", "example.com/k", "https://", "file:///etc/passwd", "https:/x", "").forEach { assertNull(it, httpsUrl(it)) }
+        assertEquals("This is too long to be a list of Public Keys.", refusal("# é".repeat(70_000) + "\n${SampleData.ED25519}"))
     }
 }

@@ -34,6 +34,7 @@ dialog-generate-key|Generating a Key
 dialog-import-key|Importing a Key
 keys-key-menu|A Key’s menu
 install-keys|Adding a Key to servers, or removing it
+install-keys-paste|Adding, removing or replacing with a pasted authorized_keys file
 dialog-replace-keys|Replacing the Keys on servers
 session-signatures|What one Session asked your Keys to sign
 signature-history|Signature History: what a Key signed, for which Host and command

@@ -4,6 +4,9 @@ import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 private const val MAX_KEYS = 200
 
+/** What a check can read back from a server. */
+private const val MAX_BYTES = 256 * 1024
+
 /** One line of an `authorized_keys` file. [options] is what limits it, or null (`from="10.0.0.0/8"`, `restrict`). */
 internal data class AuthorizedKey(val key: SshPublicKey, val options: String?, val comment: String?) {
     fun line(): String = listOfNotNull(options, key.line(comment)).joinToString(" ")
@@ -14,9 +17,10 @@ internal class AuthorizedKeys private constructor(val text: String, val keys: Li
     companion object {
         /**
          * Throws [IllegalArgumentException], worded for the user, unless every line is a Key, a comment
-         * or empty: a web page must not replace the Keys of a server, and nothing goes unreviewed.
+         * or empty: whatever else was on the Clipboard must not replace the Keys of a server, and nothing goes unreviewed.
          */
         fun parse(content: String): AuthorizedKeys {
+            require(content.toByteArray().size <= MAX_BYTES) { "This is too long to be a list of Public Keys." }
             val lines = content.removePrefix("\uFEFF").lines().map { it.trim() }
             val keys = lines.mapIndexedNotNull { i, line ->
                 if (line.isEmpty() || line.startsWith("#")) null

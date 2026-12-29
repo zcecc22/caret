@@ -29,9 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.core.crypto.hasSealedSecret
 import xyz.frentzel.caret.core.db.dao.CredentialDao
@@ -39,7 +38,6 @@ import xyz.frentzel.caret.core.db.entities.CredentialEntity
 import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.db.entities.credentialLabel
 import xyz.frentzel.caret.core.db.entities.isSshKey
-import xyz.frentzel.caret.core.prefs.KeysUrlPreferences
 import xyz.frentzel.caret.feature.home.alphabetical
 import xyz.frentzel.caret.feature.settings.SettingsSwitch
 import xyz.frentzel.caret.ssh.AuthorizedKey
@@ -52,6 +50,7 @@ import xyz.frentzel.caret.ssh.KeyInstallResult
 import xyz.frentzel.caret.ssh.shownText
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 import xyz.frentzel.caret.ui.design.AlertDialog
+import xyz.frentzel.caret.ui.design.ChromeMonoFontFamily
 import xyz.frentzel.caret.ui.design.GroupedRow
 import xyz.frentzel.caret.ui.design.GroupedSection
 import xyz.frentzel.caret.ui.design.LocalReadableInset
@@ -61,7 +60,7 @@ import xyz.frentzel.caret.ui.design.ScreenScaffold
 import xyz.frentzel.caret.ui.design.destructiveButtonColors
 
 /**
- * Adds one Key, or those at a URL, to the picked servers, removes them, or makes them the only ones.
+ * Adds one Key, or every one in a pasted `authorized_keys` File, to the picked servers, removes them, or makes them the only ones.
  * One Key is a saved one, or one found on a server: a lost phone's is saved nowhere else. Only a server that was read can be changed: the user sees what goes first.
  */
 @Composable
@@ -75,34 +74,34 @@ internal fun InstallKeysScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val credentialsFlow = remember(credentialDao) { credentialDao.observeAll() }
     val credentials by credentialsFlow.collectAsState(initial = emptyList())
     val saved = credentials.filter { it.isSshKey() && it.publicKeyText != null }
 
-    var fromUrl by rememberSaveable { mutableStateOf(keyId == null) }
+    var pasting by rememberSaveable { mutableStateOf(keyId == null) }
     var pickedKey by rememberSaveable { mutableStateOf(keyId) }
     // The line of a Key found on a server, picked instead of a saved one.
     var pickedFound by rememberSaveable { mutableStateOf<String?>(null) }
     var pickedAction by rememberSaveable { mutableStateOf<KeyAction?>(null) }
-    var address by rememberSaveable { mutableStateOf(KeysUrlPreferences.get(context)) }
     var picked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var signIn by rememberSaveable { mutableStateOf(false) }
     // Not saved: it must not come back by itself after Android restarted Caret.
     var confirming by remember { mutableStateOf(false) }
 
-    // One Key never costs the others their access unless asked; the File at a URL is usually the whole list.
-    val action = pickedAction ?: if (fromUrl) KeyAction.REPLACE else KeyAction.ADD
+    // One Key never costs the others their access unless asked; a pasted File is usually the whole list.
+    val action = pickedAction ?: if (pasting) KeyAction.REPLACE else KeyAction.ADD
     val key = saved.firstOrNull { it.id == pickedKey && pickedFound == null }
     val oneLine = pickedFound ?: key?.publicKeyText
     val oneKey = remember(oneLine) { oneLine?.let { runCatching { AuthorizedKeys.parse(it) }.getOrNull() } }
-    val keys = if (fromUrl) installs.fetched?.takeIf { it.first == address }?.second else oneKey
+    val pasted = remember(installs.pasted) { installs.pasted.takeIf { it.isNotBlank() }?.let { runCatching { AuthorizedKeys.parse(it) } } }
+    val pasteError = pasted?.exceptionOrNull()?.message
+    val keys = if (pasting) pasted?.getOrNull() else oneKey
     val edit = remember(action, keys) { keys?.let { KeyEdit(action, it) } }
     val savedBlobs = remember(credentials) { saved.mapNotNull { SshPublicKey.fromLine(it.publicKeyText.orEmpty()) }.toSet() }
     val foundKeys = installs.progress.values.flatMap { it.found()?.keys?.keys.orEmpty() }
         .distinctBy { it.key }.filter { it.key !in savedBlobs }.take(MAX_LISTED)
     val targets = hosts.alphabetical().filter { it.id in picked }
-    val canSignIn = !fromUrl && action != KeyAction.REMOVE && key?.hasSealedSecret() == true && targets.any { it.credentialId != key.id }
+    val canSignIn = !pasting && action != KeyAction.REMOVE && key?.hasSealedSecret() == true && targets.any { it.credentialId != key.id }
     val signInWith = key.takeIf { canSignIn && signIn }
     val changes = if (edit == null) emptyMap() else targets.mapNotNull { host -> installs.progress[host.id].found()?.let { host to edit.changesTo(it.raw.orEmpty()) } }.toMap()
     // One that is up to date has nothing to replace, unless its login is to change.
@@ -119,40 +118,35 @@ internal fun InstallKeysScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf("One Key" to false, "From a URL" to true).forEachIndexed { index, (label, url) ->
+                listOf("One Key" to false, "Paste a File" to true).forEachIndexed { index, (label, paste) ->
                     SegmentedButton(
-                        selected = fromUrl == url,
+                        selected = pasting == paste,
                         onClick = {
-                            // Replacing everything, meant for a URL's list, must not carry over to one Key.
-                            if (fromUrl != url) pickedAction = null
-                            fromUrl = url
+                            // Replacing everything, meant for a whole File, must not carry over to one Key.
+                            if (pasting != paste) pickedAction = null
+                            pasting = paste
                         },
                         enabled = !installs.running,
                         shape = SegmentedButtonDefaults.itemShape(index, 2),
                     ) { Text(label) }
                 }
             }
-            if (fromUrl) {
-                val error = installs.fetchError?.takeIf { it.first == address }?.second
+            if (pasting) {
                 OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("URL of an authorized_keys File") },
-                    placeholder = { Text("https://") },
-                    supportingText = { error?.let { Text(it) } },
-                    isError = error != null,
+                    value = installs.pasted,
+                    onValueChange = { installs.pasted = it },
+                    label = { Text("Paste an authorized_keys File") },
+                    placeholder = { Text("One Public Key per line") },
+                    supportingText = pasteError?.let { { Text(it) } },
+                    isError = pasteError != null,
                     enabled = !installs.running,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = ChromeMonoFontFamily),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                    minLines = 3,
+                    // A long list scrolls in here, so the Servers stay near.
+                    maxLines = 8,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(
-                    onClick = {
-                        KeysUrlPreferences.set(context, address.trim())
-                        installs.fetch(address)
-                    },
-                    enabled = address.isNotBlank() && !installs.fetching && !installs.running,
-                ) { Text(if (installs.fetching) "Getting Public Keys…" else "Get Public Keys") }
             } else {
                 PickerRow(
                     title = "Key",
@@ -261,14 +255,14 @@ internal fun InstallKeysScreen(
                 onClick = { confirming = true },
                 enabled = replaceable.isNotEmpty() && !installs.running,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (installs.running && !installs.checking) "Changing…" else action.button(many = fromUrl)) }
+            ) { Text(if (installs.running && !installs.checking) "Changing…" else action.button(many = pasting)) }
         }
     }
 
     if (confirming && edit != null && replaceable.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("${action.button(many = fromUrl)} on ${counted(replaceable.size, "Server")}?") },
+            title = { Text("${action.button(many = pasting)} on ${counted(replaceable.size, "Server")}?") },
             text = {
                 Text(
                     listOfNotNull(

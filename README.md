@@ -54,7 +54,7 @@ git push github main
 - **You can look back.** A history on the phone lists what each key was asked to sign, and what each open
   session asked for.
 - **You can take your keys back.** Stop forwarding with one tap, and the session stays open so you can see
-  what the program does next.
+  what the program does next. When you refuse a request, Caret offers it right there.
 - **You choose what is offered.** Forwarding is off until you turn it on for a server, and then offers
   only the keys you pick.
 
@@ -90,7 +90,7 @@ system keyboard, which the tests can't draw.
 
 <!-- gallery:start -->
 <details>
-<summary>All screens (43)</summary>
+<summary>All screens (44)</summary>
 
 <table>
 <tr><td align="center" valign="top"><img src="docs/screenshots/home-sessions.png" width="240" alt="Servers, with open Sessions"><br><sub>Servers, with open Sessions</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-servers.png" width="240" alt="Servers, alphabetical"><br><sub>Servers, alphabetical</sub></td><td align="center" valign="top"><img src="docs/screenshots/home-empty.png" width="240" alt="First start"><br><sub>First start</sub></td></tr>
@@ -106,8 +106,8 @@ system keyboard, which the tests can't draw.
 <tr><td align="center" valign="top"><img src="docs/screenshots/settings.png" width="240" alt="Settings: one page, the terminal first"><br><sub>Settings: one page, the terminal first</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-font-menu.png" width="240" alt="Font family"><br><sub>Font family</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts.png" width="240" alt="Settings: trusted Host Keys"><br><sub>Settings: trusted Host Keys</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/settings-known-hosts-empty.png" width="240" alt="No trusted Host Keys yet"><br><sub>No trusted Host Keys yet</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-forget-host-key.png" width="240" alt="Forgetting a Host Key"><br><sub>Forgetting a Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/settings-about.png" width="240" alt="Settings: About and licences"><br><sub>Settings: About and licences</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-new.png" width="240" alt="Trusting a new Host Key"><br><sub>Trusting a new Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-host-key-changed.png" width="240" alt="A changed Host Key"><br><sub>A changed Host Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-keyboard-interactive.png" width="240" alt="Keyboard-interactive login"><br><sub>Keyboard-interactive login</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-touch.png" width="240" alt="Security Key: touch"><br><sub>Security Key: touch</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-security-key-pin.png" width="240" alt="Security Key: PIN"><br><sub>Security Key: PIN</sub></td><td align="center" valign="top"><img src="docs/screenshots/dialog-stop-forwarding.png" width="240" alt="After refusing a request: stop Agent Forwarding, or keep it"><br><sub>After refusing a request: stop Agent Forwarding, or keep it</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/dialog-resident-keys.png" width="240" alt="Keys stored on a Security Key"><br><sub>Keys stored on a Security Key</sub></td><td align="center" valign="top"><img src="docs/screenshots/components.png" width="240" alt="Design components"><br><sub>Design components</sub></td></tr>
 </table>
 </details>
 <!-- gallery:end -->

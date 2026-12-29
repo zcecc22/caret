@@ -2,25 +2,36 @@ package xyz.frentzel.caret.ssh
 
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import xyz.frentzel.caret.ssh.port.AgentHandler
 import xyz.frentzel.caret.ssh.port.SshStreams
 import xyz.frentzel.caret.ssh.sign.SshSigner
 import xyz.frentzel.caret.ssh.wire.SshPublicKey
 
 /**
+ * How long the next request waits while the user is asked whether to stop: its prompt would cover the
+ * question. Then it is asked as usual, or an unanswered question would hold up everything.
+ */
+private const val QUESTION_MS = 15_000L
+
+/**
  * The agent one connection forwards: which Keys it offers, the channels the server opened to it, and
  * their end. [owner] is the connection, which Signature prompts are raised and cancelled for, and
- * [awayNotice] tells the user of one while Caret is off the screen.
+ * [awayNotice] tells the user of one while Caret is off the screen. [onDeclined] is told when the user
+ * refuses one, to ask whether to [stop] or [keep] the forwarding.
  */
 internal class SessionAgent(
     private val owner: Any,
     private val scope: CoroutineScope,
     private val log: SignatureLog = SignatureLog.None,
     private val awayNotice: (SignPrompt) -> AwayNotice? = { null },
+    private val onDeclined: () -> Unit = {},
     private val onRefused: () -> Unit,
 ) {
     // Read off the UI thread by the serve loops, so replaced and never changed in place.
@@ -30,6 +41,9 @@ internal class SessionAgent(
     @Volatile private var commands: RemoteCommands? = null
     @Volatile private var active = false
     @Volatile private var stopped = false
+
+    /** Open from a refusal until the user says whether the forwarding goes on. */
+    @Volatile private var question: CompletableDeferred<Unit>? = null
     private val jobs = ConcurrentHashMap.newKeySet<Job>()
     private val channels = ConcurrentHashMap.newKeySet<SshStreams>()
 
@@ -85,6 +99,7 @@ internal class SessionAgent(
 
     /** A signer that asks first, if the Key does, or null once forwarding has ended. */
     private fun approve(key: AgentKey, request: AgentRequest): SshSigner? {
+        question?.let { runBlocking { withTimeoutOrNull(QUESTION_MS) { it.await() } } }
         val approval = key.signApproval
         // Only for a prompt: a Key that signs without asking isn't worth a command on the server.
         val found = if (approval != null || key.securityKey != null) commands?.find(request).orEmpty() else emptyList()
@@ -100,7 +115,25 @@ internal class SessionAgent(
         } else {
             gatedSigner(signer) { begun -> approval.gate.confirm(owner, asked.prompt.copy(unlocks = begun), away) }
         }
-        return withheldAfterEnd(asking).recordedIn(log, asked.purpose, host, command)
+        return askingAfterRefusal(withheldAfterEnd(asking).recordedIn(log, asked.purpose, host, command))
+    }
+
+    private fun askingAfterRefusal(signer: SshSigner) = object : SshSigner by signer {
+        override fun sign(algorithm: String, data: ByteArray): ByteArray = try {
+            signer.sign(algorithm, data)
+        } catch (e: IOException) {
+            if (e.isUsersRefusal() && keys.isNotEmpty()) {
+                question?.complete(Unit)
+                question = CompletableDeferred()
+                onDeclined()
+            }
+            throw e
+        }
+    }
+
+    /** The user refused one request, and lets the server go on asking. */
+    fun keep() {
+        question?.complete(Unit)
     }
 
     /** The Keys can be taken back between the check above and the prompt, whose request cancelling then misses. */
@@ -127,6 +160,7 @@ internal class SessionAgent(
         val gate = keys.firstNotNullOfOrNull { it.signApproval }?.gate
         val securityKeyGate = keys.firstNotNullOfOrNull { it.securityKey }?.gate
         keys = emptyList()
+        question?.complete(Unit)
         gate?.cancel(owner)
         securityKeyGate?.cancel(owner)
     }

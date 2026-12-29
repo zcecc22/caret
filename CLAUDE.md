@@ -155,6 +155,9 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
 - Stop Agent Forwarding (`SessionManager.stopForwarding`) keeps the Session, for good until a new one: it takes the Keys
   away but closes no channel (`SessionAgent.stop`). A refused channel gets Caret's own message (`refuseChannel`):
   sshj's lacks the language field, and OpenSSH ends the connection over it (`OpenSshStopForwardingTest`).
+- A request the user refuses (`isUsersRefusal`, never a timeout or a Session that ended) is refused at once, then
+  `StopForwardingDialog` asks whether to stop forwarding: Android's prompt has one button of its own before API 36.1's
+  `addFallbackOption`. The next request waits up to 15 s for that answer (`SessionAgent.question`), or its prompt would cover it.
 - A Session's Signature History is `SignatureRecord.session`, in memory only: Session ids start over with the app.
 - Public Keys on servers (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`): `KeyEdit` adds or removes Keys, every other
   byte kept (Files are "raw", a character per byte), or replaces
@@ -346,6 +349,7 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
   Allow Access asks, or opens the system settings once Android has stopped asking.
 - Installing Public Keys on a real OpenWrt router (`/etc/dropbear`), and pasting a long `authorized_keys` File on the phone.
 - On the phone: `exit` with the keyboard open gives way to the Session switcher, and the keyboard comes back after picking a Session.
+- On the phone: cancelling a Signature prompt brings up "Stop Agent Forwarding?", with no other prompt over it.
 - A login with a Verification Code against OpenSSH with PAM.
 - A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`
   in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.

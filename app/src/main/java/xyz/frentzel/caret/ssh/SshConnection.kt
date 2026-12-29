@@ -62,6 +62,8 @@ open class SshConnection(
     awayNotice: (SignPrompt) -> AwayNotice? = { null },
     /** Shows a Bell rung while Caret is off the screen; false if it didn't, and the phone vibrates. */
     ringAway: () -> Boolean = { false },
+    /** The user refused a request of the forwarded agent: [stopForwarding] or [keepForwarding] is their next answer. */
+    onRequestDeclined: () -> Unit = {},
 ) : TerminalOutput() {
 
     // Made by connect(), which knows the server's CryptoPolicy. One per SshConnection: a reconnect
@@ -76,7 +78,7 @@ open class SshConnection(
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
-    private val agent = SessionAgent(this, scope, signatureLog, awayNotice, onAgentForwardingRefused)
+    private val agent = SessionAgent(this, scope, signatureLog, awayNotice, onRequestDeclined, onAgentForwardingRefused)
 
     // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those
@@ -404,6 +406,9 @@ open class SshConnection(
 
     /** The server can use none of the forwarded Keys from here on; the shell goes on. */
     open fun stopForwarding() = agent.stop()
+
+    /** The answer to a refused request that lets the server go on asking. */
+    open fun keepForwarding() = agent.keep()
 
     private fun ensureOpen() {
         if (closing.get()) throw IOException("Connection closed while connecting")

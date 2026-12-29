@@ -24,6 +24,7 @@ Android emulator, the others on the JVM. Paths are left out: test names are uniq
 | Dialogs and screens where you enter a Password, Passphrase, PIN or Private Key can't be captured in a screenshot or recording. | `WindowProtectionTest`, `tools/check-invariants.sh` |
 | No other app can draw over Caret's dialogs. | `WindowProtectionTest` |
 | Stop Agent Forwarding takes the Keys back at once: a waiting request is refused, later ones get no Key, a reconnect doesn't forward again, and the Session stays open. | `LiveServerSessionTest`, `OpenSshStopForwardingTest` (the real `sshd`), `SessionManagerTest` |
+| After you refuse a request, Caret asks whether to stop Agent Forwarding too, and that Session's next request waits up to 15 seconds for your answer instead of covering the question. | `LiveServerSessionTest`, `SessionManagerTest`, `SecurityKeyGateTest` |
 | Adding or removing one Key leaves every other byte of a server's File as it was. | `KeyChangesTest`, `LiveServerKeyInstallTest` |
 | Installing Public Keys shows every Key first, and refuses a pasted File with any line that isn't one. | `AuthorizedKeysTest`, `InstallKeysScreenTest` |
 | Before a server's Keys are replaced, Caret shows which go, come or change, with lines it can't read; if the File changed since, it stays. | `KeyChangesTest`, `LiveServerKeyInstallTest` (also the real `sshd`), `InstallKeysScreenTest` |

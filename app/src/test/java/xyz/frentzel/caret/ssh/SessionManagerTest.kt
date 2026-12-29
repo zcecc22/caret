@@ -340,6 +340,46 @@ class SessionManagerTest {
     }
 
     @Test
+    fun aRefusedRequest_asksWhetherToStopForwarding_onlyWhileThatCanBeStopped() {
+        val tempDir = createTempDir()
+        val manager = newManager(tempDir)
+        val connections = CopyOnWriteArrayList<FakeSshConnection>()
+        manager.connectionFactory = { _ ->
+            FakeSshConnection(CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeContext(tempDir)).also { connections += it }
+        }
+        val id = manager.openSession(spec(), oneKey())
+        fun connected(index: Int) {
+            waitUntil(message = "timed out waiting for connect() #$index") { connections.size > index && connections[index].connectStarted }
+            connections[index].connectGate.complete(Unit)
+            waitUntil(message = "timed out waiting for CONNECTED") { summaryOf(manager, id).status == SessionStatus.CONNECTED }
+        }
+        fun asks() = summaryOf(manager, id).askToStopForwarding
+        manager.beginConnectIfNeeded(id, 80, 24, 8, 16)
+        connected(0)
+        assertFalse(asks())
+        manager.onRequestDeclined(id, connections[0])
+        assertTrue(asks())
+        manager.keepForwarding(id)
+        assertFalse(asks())
+        assertTrue(summaryOf(manager, id).agentForwarding)
+
+        manager.onRequestDeclined(id, connections[0])
+        handleDisconnected(manager, id, clean = true)
+        assertFalse("asked about a connection that ended", asks())
+        manager.reconnectNow(id)
+        connected(1)
+        assertFalse("asked again after a reconnect", asks())
+        manager.onRequestDeclined(id, connections[0])
+        assertFalse("a late refusal on the old connection", asks())
+
+        manager.onRequestDeclined(id, connections[1])
+        manager.stopForwarding(id)
+        assertFalse(asks())
+        assertFalse(summaryOf(manager, id).agentForwarding)
+        assertEquals(SessionStatus.CONNECTED, summaryOf(manager, id).status)
+    }
+
+    @Test
     fun agentMarker_returnsWhenAReconnectIsNotRefused() {
         val tempDir = createTempDir()
         val manager = newManager(tempDir)

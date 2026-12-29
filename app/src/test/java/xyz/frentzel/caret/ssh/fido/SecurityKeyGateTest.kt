@@ -17,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import xyz.frentzel.caret.ssh.isUsersRefusal
 import xyz.frentzel.caret.testing.FakeAwayNotice
 import xyz.frentzel.caret.testing.waitFor
 
@@ -48,6 +49,24 @@ class SecurityKeyGateTest {
             gate.cancel(shown)
             a.join(2_000)
             assertEquals(SecurityKeyRefusal.CANCELLED, (first.get() as SecurityKeyRefused).reason)
+        }
+    }
+
+    @Test
+    fun `only the user's own Cancel counts as their refusal`() {
+        SecurityKeyScreen(gate, authenticator = null).use { screen ->
+            fun refusedBy(cancel: (owner: Any) -> Unit): Throwable {
+                val owner = Any()
+                val result = AtomicReference<Any?>()
+                val before = screen.connectLabels.size
+                val signing = operation(owner, result)
+                waitFor(message = "never looked for a key") { screen.connectLabels.size > before }
+                cancel(owner)
+                signing.join(5_000)
+                return result.get() as SecurityKeyRefused
+            }
+            assertTrue(refusedBy { gate.cancelPrompt() }.isUsersRefusal())
+            assertFalse(refusedBy { gate.cancel(it) }.isUsersRefusal())
         }
     }
 

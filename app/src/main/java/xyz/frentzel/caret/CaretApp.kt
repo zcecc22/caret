@@ -56,6 +56,7 @@ import xyz.frentzel.caret.core.db.entities.HostEntity
 import xyz.frentzel.caret.core.ui.HostVerificationDialog
 import xyz.frentzel.caret.core.ui.KeyboardInteractiveDialog
 import xyz.frentzel.caret.core.ui.SecurityKeyDialog
+import xyz.frentzel.caret.core.ui.StopForwardingDialog
 import xyz.frentzel.caret.feature.home.HomeScreen
 import xyz.frentzel.caret.feature.host.AddEditHostScreen
 import xyz.frentzel.caret.feature.host.HostEditors
@@ -323,6 +324,18 @@ private fun PromptDialogs(container: AppContainer) {
     val questions by container.keyboardInteractiveGate.pending.collectAsState()
     questions.values.firstOrNull()?.let { key(it) { KeyboardInteractiveDialog(it) } }
 
+    val sessions by container.sessionManager.summaries.collectAsState()
+    sessions.firstOrNull { it.askToStopForwarding }?.let {
+        key(it.id) {
+            StopForwardingDialog(
+                session = it.label,
+                onKeep = { container.sessionManager.keepForwarding(it.id) },
+                onStop = { container.sessionManager.stopForwarding(it.id) },
+            )
+        }
+    }
+
+    // Last, so a request that comes while that question is open is on top of it, as the fingerprint prompt is.
     val securityKey by container.securityKeyGate.prompt.collectAsState()
     securityKey?.let { prompt ->
         SecurityKeyDialog(

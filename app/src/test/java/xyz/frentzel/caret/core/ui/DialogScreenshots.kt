@@ -71,6 +71,11 @@ class DialogScreenshots {
     }
 
     @Test
+    fun stopForwarding() = compose.dialogScreenshot("dialog-stop-forwarding") {
+        StopForwardingDialog("deploy@prod.example.com", onKeep = {}, onStop = {})
+    }
+
+    @Test
     fun residentKeys() = compose.dialogScreenshot("dialog-resident-keys") {
         ResidentKeysDialog(
             found = listOf(

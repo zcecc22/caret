@@ -57,11 +57,13 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
     private val disconnects = CopyOnWriteArrayList<Boolean>()
     private val refusals = CopyOnWriteArrayList<Unit>()
     private var away: xyz.frentzel.caret.testing.FakeAwayNotice? = null
+    private val declined = CopyOnWriteArrayList<Unit>()
     private val announced = CopyOnWriteArrayList<SignPrompt>()
     private val connection by lazy {
         SshConnection(
             scope, FakeContext(dir.root), backend, { disconnects += it }, { refusals += Unit },
             awayNotice = { prompt -> away?.also { announced += prompt } },
+            onRequestDeclined = { declined += Unit },
         )
     }
 
@@ -368,7 +370,48 @@ class LiveServerSessionTest(backendName: String) : EachBackend(backendName) {
         val identity = agent.identities.single().key
         val result = runCatching { agent.sign(null, identity, "ecdsa-sha2-nistp256", byteArrayOf(1, 2, 3)) }
         assertTrue("a declined signature must not be returned", result.isFailure)
+        assertEquals("the user wasn't asked whether to stop", 1, declined.size)
         screen.cancel()
+    }
+
+    /** Refuses the first request, then has a second one waiting while the user decides about the forwarding. */
+    private suspend fun afterARefusal(decide: suspend (asked: List<SignPrompt>, second: kotlinx.coroutines.Deferred<Result<Any>>) -> Unit) {
+        val signGate = SignatureGate()
+        val asked = CopyOnWriteArrayList<SignPrompt>()
+        val screen = scope.launch { signGate.serve { asked += it; asked.size > 1 } }
+        val keyPair = newEcKeyPair()
+        connect(agentKeys = listOf(AgentKey(keyPair.private, keyPair.public, "phone key", SignApproval(signGate, "phone key"))))
+        val agent = server.agentFor(server.awaitShell())
+        val identity = agent.identities.single().key
+        fun sign() = runCatching<Any> { agent.sign(null, identity, "ecdsa-sha2-nistp256", byteArrayOf(1, 2, 3)) }
+        assertTrue(withContext(Dispatchers.IO) { sign() }.isFailure)
+        assertEquals(1, declined.size)
+        val second = scope.async(Dispatchers.IO) { sign() }
+        // Nothing marks a request that only waits, so give it the time a prompt would have taken.
+        assertEquals("a prompt came over the question", null, kotlinx.coroutines.withTimeoutOrNull(1_000) { second.await() })
+        assertEquals(1, asked.size)
+        decide(asked, second)
+        screen.cancel()
+    }
+
+    @Test
+    fun `after a refusal the next request waits for the user's answer, and is asked if they keep forwarding`() = runBlocking {
+        afterARefusal { asked, second ->
+            connection.keepForwarding()
+            assertTrue(kotlinx.coroutines.withTimeout(5_000) { second.await() }.isSuccess)
+            assertEquals(2, asked.size)
+        }
+        assertSessionWorks()
+    }
+
+    @Test
+    fun `stopping after a refusal refuses the next request without a prompt, and keeps the session`() = runBlocking {
+        afterARefusal { asked, second ->
+            connection.stopForwarding()
+            assertTrue(kotlinx.coroutines.withTimeout(5_000) { second.await() }.isFailure)
+            assertEquals(1, asked.size)
+        }
+        assertSessionWorks()
     }
 
     @Test

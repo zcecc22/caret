@@ -76,6 +76,8 @@ data class SessionSummary(
     val hostId: Long?,
     /** True only while keys are really being offered on this connection: not refused, not dropped. */
     val agentForwarding: Boolean = false,
+    /** The user just refused a request of this Session's agent: ask whether to stop forwarding altogether. */
+    val askToStopForwarding: Boolean = false,
     /** How far the failed attempt got; set only while [status] is FAILED. */
     val trace: ConnectTrace? = null,
     /** The attempt failed because Android keeps Caret off the local network, which only the user can change. */
@@ -259,6 +261,7 @@ class SessionManager(
                 lastScreen = now.connection.emulatorOrNull ?: now.lastScreen,
                 connection = connectionFactory(now.id),
                 agentRefused = false,
+                requestDeclined = false,
                 // Only a reconnect goes on after this try. From an end or a failure the next drop is a first one.
                 backoff = if (!reconnecting) null else if (startOver) newBackoff() else now.backoff,
                 state = SessionState.Dialling(retry = reconnecting, reason = if (reconnecting) now.summary().error else null),
@@ -303,6 +306,11 @@ class SessionManager(
         sessions[id]?.change { it.copy(agentKeys = emptyList()) }?.connection?.stopForwarding()
     }
 
+    /** The user refused one request, and lets the server go on asking. */
+    fun keepForwarding(id: Long) {
+        sessions[id]?.change { it.copy(requestDeclined = false) }?.connection?.keepForwarding()
+    }
+
     private fun cancelQuestions(prompters: List<Pair<Prompter, String>>) = prompters.forEach { (prompter, _) -> keyboardInteractiveGate.cancel(prompter) }
 
     /** The persistent notification's "disconnect all" action, and used when the user explicitly wants a clean slate. */
@@ -325,8 +333,14 @@ class SessionManager(
             signatureLog = signatureLog.forSession(id),
             awayNotice = { prompt -> sessions[id]?.let { sessionAlerts.awayNotice(id, it.now.label, prompt) } },
             ringAway = { sessions[id]?.let { sessionAlerts.rang(id, it.now.label) } ?: false },
+            onRequestDeclined = { onRequestDeclined(id, connection) },
         )
         return connection
+    }
+
+    @VisibleForTesting
+    internal fun onRequestDeclined(id: Long, connection: SshConnection) {
+        sessions[id]?.change { now -> if (now.connection === connection) now.copy(requestDeclined = true) else null }
     }
 
     @VisibleForTesting

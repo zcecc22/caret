@@ -52,6 +52,7 @@ dialog-host-key-changed|A changed Host Key
 dialog-keyboard-interactive|Keyboard-interactive login
 dialog-security-key-touch|Security Key: touch
 dialog-security-key-pin|Security Key: PIN
+dialog-stop-forwarding|After refusing a request: stop Agent Forwarding, or keep it
 dialog-resident-keys|Keys stored on a Security Key
 components|Design components
 '

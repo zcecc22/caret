@@ -60,8 +60,12 @@ internal data class LiveSession(
     val agentRefused: Boolean = false,
     /** One notice per Session, however often the server refuses. */
     val refusalNoticed: Boolean = false,
+    /** The user refused a request on this connection, and hasn't said whether to stop forwarding. */
+    val requestDeclined: Boolean = false,
 ) {
     val label: String get() = spec.label
+
+    private val forwarding get() = state is SessionState.Connected && agentKeys.isNotEmpty() && !agentRefused
 
     fun summary() = SessionSummary(
         id = id,
@@ -76,7 +80,8 @@ internal data class LiveSession(
         connection = connection,
         connectedAtElapsedRealtime = (state as? SessionState.Connected)?.since,
         hostId = spec.hostId,
-        agentForwarding = state is SessionState.Connected && agentKeys.isNotEmpty() && !agentRefused,
+        agentForwarding = forwarding,
+        askToStopForwarding = forwarding && requestDeclined,
         trace = if (state is SessionState.Failed) connection.connectTrace else null,
         localNetworkBlocked = state is SessionState.Failed && state.localNetworkBlocked,
         waitingToRetry = state is SessionState.Waiting,

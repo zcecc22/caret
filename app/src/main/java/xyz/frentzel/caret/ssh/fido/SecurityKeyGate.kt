@@ -24,9 +24,10 @@ enum class SecurityKeyRefusal { NO_SCREEN, CANCELLED, TIMED_OUT }
 
 /**
  * An [IOException], like `SignatureRefused`: sshj's `putSig` turns it into a clean
- * `UserAuthException` instead of killing the transport.
+ * `UserAuthException` instead of killing the transport. [byUser]: they
+ * pressed Cancel, where otherwise the Session ended or the screen went.
  */
-class SecurityKeyRefused(val reason: SecurityKeyRefusal) : IOException("Security Key: $reason")
+class SecurityKeyRefused(val reason: SecurityKeyRefusal, val byUser: Boolean = false) : IOException("Security Key: $reason")
 
 /** The key answered, but not with a signature: wrong key, PIN blocked, no PIN set. [message] is for the user. */
 class SecurityKeyFailed(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -70,6 +71,9 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
 
     private class Operation(val owner: Any) {
         val cancelled = CompletableDeferred<Unit>()
+
+        /** Set before [cancelled], if the user did it. */
+        @Volatile var byUser = false
 
         @Volatile var authenticator: Authenticator? = null
 
@@ -199,6 +203,8 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
                     throw e
                 }
             }
+        } catch (e: SecurityKeyRefused) {
+            throw if (operation.byUser) SecurityKeyRefused(e.reason, byUser = true) else e
         } finally {
             pin?.fill('\u0000')
             _prompt.value = null
@@ -270,7 +276,9 @@ class SecurityKeyGate internal constructor(private val timeoutMs: Long) {
 
     /** The screen's Cancel, for whatever prompt is showing. */
     fun cancelPrompt() {
-        current?.cancel()
+        val operation = current ?: return
+        operation.byUser = true
+        operation.cancel()
     }
 
     /** Releases the operations started for [owner], waiting their turn or running, so closing a session strands no thread. */

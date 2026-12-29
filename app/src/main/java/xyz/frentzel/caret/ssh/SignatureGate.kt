@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.frentzel.caret.core.crypto.ERROR_NEGATIVE_BUTTON
+import xyz.frentzel.caret.ssh.fido.SecurityKeyRefused
 import xyz.frentzel.caret.ssh.sign.JcaSigner
 import xyz.frentzel.caret.ssh.sign.SshSigner
 
@@ -217,6 +218,11 @@ internal fun AuthMethod.signApprovalOrNull(): SignApproval? =
 
 internal fun signApprovalsOf(authMethod: AuthMethod, hops: List<ProxyHop>): List<SignApproval> =
     (listOf(authMethod) + hops.map { it.authMethod }).mapNotNull { it.signApprovalOrNull() }
+
+/** The user said no, at either kind of prompt: not a timeout, a Session that ended or a screen that went. */
+internal fun Throwable.isUsersRefusal(): Boolean =
+    signRefusal() == SignRefusal.DECLINED ||
+        generateSequence(this) { it.cause }.take(10).any { it is SecurityKeyRefused && it.byUser }
 
 internal fun Throwable.signRefusal(): SignRefusal? =
     generateSequence(this) { it.cause }.take(10).filterIsInstance<SignatureRefused>().firstOrNull()?.reason

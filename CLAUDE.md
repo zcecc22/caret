@@ -157,7 +157,8 @@ The README lists what Caret improves; keep it and `NOTICE`'s change summary curr
   sshj's lacks the language field, and OpenSSH ends the connection over it (`OpenSshStopForwardingTest`).
 - A request the user refuses (`isUsersRefusal`, never a timeout or a Session that ended) is refused at once, then
   `StopForwardingDialog` asks whether to stop forwarding: Android's prompt has one button of its own before API 36.1's
-  `addFallbackOption`. The next request waits up to 15 s for that answer (`SessionAgent.question`), or its prompt would cover it.
+  `addFallbackOption`. For 15 s after a refusal
+  requests wait for that answer (`SessionAgent.question`), or a prompt would cover it; not longer, as the user may have left.
 - A Session's Signature History is `SignatureRecord.session`, in memory only: Session ids start over with the app.
 - Public Keys on servers (`ssh/KeyInstaller`, `feature/keys/InstallKeysScreen`): `KeyEdit` adds or removes Keys, every other
   byte kept (Files are "raw", a character per byte), or replaces

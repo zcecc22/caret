@@ -78,7 +78,7 @@ open class SshConnection(
     private var readerJob: Job? = null
     private val closing = AtomicBoolean(false)
 
-    private val agent = SessionAgent(this, scope, signatureLog, awayNotice, onRequestDeclined, onAgentForwardingRefused)
+    private val agent = SessionAgent(this, scope, signatureLog, awayNotice, onRequestDeclined, onRefused = onAgentForwardingRefused)
 
     // Every intermediate client and tunnel connect() built to reach `ssh` through, empty
     // for the common no-jump case. Torn down by disconnect() after `ssh` itself, since those

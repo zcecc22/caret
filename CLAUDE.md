@@ -6,10 +6,10 @@
 `LICENSE`, `NOTICE` and the README. The branch is `main`. Remotes:
 `github` (`git@github.com:zcecc22/caret.git`, runs CI and releases) and `origin` (the user's own git
 server). **Never push to upstream Shellwave.**
-The full name is "Caret SSH" (the user's call, 2026-12-25): titles, the launcher (`app_name`), About, the
-store and release titles. "Caret" in running text after that. The README leads with control over
-credentials when AI agents work on your servers, claims only what a test or the code shows, and never
-"maximum" or "most secure".
+The full name is "Caret SSH" (the user's call, 2026-12-25): titles, About, the store and release
+titles. "Caret" in running text after that, and as the installed app's name (`app_name`, under the
+icon; the user's call, 2026-12-30). The README leads with control over credentials when AI agents
+work on your servers, claims only what a test or the code shows, and never "maximum" or "most secure".
 Source: https://github.com/zcecc22/caret (`SOURCE_REPOSITORY_URL` in `feature/settings/LicenceSections.kt`).
 
 The README, `NOTICE` and the licence screen credit Shellwave for the foundation and say Caret is

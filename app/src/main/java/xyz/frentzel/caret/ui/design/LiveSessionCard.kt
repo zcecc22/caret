@@ -73,7 +73,6 @@ fun LiveSessionCard(
     val preview = remember(tick, summary.status, summary.screen) {
         summary.screen?.let(::screenPreview).orEmpty()
     }
-    val ended = summary.status == SessionStatus.DISCONNECTED || summary.status == SessionStatus.FAILED
     var menuOpen by remember { mutableStateOf(false) }
 
     Box(modifier) {
@@ -134,7 +133,7 @@ fun LiveSessionCard(
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            if (ended) {
+            if (summary.status == SessionStatus.FAILED) {
                 DropdownMenuItem(
                     text = { Text("Reconnect") },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_sym_login), contentDescription = null) },

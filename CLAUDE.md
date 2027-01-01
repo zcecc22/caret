@@ -292,7 +292,9 @@ Layout and type (Tier 14, a Prompt-like feel: never another app's artwork, icons
   (collapsing `LargeTitleBar`, 112dp expanded, + back). The terminal has no top bar: the
   `SessionKey` (initials, the status square in its corner), first in the key row, opens `SessionSheet` (sessions, Servers,
   Signature History, Stop Agent Forwarding, Close; no Scrollback search: the user's call, 2026-12-27); the system back also goes to Servers.
-  When the Session on screen closes or its Shell ends, the sheet opens as a switcher (`choosing`): Sessions and Servers only.
+  A Shell that ends (`exit`, Ctrl+D) closes its Session (2027-01-01): none stays listed as closed.
+  When the Session on screen closes either way, the sheet opens as a switcher (`choosing`): Sessions and Servers only.
+  Until the user picks one, nothing typed is sent (`takesInput`): a second Ctrl+D must not end the next Session.
 - Type: the system sans for all chrome (`CaretTypography`, bold large titles). Mono
   (`ChromeMonoFontFamily`, `MachineText`) only for machine text: `user@host`, fingerprints, key
   types, versions, the terminal and its key row.
@@ -352,5 +354,5 @@ There is no issue file (removed 2026-12-25; the history is in `git log -p -- ISS
 - On the phone: `exit` with the keyboard open gives way to the Session switcher, and the keyboard comes back after picking a Session.
 - On the phone: cancelling a Signature prompt brings up "Stop Agent Forwarding?", with no other prompt over it.
 - A login with a Verification Code against OpenSSH with PAM.
-- A test that failed rarely, on MINA only (test-only, not in the app): `exit ends the tab as disconnected`
-  in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.
+- A test that failed rarely, on MINA only (test-only, not in the app): `exit closes the Session and its connection`
+  (then `exit ends the tab as disconnected`) in `LiveServerSessionManagerTest`. If it fails again, CI keeps the report that names the cause.

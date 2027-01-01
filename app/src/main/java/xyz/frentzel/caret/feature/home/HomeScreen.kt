@@ -198,7 +198,7 @@ fun HomeScreen(
                         displayName = host.label ?: host.hostname,
                         identity = "${host.username}@${host.hostname}" +
                             if (host.port == 22) "" else ":${host.port}",
-                        // A CLOSED or FAILED session is not a state of the host: its card above
+                        // A FAILED session is not a state of the host: its card above
                         // has the error and Reconnect.
                         liveStatus = session?.status?.takeIf { it in TRANSITIONAL_OR_LIVE },
                         onClick = {

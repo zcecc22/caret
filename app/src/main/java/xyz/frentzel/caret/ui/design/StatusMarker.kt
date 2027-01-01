@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 import xyz.frentzel.caret.ssh.SessionStatus
 
 /**
- * `CONNECTED`/`DISCONNECTED` keep their names at the enum level, where they are load-bearing across
- * session state; the rename to `LIVE`/`CLOSED` happens once, here. No `else` branch, so a new
+ * `CONNECTED` keeps its name at the enum level, where it is load-bearing across session state; the
+ * rename to `LIVE` happens once, here. No `else` branch, so a new
  * `SessionStatus` breaks the build instead of rendering a blank word.
  */
 fun statusWord(status: SessionStatus): String =
@@ -24,18 +24,15 @@ fun statusWord(status: SessionStatus): String =
         SessionStatus.CONNECTING -> "CONNECTING"
         SessionStatus.CONNECTED -> "LIVE"
         SessionStatus.RECONNECTING -> "RECONNECTING"
-        SessionStatus.DISCONNECTED -> "CLOSED"
         SessionStatus.FAILED -> "FAILED"
     }
 
-/** Closed is not a problem, so `DISCONNECTED` is neutral. */
 @Composable
 fun statusColor(status: SessionStatus): Color =
     when (status) {
         SessionStatus.CONNECTED -> StatusColors.ok()
         SessionStatus.CONNECTING, SessionStatus.RECONNECTING -> StatusColors.warn()
         SessionStatus.FAILED -> StatusColors.crit()
-        SessionStatus.DISCONNECTED -> StatusColors.neutral()
     }
 
 /**

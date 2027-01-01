@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -111,26 +113,95 @@ class SessionSwitcherTest {
         assertSwitcher()
     }
 
+    private fun awaitGone(id: Long) = waitFor(message = "still listed") { manager.summaries.value.none { it.id == id } }
+
+    /** `exit` or Ctrl+D used to leave the Session in the list as closed. */
     @Test
-    fun `a Shell that ends on screen asks, and its Session stays listed`() {
-        val id = open()
-        show(id)
-        awaitStatus(id, SessionStatus.CONNECTED)
+    fun `a Shell that ends on screen closes its Session, and asks`() {
+        val other = open()
+        val shown = open()
+        show(shown)
+        awaitStatus(shown, SessionStatus.CONNECTED)
         assertNoSheet()
         server.awaitShell().exit(0)
-        awaitStatus(id, SessionStatus.DISCONNECTED)
+        awaitGone(shown)
+        compose.waitForIdle()
+        assertEquals(listOf(other), manager.summaries.value.map { it.id })
         assertSwitcher()
-        assertEquals(listOf(id), manager.summaries.value.map { it.id })
+    }
+
+    /** A second Ctrl+D went to the next Session's Shell, and ended that too. */
+    @Test
+    fun `what is typed after the end doesn't reach the next Session until it is picked`() {
+        val next = open()
+        val shown = open()
+        show(shown)
+        awaitStatus(shown, SessionStatus.CONNECTED)
+        server.awaitShell().exit(0)
+        awaitGone(shown)
+        compose.waitForIdle()
+        awaitStatus(next, SessionStatus.CONNECTED)
+        waitFor(message = "no second Shell") { server.shells.size == 2 }
+        val shell = server.shells.last()
+        val terminal = compose.onNodeWithContentDescription("Terminal, ", substring = true)
+        terminal.performTextInput("x")
+        compose.waitForIdle()
+        compose.onNodeWithText("127.0.0.1").performClick()
+        compose.waitForIdle()
+        assertNoSheet()
+        terminal.performTextInput("y")
+        waitFor(message = "typing never reached the picked Session") { compose.waitForIdle(); shell.receivedText().contains("y") }
+        assertEquals("y", shell.receivedText())
+    }
+
+    /** Android can end a screen that is away: another server's Session was then shown without a word. */
+    @Test
+    fun `a Shell that ended while the screen was gone asks too`() {
+        open()
+        val shown = open()
+        var visible by mutableStateOf(true)
+        compose.setContent {
+            val saved = rememberSaveableStateHolder()
+            CaretTheme {
+                if (visible) saved.SaveableStateProvider("terminal") {
+                    SessionsScreen(sessionManager = manager, onServers = {}, onReconnect = {}, initialSessionId = shown)
+                }
+            }
+        }
+        compose.waitForIdle()
+        visible = false
+        compose.waitForIdle()
+        manager.closeSession(shown)
+        visible = true
+        compose.waitForIdle()
+        assertSwitcher()
+    }
+
+    /** Or its Close Session would be the next Session's. */
+    @Test
+    fun `a Shell that ends under the open sheet turns it into the switcher`() {
+        open()
+        val shown = open()
+        show(shown)
+        awaitStatus(shown, SessionStatus.CONNECTED)
+        compose.onNodeWithContentDescription("2 Sessions", substring = true).performClick()
+        compose.onNodeWithText("Close Session").assertExists()
+        server.awaitShell().exit(0)
+        awaitGone(shown)
+        compose.waitForIdle()
+        assertSwitcher()
     }
 
     @Test
-    fun `a Session that had already ended opens without asking`() {
-        val id = open()
-        manager.beginConnectIfNeeded(id, 48, 30, 8, 16)
-        awaitStatus(id, SessionStatus.CONNECTED)
-        server.awaitShell().exit(0)
-        awaitStatus(id, SessionStatus.DISCONNECTED)
-        show(id)
+    fun `a Shell that ends in the background doesn't ask`() {
+        val ends = open()
+        manager.beginConnectIfNeeded(ends, 48, 30, 8, 16)
+        awaitStatus(ends, SessionStatus.CONNECTED)
+        val shell = server.awaitShell()
+        show(open())
+        shell.exit(0)
+        awaitGone(ends)
+        compose.waitForIdle()
         assertNoSheet()
     }
 
@@ -151,7 +222,7 @@ class SessionSwitcherTest {
         val shell = server.awaitShell()
         if (together) compose.mainClock.autoAdvance = false
         shell.exit(0)
-        waitFor(message = "never ended") { manager.summaries.value.first { it.id == shown }.status == SessionStatus.DISCONNECTED }
+        awaitGone(shown)
         if (!together) {
             compose.waitForIdle()
             assertSwitcher()

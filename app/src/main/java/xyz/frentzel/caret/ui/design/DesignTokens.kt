@@ -32,8 +32,4 @@ object StatusColors {
     @Composable
     @ReadOnlyComposable
     fun crit(): Color = Selenized.red
-
-    @Composable
-    @ReadOnlyComposable
-    fun neutral(): Color = Selenized.dim0
 }

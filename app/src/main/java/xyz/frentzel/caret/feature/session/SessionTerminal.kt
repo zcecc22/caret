@@ -100,6 +100,8 @@ internal fun SessionTabBody(
     view: TerminalViewState,
     modifier: Modifier = Modifier,
     sessionKey: @Composable () -> Unit = {},
+    /** False while the user is asked which Session to go to: nothing typed is sent, and the keyboard stays down. */
+    takesInput: Boolean = true,
     /** Over the top of the terminal. */
     notice: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -219,17 +221,20 @@ internal fun SessionTabBody(
 
     // Everything typed goes through here. It answers what is on the live screen, so that is shown.
     fun send(text: String) {
+        if (!takesInput) return
         view.scrollToBottom()
         typed.intValue++
         connection.write(text)
     }
 
     fun paste() {
+        if (!takesInput) return
         view.scrollToBottom()
         connection.onPasteTextFromClipboard()
     }
 
     fun sendText(text: String) {
+        if (!takesInput) return
         // The keyboard's own paste arrives here as typed text; it gets the same treatment as the
         // PASTE key: bracketed, with ESC and C1 stripped. A pending latch is spent on it, not applied.
         val emulator = connection.emulatorOrNull
@@ -499,7 +504,7 @@ internal fun SessionTabBody(
     // failure card behind it, and Android could bring it back from the last run. So: down on
     // arrival unless connected, and up once when this session first connects. A drop later leaves
     // it alone, and so does the user showing it themselves while connecting.
-    val connected = summary.status == SessionStatus.CONNECTED
+    val connected = summary.status == SessionStatus.CONNECTED && takesInput
     var keyboardRaisedFor by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(sessionId, connected) {
         if (connected) {

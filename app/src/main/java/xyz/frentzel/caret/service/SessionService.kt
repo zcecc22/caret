@@ -160,9 +160,7 @@ internal fun notificationTitle(sessions: List<NotificationSession>): String {
             if (total == 1) "Reconnecting…" else "Reconnecting $total Sessions…"
         sessions.any { it.status == SessionStatus.CONNECTING } ->
             if (total == 1) "Connecting…" else "Connecting $total Sessions…"
-        sessions.all { it.status == SessionStatus.FAILED } ->
-            if (total == 1) "Connection failed" else "$total Sessions failed"
-        else -> if (total == 1) "Session disconnected" else "$total Sessions disconnected"
+        else -> if (total == 1) "Connection failed" else "$total Sessions failed"
     }
 }
 
@@ -179,6 +177,5 @@ private fun statusNote(status: SessionStatus): String? =
         SessionStatus.CONNECTED -> null
         SessionStatus.CONNECTING -> "connecting"
         SessionStatus.RECONNECTING -> "reconnecting"
-        SessionStatus.DISCONNECTED -> "disconnected"
         SessionStatus.FAILED -> "failed"
     }

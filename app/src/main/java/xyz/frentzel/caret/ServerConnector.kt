@@ -65,13 +65,13 @@ internal class ServerConnector(
     private val retrying = mutableSetOf<Long>()
 
     /**
-     * Retries a Session that ended, or waits to reconnect, with its server as it is saved now, so a corrected Password or setting
+     * Retries a Session that failed, or waits to reconnect, with its server as it is saved now, so a corrected Password or setting
      * counts. Of the Keys it forwarded, one the server no longer forwards, or that was deleted, is left
      * out, and one set to confirm Signatures since asks; none is added. If the Credential can't be unlocked, the Session stays as it was.
      */
     fun reconnect(sessionId: Long) {
         val summary = container.sessionManager.summaries.value.firstOrNull { it.id == sessionId } ?: return
-        if (summary.status != SessionStatus.FAILED && summary.status != SessionStatus.DISCONNECTED && !summary.waitingToRetry) return
+        if (summary.status != SessionStatus.FAILED && !summary.waitingToRetry) return
         val hostId = summary.hostId ?: return container.sessionManager.reconnectNow(sessionId)
         if (!retrying.add(sessionId)) return
         scope.launch {

@@ -103,11 +103,11 @@ class LiveServerSessionManagerTest(backendName: String) : EachBackend(backendNam
     }
 
     @Test
-    fun `exit ends the tab as disconnected and closes the connection`() {
+    fun `exit closes the Session and its connection`() {
         val id = open()
         awaitStatus(id, SessionStatus.CONNECTED)
         server.awaitShell().exit(0)
-        awaitStatus(id, SessionStatus.DISCONNECTED)
+        waitFor(message = "still listed") { manager.summaries.value.isEmpty() }
         waitFor(message = "transport left open") { server.openSessions == 0 }
     }
 

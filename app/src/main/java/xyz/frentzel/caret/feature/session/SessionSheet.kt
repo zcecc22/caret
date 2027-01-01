@@ -105,7 +105,7 @@ fun SessionKey(current: SessionItem, count: Int, onClick: () -> Unit, modifier: 
  * Everything the terminal's top bar and its menu held: the open sessions (tap switches, x closes),
  * the way to Servers (also the system back), and this session's Signature History, Agent Forwarding and Close.
  *
- * [choosing] is the sheet after the shown Session closed or ended: only where to go next. Close Session is
+ * [choosing] is the sheet after the shown Session closed, or its Shell ended: only where to go next. Close Session is
  * the bottom row, so left there a double tap would close the next Session too.
  */
 @OptIn(ExperimentalMaterial3Api::class)

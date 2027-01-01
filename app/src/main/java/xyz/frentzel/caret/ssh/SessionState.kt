@@ -23,12 +23,9 @@ internal sealed interface SessionState {
     /** Between two tries after a drop. Each wait is its own object, so a timer knows if its wait is over. */
     class Waiting(val reason: String) : SessionState
 
-    /** The Shell ended, as with `exit`. */
-    data object Ended : SessionState
-
     class Failed(val error: String, val localNetworkBlocked: Boolean) : SessionState
 
-    /** The tab is gone, and nothing changes any more. */
+    /** The user closed it, or its Shell ended, as with `exit`. It is gone, and nothing changes any more. */
     data object Closed : SessionState
 }
 
@@ -38,8 +35,8 @@ internal val SessionState.status: SessionStatus
         is SessionState.Dialling -> if (retry) SessionStatus.RECONNECTING else SessionStatus.CONNECTING
         is SessionState.Connected -> SessionStatus.CONNECTED
         is SessionState.Waiting -> SessionStatus.RECONNECTING
-        SessionState.Ended, SessionState.Closed -> SessionStatus.DISCONNECTED
         is SessionState.Failed -> SessionStatus.FAILED
+        SessionState.Closed -> error("a closed Session is never shown")
     }
 
 /** All there is to know about a Session at one moment. Never changed, only replaced: see SessionManager.change. */

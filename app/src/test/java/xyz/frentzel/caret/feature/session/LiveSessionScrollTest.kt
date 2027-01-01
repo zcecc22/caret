@@ -404,13 +404,14 @@ class LiveSessionScrollTest {
     }
 
     @Test
-    fun `the cursor blinks while connected, and stays put once the session has ended`() {
-        val shell = session("")
+    fun `the cursor blinks while connected, and stays put once the connection is lost`() {
+        session("")
         assertTrue("never blinked", blinksWithin(1_500))
-        shell.exit(0)
+        manager.reconnectInitialDelayMs = 60_000
+        server.dropAllSessions()
         waitFor(message = "never ended") { manager.summaries.value.first().status != SessionStatus.CONNECTED }
         compose.waitForIdle()
-        assertTrue("still blinking after the end", !blinksWithin(1_500))
+        assertTrue("still blinking after the drop", !blinksWithin(1_500))
     }
 
     @Test

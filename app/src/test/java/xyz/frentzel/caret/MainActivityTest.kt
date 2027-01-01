@@ -171,8 +171,10 @@ class MainActivityTest {
         val signer = JcaSigner(pair.private, SshPublicKey.of(pair.public))
         val dialled = java.util.concurrent.CopyOnWriteArrayList<RecordedConnection>()
         val end: (Long) -> Unit = { id ->
-            manager.onDisconnected(id, manager.summaries.value.first { it.id == id }.connection, clean = true)
+            manager.onDisconnected(id, manager.summaries.value.first { it.id == id }.connection, clean = false)
         }
+        // Only the retry ends the wait.
+        manager.reconnectInitialDelayMs = 60_000
         manager.connectionFactory = { id -> RecordedConnection(app, dialled) { if (it) end(id) } }
 
         ActivityScenario.launch(MainActivity::class.java).use { activity ->

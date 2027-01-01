@@ -42,7 +42,7 @@ private const val LOOK_FOR_NETWORK_MS = 30_000L
 
 private const val TAG = "SessionManager"
 
-enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED }
+enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, FAILED }
 
 /** Measured terminal geometry, kept alongside a session so a reconnect can allocate the same size PTY without waiting for a remeasure. */
 data class TerminalSize(val cols: Int, val rows: Int, val cellWidthPx: Int, val cellHeightPx: Int)
@@ -227,7 +227,7 @@ class SessionManager(
     }
 
     /**
-     * The user's retry, of a Session that ended, failed, or waits to reconnect. [freshSpec] is the saved
+     * The user's retry, of a Session that failed, or waits to reconnect. [freshSpec] is the saved
      * server as it is now, so what the user just corrected in its settings is what is dialled. Of the
      * Keys this Session forwards, only those [stillForwarded] returns stay; none is ever added.
      *
@@ -237,7 +237,7 @@ class SessionManager(
     internal fun reconnectNow(id: Long, freshSpec: ConnectionSpec? = null, stillForwarded: (AgentKey) -> AgentKey? = { it }) {
         redial(sessions[id] ?: return, startOver = true) { now ->
             when (now.state) {
-                SessionState.Ended, is SessionState.Failed, is SessionState.Waiting ->
+                is SessionState.Failed, is SessionState.Waiting ->
                     now.copy(spec = freshSpec ?: now.spec, agentKeys = now.agentKeys.mapNotNull(stillForwarded))
                 is SessionState.Dialling ->
                     if (!now.state.retry || freshSpec == null) null
@@ -262,7 +262,7 @@ class SessionManager(
                 connection = connectionFactory(now.id),
                 agentRefused = false,
                 requestDeclined = false,
-                // Only a reconnect goes on after this try. From an end or a failure the next drop is a first one.
+                // Only a reconnect goes on after this try. From a failure the next drop is a first one.
                 backoff = if (!reconnecting) null else if (startOver) newBackoff() else now.backoff,
                 state = SessionState.Dialling(retry = reconnecting, reason = if (reconnecting) now.summary().error else null),
             )
@@ -275,14 +275,21 @@ class SessionManager(
 
     /** Tears down and forgets one session. */
     fun closeSession(id: Long) {
-        val session = sessions.remove(id) ?: return
+        close(sessions[id] ?: return) { true }
+    }
+
+    /** Closes [session] if [agreed], asked in the same step: a connection's end must not close the one after it. */
+    private fun close(session: Session, agreed: (LiveSession) -> Boolean) {
         var last: LiveSession? = null
         session.change { now ->
+            if (!agreed(now)) return@change null
             last = now
-            sessionAlerts.forget(id)
+            sessionAlerts.forget(now.id)
             now.copy(agentKeys = emptyList(), state = SessionState.Closed)
         }
-        last?.let(::end)
+        val over = last ?: return
+        sessions.remove(over.id)
+        end(over)
     }
 
     /**
@@ -439,17 +446,16 @@ class SessionManager(
         return spec.proxyHops.getOrNull(failedAt)?.authMethod ?: spec.authMethod
     }
 
-    /** [connection]'s Shell ended ([clean]), or its transport did. */
+    /** [connection]'s Shell ended ([clean]), which closes the Session, or its transport did, which reconnects it. */
     @VisibleForTesting
     internal fun onDisconnected(id: Long, connection: SshConnection, clean: Boolean) {
         val session = sessions[id] ?: return
+        fun isCurrent(now: LiveSession) =
+            now.connection === connection && (now.state is SessionState.Dialling || now.state is SessionState.Connected)
+        if (clean) return close(session, ::isCurrent)
         session.change { now ->
+            if (!isCurrent(now)) return@change null
             val state = now.state
-            if (now.connection !== connection || state !is SessionState.Dialling && state !is SessionState.Connected) return@change null
-            if (clean) {
-                sessionAlerts.forget(id)
-                return@change now.copy(state = SessionState.Ended)
-            }
             sessionAlerts.dropped(id, now.label)
             // Goes on from drop to drop until a connection has lasted: a server that ends every login
             // at once must not be dialled without pause.

@@ -102,7 +102,7 @@ fun SessionsScreen(
     }
 
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    // Open because the shown Session closed or ended, to ask where to go next.
+    // Open because the shown Session closed, to ask where to go next.
     var choosing by rememberSaveable { mutableStateOf(false) }
     fun choose() {
         choosing = true
@@ -113,9 +113,14 @@ fun SessionsScreen(
         choosing = false
     }
     val current = summaries.firstOrNull { it.id == selectedId }
+    // The Session on screen until now. Saved, as it can close while Android has ended this screen.
+    var shownId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val shownIsGone = shownId?.let { id -> summaries.none { it.id == id } } ?: false
     // Before the effect below, which closes the sheet again if another Session was asked for meanwhile.
-    // An open sheet is left as it is: its rows must not move under a finger.
-    ShellEndEffect(selectedId, current?.status) { if (!sheetOpen) choose() }
+    LaunchedEffect(selectedId) {
+        if (shownIsGone) choose()
+        shownId = selectedId
+    }
 
     // Keyed on [timesOpened] instead of `Unit`: the terminal is not always torn down between
     // two requests, since `openTerminal` is idempotent when it is already on top, so a session
@@ -180,6 +185,8 @@ fun SessionsScreen(
                     sessionManager = sessionManager,
                     view = terminalView,
                     sessionKey = sessionKey,
+                    // The user didn't pick this one: what they still type was for the Session that is gone.
+                    takesInput = !choosing && !shownIsGone,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     current?.takeIf { it.status == SessionStatus.RECONNECTING }?.error?.let { reason ->
@@ -226,16 +233,5 @@ private fun ConnectResultHaptics(sessionId: Long?, status: SessionStatus?) {
             SessionStatus.FAILED -> haptics.performHapticFeedback(HapticFeedbackType.Reject)
             else -> {}
         }
-    }
-}
-
-/** Calls [onEnd] when the shown Session's Shell ends (`exit`), never for one that had already ended when shown. */
-@Composable
-private fun ShellEndEffect(sessionId: Long, status: SessionStatus?, onEnd: () -> Unit) {
-    val previous = remember(sessionId) { arrayOfNulls<SessionStatus>(1) }
-    LaunchedEffect(sessionId, status) {
-        val before = previous[0]
-        previous[0] = status
-        if (before == SessionStatus.CONNECTED && status == SessionStatus.DISCONNECTED) onEnd()
     }
 }

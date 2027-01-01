@@ -67,7 +67,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a server's tile opens its live Session, not one that ended before it`() {
+    fun `a server's tile opens its live Session, not one that failed before it`() {
         val opened = mutableListOf<Long>()
         val connection = SshConnection(CoroutineScope(SupervisorJob()), RuntimeEnvironment.getApplication(), testBackend)
         fun session(id: Long, status: SessionStatus) = SessionSummary(
@@ -78,7 +78,7 @@ class HomeScreenTest {
             CaretTheme {
                 HomeScreen(
                     hosts = hosts,
-                    liveSessions = listOf(session(1, SessionStatus.DISCONNECTED), session(2, SessionStatus.CONNECTED)),
+                    liveSessions = listOf(session(1, SessionStatus.FAILED), session(2, SessionStatus.CONNECTED)),
                     onConnectSaved = {}, onOpenSession = { opened += it },
                     onAddHost = {}, onEditHost = {}, onDeleteHost = {},
                 )
